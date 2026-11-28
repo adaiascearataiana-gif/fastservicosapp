@@ -20398,6 +20398,36 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
       }
     }
 
+    // (FIX 2026-11-27) Atualiza APENAS a galeria de um item — sem rebuildar a
+    // lista inteira. Antes, cada foto salva chamava renderizarSequencia() (rebuild
+    // de todos os cartões), o que travava a tela ("demora demais ou não carrega").
+    function atualizarGaleriaDeItem(itemId, fotosArray) {
+      renderizarGaleriaMiniaturas(itemId, fotosArray);
+      if (!fotosArray || !fotosArray.length) return;
+      fotosArray.forEach(function (fotoRef, idx) {
+        if (!fotoRef) return;
+        if (fotoRef.startsWith('data:') || fotoRef.startsWith('http') || fotoRef.startsWith('blob:')) {
+          atualizarImgGaleria(itemId, idx, fotoRef);
+          return;
+        }
+        resolverFotoParaURL(fotoRef).then(function (url) {
+          if (url) atualizarImgGaleria(itemId, idx, url);
+        }).catch(function () {});
+      });
+    }
+
+    // (FIX 2026-11-27) Sincronização COALESCIDA: várias fotos concluindo o upload
+    // ativam UM único sincronismo (após o último) — antes cada foto disparava um
+    // sincronismo completo (baixa da nuvem + merge + render), travando a tela.
+    var _fotoSyncTimer = null;
+    function fastFotoSyncDebounceado() {
+      if (_fotoSyncTimer) clearTimeout(_fotoSyncTimer);
+      _fotoSyncTimer = setTimeout(function () {
+        _fotoSyncTimer = null;
+        try { if (typeof sincronizarAgora === 'function') sincronizarAgora(); } catch (e) {}
+      }, 800);
+    }
+
     // Remover uma foto específica de um item
     function removerFotoItem(itemId, fotoIdx) {
       if (!confirm('Remover esta foto? A foto será excluída do registro desta rota.')) return;
@@ -20853,11 +20883,10 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         try {
           fastFotoSubirNuvemBlob(blob, 'rota').then(function (urlNuvem) {
             try { fastFotoSubstituirRef(refLocal, urlNuvem); } catch (eUp2) {}
-            // Sincronização IMEDIATA do item — a foto "bate" no outro app em
-            // milissegundos, sem esperar o intervalo de 30s.
-            try {
-              if (typeof sincronizarAgora === 'function') sincronizarAgora();
-            } catch (eSync) {}
+            // (FIX 2026-11-27) Sincronização COALESCIDA: várias fotos concluindo o
+            // upload ativam UM único sincronismo (após o último) — antes cada foto
+            // disparava um sincronismo completo (baixa+merge+render), travando a tela.
+            fastFotoSyncDebounceado();
           }).catch(function () { /* offline: a foto já está local */ });
         } catch (eUp) {}
 
@@ -20868,12 +20897,15 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
             if (!Array.isArray(vivo.fotos)) vivo.fotos = [];
             if (vivo.fotos.indexOf(ref) < 0) vivo.fotos.push(ref);
             if (!vivo.foto || /^(idb:|file:|data:)/.test(String(vivo.foto))) vivo.foto = vivo.fotos[0];
+            var rv = null;
             if (vivo.rotaId) {
-              var rv = (bancoDados.rotas || []).find(function (r) { return String(r.id) === String(vivo.rotaId); });
+              rv = (bancoDados.rotas || []).find(function (r) { return String(r.id) === String(vivo.rotaId); });
               if (rv) { rv.fotos = vivo.fotos.slice(); rv.foto = vivo.foto; }
             }
             try { if (typeof salvarStorage === 'function') salvarStorage(); } catch (eS) {}
-            try { if (typeof renderizarSequencia === 'function') renderizarSequencia(); } catch (eR) {}
+            // (FIX 2026-11-27) Atualiza APENAS a galeria desse item — sem rebuildar
+            // a lista inteira a cada foto (antes travava a tela).
+            try { atualizarGaleriaDeItem(vivo.id, obterFotosDoItem(vivo, rv)); } catch (eR) {}
             try { mostrarFeedbackFoto(item.id, '✅ Foto registrada e sincronizando...', 'sucesso'); } catch (eF) {}
           } catch (eFin) { console.warn('finalizarFoto:', eFin); }
         }
@@ -20914,62 +20946,54 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
       const totalArquivos = fileList.length;
       mostrarFeedbackFoto(item.id, '⏳ Processando ' + totalArquivos + ' foto(s)...', 'sucesso');
 
-      // Processar cada arquivo em sequência
+      // (FIX 2026-11-27) PROCESSAMENTO PARALELO + BLOB DIRETO: antes as fotos da
+      // Galeria eram processadas UM A UM em base64 (FileReader→canvas→dataURL),
+      // o que dobrava o tamanho, era lento, e cada foto disparava um sincronismo
+      // completo + rebuild da lista inteira — a tela travava ("demora demais ou
+      // não carrega"). Agora: compressão direto para Blob, armazenamento em Blob,
+      // processamento em paralelo (3 concorrentes), upload do Blob direto e
+      // sincronização COALESCIDA (uma sync por leva, não uma por foto).
       let processadas = 0;
       let errosCount = 0;
       const novasRefs = [];
+      const CONCURRENCIA = 3;
+      let idxProx = 0;
 
-      function processarProximo(i) {
-        if (i >= totalArquivos) {
-          // Finalizado
-          finalizarSalvamento();
-          return;
-        }
+      function processarUma(i) {
         const file = fileList[i];
-        const modoFotos = obterModoArmazenamentoFotos();
-
-        // (r108) NUVEM-FIRST: sobe a foto ao Supabase Storage e guarda a URL
-        // pública (sincroniza em todos os apps). Offline: guarda local e
-        // enfileira para subir à nuvem assim que reconectar.
-        function fast108FallbackLocal(base64Compact) {
-          const chaveIdb = item.id + '_' + Date.now() + '_' + i;
-          guardarFotoIndexedDB(chaveIdb, base64Compact).then(ok => {
-            if (ok) {
-              novasRefs.push('idb:' + chaveIdb);
-              fastFotoEnfileirarPendente('idb:' + chaveIdb);
-              processadas++;
-              mostrarFeedbackFoto(item.id, '⏳ ' + processadas + '/' + totalArquivos + ' foto(s) salvas — enviam à nuvem ao reconectar...', 'sucesso');
-            } else {
-              const tempItem = { fotos: item.fotos.slice(), foto: item.foto };
-              tempItem.fotos.push(base64Compact);
-              const testeSalvo = tentarSalvarStorageCom(tempItem);
-              if (testeSalvo) { novasRefs.push(base64Compact); processadas++; } else { errosCount++; }
-            }
-            processarProximo(i + 1);
-          }).catch(() => { errosCount++; processarProximo(i + 1); });
-        }
-
-        comprimirImagem(file, 1280, 0.75).then(base64Compact => {
-          // Salva localmente primeiro (rápido) e mostra o feedback imediato.
-          // O upload para a nuvem roda em segundo plano e substitui a referência
-          // quando terminar — a foto já aparece na hora no aparelho.
+        return comprimirImagemBlob(file, 1280, 0.75).then(function (blob) {
+          if (!blob) { errosCount++; return; }
           var chaveLocal = item.id + '_' + Date.now() + '_' + i;
           var refLocal = 'idb:' + chaveLocal;
-          guardarFotoIndexedDB(chaveLocal, base64Compact).then(okLocal => {
+          // 1) Guarda o Blob local (rápido) — a foto já aparece na hora.
+          return guardarFotoBlobIndexedDB(chaveLocal, blob).then(function (okLocal) {
             if (okLocal) {
               novasRefs.push(refLocal);
               fastFotoEnfileirarPendente(refLocal);
               processadas++;
               mostrarFeedbackFoto(item.id, '⏳ ' + processadas + '/' + totalArquivos + ' foto(s) salvas...', 'sucesso');
+              finalizarFotoInline(refLocal, blob);
             } else {
-              const tempItem = { fotos: item.fotos.slice(), foto: item.foto };
-              tempItem.fotos.push(base64Compact);
-              const testeSalvo = tentarSalvarStorageCom(tempItem);
-              if (testeSalvo) { novasRefs.push(base64Compact); processadas++; } else { errosCount++; }
+              // Fallback base64 (compatibilidade, só se o Blob não entrar no IDB).
+              var fr = new FileReader();
+              fr.onload = function () {
+                try {
+                  var b64 = String(fr.result);
+                  guardarFotoIndexedDB(chaveLocal, b64).then(function (okB64) {
+                    if (okB64) {
+                      novasRefs.push(refLocal);
+                      fastFotoEnfileirarPendente(refLocal);
+                      processadas++;
+                      finalizarFotoInline(refLocal, null, b64);
+                    } else { errosCount++; }
+                  }).catch(function () { errosCount++; });
+                } catch (e) { errosCount++; }
+              };
+              fr.readAsDataURL(blob);
+              return;
             }
-            processarProximo(i + 1);
-            // Em segundo plano: tenta subir à nuvem e trocar a ref local pela URL.
-            fastFotoSubirNuvem(base64Compact, 'rota').then(urlNuvem => {
+            // 2) Em segundo plano: upload do Blob DIREITO (sem base64).
+            fastFotoSubirNuvemBlob(blob, 'rota').then(function (urlNuvem) {
               try { if (typeof fastFotoSubstituirRef === 'function') fastFotoSubstituirRef(refLocal, urlNuvem); } catch (eUp2) {}
               try {
                 var vivo = (bancoDados.sequencias[dataSel] || []).find(x => x && String(x.id) === String(item.id));
@@ -20978,15 +21002,48 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
                   if (idx >= 0) vivo.fotos[idx] = urlNuvem;
                   else vivo.fotos.push(urlNuvem);
                   if (vivo.foto === refLocal) vivo.foto = urlNuvem;
+                  // Atualiza a miniatura diretamente (sem rebuild da lista).
+                  try { atualizarImgGaleria(item.id, idx >= 0 ? idx : vivo.fotos.length - 1, urlNuvem); } catch (eImg) {}
                 }
+                try { if (typeof salvarStorage === 'function') salvarStorage(); } catch (eS2) {}
+                // Sincronização COALESCIDA: várias fotos concluem o upload e
+                // ativam UM único sincronismo (após o último), não um por foto.
+                fastFotoSyncDebounceado();
               } catch (eUp) {}
-              // (FIX 2026-11-18) SINCRONIZAÇÃO IMEDIATA: com a URL da foto pronta,
-              // envia o item NO MOMENTO — não espera o intervalo de 15s. A foto
-              // "bate" no outro app/plataforma em milissegundos.
-              try { if (typeof sincronizarAgora === 'function') sincronizarAgora(); } catch (eSync) {}
-            }).catch(() => { /* offline: a foto já está local */ });
-          }).catch(() => { errosCount++; processarProximo(i + 1); });
-        }).catch(() => { errosCount++; processarProximo(i + 1); });
+            }).catch(function () { /* offline: a foto já está local */ });
+          }).catch(function () { errosCount++; });
+        }).catch(function () { errosCount++; });
+      }
+
+      function worker() {
+        if (idxProx >= totalArquivos) return Promise.resolve();
+        return processarUma(idxProx++).then(worker).catch(function () { return worker(); });
+      }
+
+      // Atualiza o item e a galeria SEM rebuildar a lista inteira.
+      function finalizarFotoInline(ref, blobOrNull, b64OrNull) {
+        try {
+          var vivo = (bancoDados.sequencias[dataSel] || []).find(x => x && String(x.id) === String(item.id)) || item;
+          if (!Array.isArray(vivo.fotos)) vivo.fotos = [];
+          if (vivo.fotos.indexOf(ref) < 0) vivo.fotos.push(ref);
+          if (!vivo.foto || /^(idb:|file:|data:)/.test(String(vivo.foto))) vivo.foto = vivo.fotos[0];
+          var rv = null;
+          if (vivo.rotaId) rv = (bancoDados.rotas || []).find(r => String(r.id) === String(vivo.rotaId));
+          if (rv) { rv.fotos = vivo.fotos.slice(); rv.foto = vivo.foto; }
+          try { if (typeof salvarStorage === 'function') salvarStorage(); } catch (eS) {}
+          // (FIX 2026-11-27) Atualiza APENAS a galeria desse item — sem rebuildar
+          // a lista inteira a cada foto (antes travava a tela).
+          try { atualizarGaleriaDeItem(vivo.id, obterFotosDoItem(vivo, rv)); } catch (eG) {}
+          // Exibe a foto nova imediatamente (blob/dataURL provisório).
+          try {
+            var novaIdx = vivo.fotos.indexOf(ref);
+            var urlProv = null;
+            if (blobOrNull) urlProv = URL.createObjectURL(blobOrNull);
+            else if (b64OrNull) urlProv = b64OrNull;
+            if (urlProv && novaIdx >= 0) atualizarImgGaleria(vivo.id, novaIdx, urlProv);
+          } catch (eI) {}
+          try { mostrarFeedbackFoto(item.id, '✅ Foto registrada e sincronizando...', 'sucesso'); } catch (eF) {}
+        } catch (eFin) { console.warn('finalizarFotoInline:', eFin); }
       }
 
       function tentarSalvarStorageCom(tempItem) {
@@ -21034,6 +21091,8 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           rotaVinculada.foto = item.foto;
         }
         salvarStorage();
+        // (FIX 2026-11-27) Um rebuild da lista AO FINAL da leva (uma vez), não a
+        // cada foto. Durante a leva, a galeria é atualizada por item.
         renderizarSequencia();
         // (FIX 2026-11-18) SINCRONIZAÇÃO IMEDIATA: dispara a migração das fotos
         // pendentes e o sync NO MOMENTO do salvamento — não espera o intervalo.
@@ -21055,8 +21114,10 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         }
       }
 
-      // Iniciar processamento
-      processarProximo(0);
+      // Iniciar processamento em PARALELO (3 concorrentes)
+      var tribunais = [];
+      for (var c = 0; c < CONCURRENCIA; c++) tribunais.push(worker());
+      Promise.all(tribunais).then(function () { finalizarSalvamento(); }).catch(function () { finalizarSalvamento(); });
 
       // Limpar input para permitir tirar nova foto da mesma câmera
       event.target.value = '';
@@ -21693,6 +21754,37 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
             try {
               const dataUrl = canvas.toDataURL('image/jpeg', qualidade || 0.7);
               resolve(dataUrl);
+            } catch (e) { reject(e); }
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // (FIX 2026-11-27) Compressão direto para Blob — evita o dataURL/base64 que
+    // dobra o tamanho e é lento. Usado pelo caminho da Galeria: o Blob vai
+    // direto para o IndexedDB e para o upload, sem decodificar/recodificar.
+    function comprimirImagemBlob(file, maxDim, qualidade) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          const img = new Image();
+          img.onload = function() {
+            let w = img.width, h = img.height;
+            if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            try {
+              canvas.toBlob(function (blob) {
+                if (!blob) { reject(new Error('toBlob falhou')); return; }
+                resolve(blob);
+              }, 'image/jpeg', qualidade || 0.7);
             } catch (e) { reject(e); }
           };
           img.onerror = reject;
