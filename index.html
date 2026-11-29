@@ -14585,8 +14585,16 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           // (r139/2.3.24) NÃO sobrescrever cegamente: comparar statusExecucao por carimbo.
           // jaExistente = cópia da NUVEM (entrou primeiro); r = cópia LOCAL (entra depois).
           // Uma cópia CONCLUÍDA antiga na nuvem não pode reverter um Desfazer local recente.
-          const tsLoc = Date.parse(r.statusUpdatedAt || '') || 0;
-          const tsRem = Date.parse(jaExistente.statusUpdatedAt || '') || 0;
+          // (FIX 2026-11-27) O statusUpdatedAt NÃO sobrevive à viagem para a nuvem
+          // (não há coluna dedicada no Supabase), então a cópia da nuvem chega sem
+          // esse carimbo e perdia para uma cópia EM ROTA local stale — fazendo
+          // rotas antigas CONCLUÍDA voltarem como EM ROTA após sincronizar.
+          // Agora: o carimbo usa statusUpdatedAt || updatedAt (o updatedAt é
+          // atualizado junto com o status, então sobrevive à nuvem). E CONCLUÍDA
+          // só perde para EM ROTA quando o EM ROTA tem statusUpdatedAt estritamente
+          // mais novo (Desfazer explícito sincronizado) — não por carimbo perdido.
+          const tsLoc = Date.parse(r.statusUpdatedAt || r.updatedAt || r.ultimaModificacao || '') || 0;
+          const tsRem = Date.parse(jaExistente.statusUpdatedAt || jaExistente.updatedAt || jaExistente.ultimaModificacao || '') || 0;
           const tsEdicaoLoc = Date.parse(r.updatedAt || r.ultimaModificacao || '') || 0;
           const tsEdicaoRem = Date.parse(jaExistente.updatedAt || jaExistente.ultimaModificacao || '') || 0;
           // A data da edicao mais recente vence entre aparelhos. Isso impede que
@@ -14594,15 +14602,33 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           if (tsEdicaoRem > tsEdicaoLoc && jaExistente.data !== r.data) {
             r = { ...r, data: jaExistente.data, updatedAt: jaExistente.updatedAt || '' };
           }
-          // (FIX 2026-11-12) BUG: rotas concluídas voltavam para EM ROTA.
-          // Causa: nuvem tinha cópia EM ROTA com statusUpdatedAt mais recente e vencia
-          // a cópia CONCLUÍDA local no merge. Solução: CONCLUÍDA nunca perde para EM ROTA.
+          // (FIX 2026-11-27) ROTA CONCLUÍDA NUNCA VOLTA PARA EM ROTA no merge.
+          // Regra: CONCLUÍDA vence EM ROTA, a menos que o EM ROTA tenha um
+          // statusUpdatedAt estritamente mais novo (Desfazer explícito).
           const locConcl = /CONCLU/i.test(String(r.statusExecucao || ''));
           const remConcl = /CONCLU/i.test(String(jaExistente.statusExecucao || ''));
           if (locConcl && !remConcl) {
-            rotasMap.set(idStr, r); // local CONCLUÍDA vence nuvem EM ROTA
+            // local CONCLUÍDA, nuvem EM ROTA: CONCLUÍDA vence, a menos que a
+            // nuvem tenha um statusUpdatedAt mais novo (Desfazer sincronizado).
+            if (tsRem > tsLoc) {
+              const mantido = { ...r, statusExecucao: jaExistente.statusExecucao, statusUpdatedAt: jaExistente.statusUpdatedAt || jaExistente.updatedAt || '' };
+              if (jaExistente.chegadaEm) mantido.chegadaEm = jaExistente.chegadaEm;
+              rotasMap.set(idStr, mantido);
+            } else {
+              rotasMap.set(idStr, r); // CONCLUÍDA local preservada
+            }
+          } else if (remConcl && !locConcl) {
+            // nuvem CONCLUÍDA, local EM ROTA: CONCLUÍDA vence, a menos que o
+            // local tenha um statusUpdatedAt mais novo (Desfazer local explícito).
+            if (tsLoc > tsRem) {
+              rotasMap.set(idStr, r); // Desfazer local explícito respeitado
+            } else {
+              const mantido = { ...r, statusExecucao: jaExistente.statusExecucao, statusUpdatedAt: jaExistente.statusUpdatedAt || jaExistente.updatedAt || '' };
+              if (jaExistente.chegadaEm) mantido.chegadaEm = jaExistente.chegadaEm;
+              rotasMap.set(idStr, mantido);
+            }
           } else if (tsRem > tsLoc && jaExistente.statusExecucao !== r.statusExecucao) {
-            // Nuvem mais recente E status diferente -> adotar status da nuvem no objeto local
+            // Nenhum CONCLUÍDA envolvido (ou ambos): nuvem mais recente vence.
             const mantido = { ...r, statusExecucao: jaExistente.statusExecucao, statusUpdatedAt: jaExistente.statusUpdatedAt || '' };
             if (jaExistente.chegadaEm) mantido.chegadaEm = jaExistente.chegadaEm;
             rotasMap.set(idStr, mantido);
@@ -21844,6 +21870,9 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
       if (rotaVinculada) {
         rotaVinculada.statusExecucao = novoStatus;
         rotaVinculada.statusUpdatedAt = item.statusUpdatedAt;
+        // (FIX 2026-11-27) Atualizar updatedAt da rota junto com o status, para o
+        // carimbo sobreviver à nuvem (statusUpdatedAt não é coluna no Supabase).
+        rotaVinculada.updatedAt = item.statusUpdatedAt;
       }
 
       // REORDENAÇÃO AUTOMÁTICA INTELIGENTE (v9.0.0 Enterprise):
@@ -24134,6 +24163,12 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
       if (rota) {
         rota.statusExecucao = (rota.statusExecucao === 'CONCLUÍDA') ? 'EM ROTA' : 'CONCLUÍDA';
         rota.statusUpdatedAt = new Date().toISOString(); // (r139/2.3.24) carimbo p/ merge decidir pelo mais recente
+        // (FIX 2026-11-27) Atualizar updatedAt JUNTO com o status: o statusUpdatedAt
+        // não é coluna no Supabase, então o updatedAt é o carimbo que sobrevive à
+        // nuvem. Sem isso, a cópia CONCLUÍDA na nuvem chegava com updated_at antigo
+        // e perdia para uma cópia EM ROTA stale local no merge — rotas antigas
+        // CONCLUÍDA voltavam como EM ROTA após sincronizar.
+        rota.updatedAt = rota.statusUpdatedAt;
         if (rota.statusExecucao === 'CONCLUÍDA' && !rota.dataConclusao) rota.dataConclusao = rota.statusUpdatedAt;
         // (v2.3.36) CORRIGIDO: antes sincronizava o item de sequência SOMENTE em
         // sequencias[rota.data]. Se o item já tivesse sido movido para outra data
@@ -25150,6 +25185,69 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
     function rotLimparSelecao() {
       document.querySelectorAll('.rot-sel-linha').forEach(cb => cb.checked = false);
       rotAtualizarBoxSelecao();
+    }
+
+    // (FIX 2026-11-27) CAIXA FLUTUANTE DE MARÇÃO RÁPIDA — por rota individual.
+    // Abre ao clicar em MARCAR na linha da rota. Tem "Concluir Rotas" e o
+    // botão de pagamento (Pendente → Recebido), o mesmo da tabela, dentro da caixa.
+    var _rotaCaixaId = null;
+    function abrirCaixaFlutanteRota(id, event) {
+      _rotaCaixaId = id;
+      const box = document.getElementById('floatingRotaBox');
+      if (!box) return;
+      const rota = (bancoDados.rotas || []).find(r => String(r.id) === String(id));
+      if (!rota) return;
+      // Atualiza o conteúdo da caixa com os dados da rota.
+      const numEl = document.getElementById('rotaFsbNum');
+      const labelEl = document.getElementById('rotaFsbLabel');
+      const pgEl = document.getElementById('rotaFsbPagamento');
+      if (numEl) numEl.textContent = String(rota.cliente || 'rota');
+      if (labelEl) labelEl.textContent = String(rota.destino || rota.origem || '—');
+      if (pgEl) pgEl.textContent = String(rota.status || 'Pendente');
+      // Fecha as outras caixas flutuantes para não sobrepor.
+      ['floatingSelectBox','floatingClientesBox','floatingDestinosBox','floatingRotasBox'].forEach(function(bid){
+        const b = document.getElementById(bid); if (b) b.classList.remove('show');
+      });
+      // Posiciona a caixa perto do clique (ou no topo se não houver evento).
+      box.classList.add('show', 'fsb-positioned');
+      const r = box.getBoundingClientRect();
+      const vw = window.innerWidth, vh = window.innerHeight;
+      let x, y;
+      if (event && event.clientX != null) {
+        x = event.clientX - r.width / 2;
+        y = event.clientY - r.height - 12;
+      } else {
+        x = vw / 2 - r.width / 2;
+        y = 20;
+      }
+      x = Math.max(4, Math.min(x, vw - r.width - 4));
+      y = Math.max(4, Math.min(y, vh - r.height - 4));
+      box.style.setProperty('left', x + 'px', 'important');
+      box.style.setProperty('top', y + 'px', 'important');
+      box.style.setProperty('right', 'auto', 'important');
+      box.style.setProperty('bottom', 'auto', 'important');
+    }
+
+    function fecharCaixaFlutanteRota() {
+      _rotaCaixaId = null;
+      const box = document.getElementById('floatingRotaBox');
+      if (box) box.classList.remove('show');
+    }
+
+    function concluirRotaDaCaixaFlutante() {
+      const id = _rotaCaixaId;
+      if (id == null) return;
+      fecharCaixaFlutanteRota();
+      // Alterna o status (EM ROTA → CONCLUÍDA / CONCLUÍDA → EM ROTA).
+      alternarStatusExecucaoDirecto(id);
+    }
+
+    function alternarPagamentoDaCaixaFlutante() {
+      const id = _rotaCaixaId;
+      if (id == null) return;
+      fecharCaixaFlutanteRota();
+      // Alterna o pagamento (Pendente → Recebido / Recebido → Pendente).
+      alternarStatusPagamentoDirecto(id);
     }
 
     function rotExcluirSelecionados() {
@@ -29427,6 +29525,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           <td>
             <div class="actions-cell">
               <button class="btn-primary" onclick="abrirModalEditarRota('${fastIdSeguro(r.id)}')" title="Editar"><span class="lbl">EDITAR</span></button>
+              <button class="btn-success" onclick="abrirCaixaFlutuanteRota('${fastIdSeguro(r.id)}', event)" title="Marcação rápida — Concluir Rotas / Pagamento"><span class="lbl">MARCAR</span></button>
               <button class="btn-danger" onclick="deletarRota('${fastIdSeguro(r.id)}')" title="Excluir"><span class="lbl">EXCLUIR</span></button>
             </div>
           </td>
@@ -33077,6 +33176,24 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
     <button class="fsb-clear ripple" title="Limpar seleção" onclick="rotLimparSelecao()" style="user-select: none;"><i class="fa-solid fa-xmark"></i></button>
   </div>
 
+  <!-- (FIX 2026-11-27) Caixa flutuante de MARÇÃO RÁPIDA por rota individual.
+       Aparece ao clicar em MARCAR na linha da rota. Tem o botão "Concluir
+       Rotas" e o botão de pagamento (Pendente → Recebido) — o mesmo botão
+       individual que a tabela já tem, agora dentro da caixa. -->
+  <div id="floatingRotaBox" class="floating-select-box" style="user-select: none;">
+    <div class="fsb-drag" id="rotaFsbDragHandle" title="Arraste para mover" data-fast-r125="1"><i class="fa-solid fa-up-down-left-right"></i></div>
+    <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;">
+      <i class="fa-solid fa-route" style="color:var(--accent);flex-shrink:0;"></i>
+      <span class="fsb-count" style="flex:1;min-width:0;">
+        <span class="fsb-num" id="rotaFsbNum" style="font-size:11px;">—</span>
+        <span id="rotaFsbLabel" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">rota</span>
+      </span>
+    </div>
+    <button class="btn-success ripple" id="btnConcluirRotaFloating" onclick="concluirRotaDaCaixaFlutuante()" title="Concluir esta rota (EM ROTA → CONCLUÍDA)" style="user-select: none;white-space:nowrap;"><i class="fa-solid fa-check"></i> Concluir Rotas</button>
+    <button class="btn-whatsapp ripple" id="btnPagamentoRotaFloating" onclick="alternarPagamentoDaCaixaFlutuante()" title="Alternar pagamento: Pendente ↔ Recebido" style="user-select: none;white-space:nowrap;"><i class="fa-solid fa-money-bill"></i> <span id="rotaFsbPagamento">Pendente</span></button>
+    <button class="fsb-clear ripple" title="Fechar" onclick="fecharCaixaFlutuanteRota()" style="user-select: none;"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+
   <!-- (r125) Balão flutuante de seleção em massa — LUGARES/DESTINOS (igual ao Rotas do Dia) -->
   <div id="floatingDestinosBox" class="floating-select-box" style="user-select: none;">
     <div class="fsb-drag" id="destFsbDragHandle" title="Arraste para mover" data-fast-r125="1"><i class="fa-solid fa-up-down-left-right"></i></div>
@@ -33095,6 +33212,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         fastR125BindDrag('floatingClientesBox', 'cliFsbDragHandle', 'floatingBoxPosCliV2');
         fastR125BindDrag('floatingDestinosBox', 'destFsbDragHandle', 'floatingBoxPosDestV2');
         fastR125BindDrag('floatingRotasBox', 'rotFsbDragHandle', 'floatingBoxPosRotasV2');
+        fastR125BindDrag('floatingRotaBox', 'rotaFsbDragHandle', 'floatingBoxPosRotaV2');
       }
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
       else bind();
