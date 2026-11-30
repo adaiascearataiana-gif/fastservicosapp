@@ -25234,20 +25234,72 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
       if (box) box.classList.remove('show');
     }
 
+    // (FIX 2026-11-27) CONCLUI A ROTA EM UM CLIQUE — igual ao funcionamento do
+    // botão "Concluir" de Rotas e Rotas do Dia. Não alterna de volta para EM
+    // ROTA: clicar conclui. Sincroniza todos os itens de sequência vinculados,
+    // sincronização imediata para os outros aparelhos e notifica.
     function concluirRotaDaCaixaFlutante() {
       const id = _rotaCaixaId;
       if (id == null) return;
       fecharCaixaFlutanteRota();
-      // Alterna o status (EM ROTA → CONCLUÍDA / CONCLUÍDA → EM ROTA).
-      alternarStatusExecucaoDirecto(id);
+      const rota = (bancoDados.rotas || []).find(r => String(r.id) === String(id));
+      if (!rota) return;
+      rota.statusExecucao = 'CONCLUÍDA';
+      rota.statusUpdatedAt = new Date().toISOString();
+      rota.updatedAt = rota.statusUpdatedAt; // (FIX 2026-11-27) carimbo sobrevive à nuvem
+      if (!rota.dataConclusao) rota.dataConclusao = rota.statusUpdatedAt;
+      // Sincroniza todos os itens de sequência vinculados a esta rota.
+      if (bancoDados.sequencias) {
+        Object.keys(bancoDados.sequencias).forEach(function(dataSeq) {
+          const arrSeq = bancoDados.sequencias[dataSeq];
+          if (!Array.isArray(arrSeq)) return;
+          arrSeq.forEach(function(itemSeq) {
+            if (String(itemSeq.rotaId) === String(rota.id)) {
+              itemSeq.status = rota.statusExecucao;
+              itemSeq.statusUpdatedAt = rota.statusUpdatedAt;
+              if (!itemSeq.dataConclusao) itemSeq.dataConclusao = rota.statusUpdatedAt;
+            }
+          });
+        });
+      }
+      salvarStorage();
+      renderizar();
+      renderizarSequencia();
+      if (typeof sincronizarAgora === 'function') sincronizarAgora();
+      if (typeof atualizarAppBadge === 'function') atualizarAppBadge();
+      if (typeof notifEnviar === 'function') {
+        notifEnviar('Rota Concluída', 'A rota de ' + (rota.cliente || 'cliente') + ' foi marcada como CONCLUÍDA.');
+      }
     }
 
+    // (FIX 2026-11-27) MARCAR PAGAMENTO RECEBIDO EM UM CLIQUE — o mesmo botão
+    // individual de pagamento da tabela, mas dentro da caixa: clicar faz a
+    // rota se tornar RECEBIDO (não alterna). Sincronização imediata.
     function alternarPagamentoDaCaixaFlutante() {
       const id = _rotaCaixaId;
       if (id == null) return;
       fecharCaixaFlutanteRota();
-      // Alterna o pagamento (Pendente → Recebido / Recebido → Pendente).
-      alternarStatusPagamentoDirecto(id);
+      const rota = (bancoDados.rotas || []).find(r => String(r.id) === String(id));
+      if (!rota) return;
+      rota.status = 'Recebido';
+      // Sincroniza nas sequências de TODAS as datas (item pode ter sido movido).
+      if (bancoDados.sequencias) {
+        Object.keys(bancoDados.sequencias).forEach(function(dataSeq) {
+          const arrSeq = bancoDados.sequencias[dataSeq];
+          if (!Array.isArray(arrSeq)) return;
+          arrSeq.forEach(function(itemSeq) {
+            if (String(itemSeq.rotaId) === String(rota.id)) itemSeq.statusPagamento = rota.status;
+          });
+        });
+      }
+      salvarStorage();
+      renderizar();
+      renderizarSequencia();
+      if (typeof sincronizarAgora === 'function') sincronizarAgora();
+      if (typeof atualizarAppBadge === 'function') atualizarAppBadge();
+      if (typeof notifEnviar === 'function') {
+        notifEnviar('Pagamento Recebido', 'A rota de ' + (rota.cliente || 'cliente') + ' foi marcada como RECEBIDO.');
+      }
     }
 
     function rotExcluirSelecionados() {
