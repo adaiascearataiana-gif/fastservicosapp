@@ -1,21 +1,16 @@
-FAST 5.5.0 (05/12/2026)
+FAST 5.5.1 (05/12/2026)
 
 ARQUIVOS
 - index.html ................ app principal (FAST, ROTAS, Despesas)
-- app-rotas-dia/index.html .. casca do app ROTAS (atualizacao automatica corrigida)
+- app-rotas-dia/index.html .. casca do app ROTAS
 
-O QUE MUDOU
-1. Relatorio de Rotas do Dia: o botao EM ROTA conclui a rota com um toque e atualiza
-   Rotas, Rotas do Dia, totais e nuvem. Rota CONCLUIDA fica travada (nao reabre).
-2. Aviso "App atualizado! Versao X" ao abrir depois de uma atualizacao.
-3. Campos de digitacao limpam ao tocar; se sair sem digitar, o valor antigo volta.
-   Nao vale para senha, data/hora, caixas de marcar, areas de texto e campos com data-fast-sem-limpar.
-4. App ROTAS instalado: confere a versao E o conteudo do app ao voltar do segundo plano, ao ganhar
-   foco, ao reconectar e a cada 60 s; recarrega com cache limpo (nao interrompe quem esta digitando).
-5. Tocar numa rota do relatorio leva direto ao card dela (com destaque).
-6. Baloes de selecao (varias rotas) arrastaveis na vertical, no mesmo lado; posicao lembrada.
-7. Botoes subir/descer levam ao topo e ao fim de verdade (repetem enquanto a lista ainda carrega).
-8. Camera: mais resolucao (ate 1920 px), foco/exposicao continuos e escolhe o quadro mais nitido
-   entre 3; fotos da galeria tambem sobem com mais qualidade.
+NOVO NA 5.5.1
+- App ROTAS (Android): o botao Galeria agora deixa marcar varias fotos (1, 2, 3...) e envia todas.
+  Antes o app abria o seletor em modo "uma foto por vez".
+
+INCLUI A 5.5.0
+- EM ROTA conclui a rota com um toque (concluida fica travada); aviso "App atualizado";
+  campos limpam ao tocar; ROTAS confere versao e conteudo; toque na rota do relatorio leva ao card;
+  baloes de selecao arrastaveis; subir/descer ate o extremo; camera mais nitida.
 
 DEPOIS DE PUBLICAR: feche o ROTAS por completo (recentes) e abra uma vez.
