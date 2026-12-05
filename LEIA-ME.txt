@@ -1,9 +1,21 @@
-FAST 5.3.9 — COLAR ENDEREÇO + DATA DAS ROTAS PROTEGIDA (13/11/2026)
-====================================================================
-Arquivos do app: index.html e fast-endereco.js. Sem SQL.
+FAST 5.5.0 (05/12/2026)
 
-GitHub > fastservicosapp > Add file > Upload files >
-escolha index.html e fast-endereco.js > Commit changes.
+ARQUIVOS
+- index.html ................ app principal (FAST, ROTAS, Despesas)
+- app-rotas-dia/index.html .. casca do app ROTAS (atualizacao automatica corrigida)
 
-Espere 1-2 minutos e feche/abra o app nos aparelhos.
-Testes: node scripts/test-fast-endereco.js && node scripts/test-route-dates.js && node scripts/audit-data-safety.js
+O QUE MUDOU
+1. Relatorio de Rotas do Dia: o botao EM ROTA conclui a rota com um toque e atualiza
+   Rotas, Rotas do Dia, totais e nuvem. Rota CONCLUIDA fica travada (nao reabre).
+2. Aviso "App atualizado! Versao X" ao abrir depois de uma atualizacao.
+3. Campos de digitacao limpam ao tocar; se sair sem digitar, o valor antigo volta.
+   Nao vale para senha, data/hora, caixas de marcar, areas de texto e campos com data-fast-sem-limpar.
+4. App ROTAS instalado: confere a versao E o conteudo do app ao voltar do segundo plano, ao ganhar
+   foco, ao reconectar e a cada 60 s; recarrega com cache limpo (nao interrompe quem esta digitando).
+5. Tocar numa rota do relatorio leva direto ao card dela (com destaque).
+6. Baloes de selecao (varias rotas) arrastaveis na vertical, no mesmo lado; posicao lembrada.
+7. Botoes subir/descer levam ao topo e ao fim de verdade (repetem enquanto a lista ainda carrega).
+8. Camera: mais resolucao (ate 1920 px), foco/exposicao continuos e escolhe o quadro mais nitido
+   entre 3; fotos da galeria tambem sobem com mais qualidade.
+
+DEPOIS DE PUBLICAR: feche o ROTAS por completo (recentes) e abra uma vez.
