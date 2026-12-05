@@ -1,16 +1,11 @@
-FAST 5.5.1 (05/12/2026)
+FAST 5.5.2 (05/12/2026)
 
-ARQUIVOS
-- index.html ................ app principal (FAST, ROTAS, Despesas)
-- app-rotas-dia/index.html .. casca do app ROTAS
+NOVO NA 5.5.2
+- O aviso verde "App atualizado" aparece por cerca de 2 segundos e some sozinho (antes podia ficar preso na tela).
 
-NOVO NA 5.5.1
-- App ROTAS (Android): o botao Galeria agora deixa marcar varias fotos (1, 2, 3...) e envia todas.
-  Antes o app abria o seletor em modo "uma foto por vez".
-
-INCLUI A 5.5.0
-- EM ROTA conclui a rota com um toque (concluida fica travada); aviso "App atualizado";
-  campos limpam ao tocar; ROTAS confere versao e conteudo; toque na rota do relatorio leva ao card;
-  baloes de selecao arrastaveis; subir/descer ate o extremo; camera mais nitida.
+INCLUI A 5.5.1 E A 5.5.0
+- Galeria do app ROTAS aceita varias fotos; EM ROTA conclui a rota; campos limpam ao tocar;
+  ROTAS confere versao e conteudo; toque na rota do relatorio leva ao card; baloes arrastaveis;
+  subir/descer ate o extremo; camera mais nitida.
 
 DEPOIS DE PUBLICAR: feche o ROTAS por completo (recentes) e abra uma vez.
