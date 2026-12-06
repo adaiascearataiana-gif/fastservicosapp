@@ -405,6 +405,23 @@
     });
   }
 
+  /* 5.5.3: toque no nome do cliente -> aba Rotas já filtrada pelo nome + pagamento Pendente (sem filtrar à mão) */
+  W.fastVerRotasDoCliente = function (nome) {
+    try {
+      function set(id, v) { var el = document.getElementById(id); if (el) el.value = v; }
+      set('filtroNome', nome === 'Sem cliente' ? '' : nome);
+      set('filtroStatus', 'Pendente');
+      ['filtroDataInicio', 'filtroDataFim', 'filtroRotaOrigem', 'filtroRotaDestino'].forEach(function (id) { set(id, ''); });
+      ['filtroTipoVolume', 'filtroStatusRota', 'filtroModo'].forEach(function (id) { set(id, 'TODOS'); });
+      if (typeof W.trocarAba === 'function') W.trocarAba(null, 'rotas');
+      if (typeof W.renderizar === 'function') W.renderizar();
+      setTimeout(function () {
+        var m = document.querySelector('main'); if (m) m.scrollTop = 0;
+        try { window.scrollTo(0, 0); } catch (e) {}
+      }, 80);
+    } catch (e) { try { console.warn('fastVerRotasDoCliente:', e); } catch (x) {} }
+  };
+
   W.fastPendentesReceber = function (rolar) {
     var grupos = {}, total = 0, qtd = 0;
     rotas().forEach(function (r) {
@@ -422,7 +439,7 @@
       '<div class="frx-kpi"><small>Rotas pendentes</small><b>' + qtd + '</b></div><div class="frx-kpi"><small>Clientes</small><b>' + lista.length + '</b></div></div>' +
       (lista.map(function (g, gi) {
         return '<div style="border:1px solid var(--border,#e2e8f0);border-radius:14px;margin:0 0 10px;overflow:hidden">' +
-          '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(220,38,38,.06)"><div style="flex:1;min-width:0"><b>' + esc(g.nome) + '</b><div class="frx-muted">' + g.rotas.length + ' rota(s) · desde ' + dataBR(g.rotas[0].data) + '</div></div>' +
+          '<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(220,38,38,.06)"><div style="flex:1;min-width:0"><b data-pnome="' + gi + '" title="Ver as rotas pendentes deste cliente" style="cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px">' + esc(g.nome) + '</b><div class="frx-muted">' + g.rotas.length + ' rota(s) · desde ' + dataBR(g.rotas[0].data) + '</div></div>' +
           '<b style="color:#dc2626;white-space:nowrap">' + moeda(g.total) + '</b>' +
           '</div><div style="display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 10px;background:rgba(220,38,38,.06)">' +
           '<button type="button" class="frx-btn pq" data-prec="' + gi + '" style="background:#15803d;color:#fff;border-color:#15803d">✅ Recebeu tudo (' + moeda(g.total) + ')</button>' +
@@ -443,6 +460,8 @@
     function reabrir() { var y = j.corpo.scrollTop; j.fechar(); W.fastPendentesReceber(y); }
     if (rolar) setTimeout(function () { j.corpo.scrollTop = rolar; }, 0);
     j.corpo.addEventListener('click', function (e) {
+      var pn = e.target.closest('[data-pnome]');
+      if (pn) { var gn = lista[+pn.getAttribute('data-pnome')]; j.fechar(); W.fastVerRotasDoCliente(gn.nome); return; }
       var rc = e.target.closest('[data-prec]');
       if (rc) { var gg = lista[+rc.getAttribute('data-prec')]; confirmarRecebimento(gg.nome, gg.rotas.slice(), reabrir); return; }
       var rr = e.target.closest('[data-precr]');

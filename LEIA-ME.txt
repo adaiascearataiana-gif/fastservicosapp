@@ -1,11 +1,11 @@
-FAST 5.5.2 (05/12/2026)
+FAST 5.5.3 (06/12/2026)
 
-NOVO NA 5.5.2
-- O aviso verde "App atualizado" aparece por cerca de 2 segundos e some sozinho (antes podia ficar preso na tela).
+NOVO NA 5.5.3
+- Pendentes a receber: tocar no NOME do cliente abre a aba Rotas ja filtrada pelo nome e por
+  pagamento "Pendente" (limpa os outros filtros). Arquivo: fast-recursos.js (e index.html).
 
-INCLUI A 5.5.1 E A 5.5.0
-- Galeria do app ROTAS aceita varias fotos; EM ROTA conclui a rota; campos limpam ao tocar;
-  ROTAS confere versao e conteudo; toque na rota do relatorio leva ao card; baloes arrastaveis;
-  subir/descer ate o extremo; camera mais nitida.
+INCLUI A 5.5.2, 5.5.1 E 5.5.0
+- Aviso "App atualizado" de ~2 s; Galeria do ROTAS com varias fotos; EM ROTA conclui;
+  campos limpam ao tocar; baloes arrastaveis; subir/descer ate o extremo; camera mais nitida.
 
 DEPOIS DE PUBLICAR: feche o ROTAS por completo (recentes) e abra uma vez.
