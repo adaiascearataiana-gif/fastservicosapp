@@ -1,11 +1,12 @@
-FAST 5.5.3 (06/12/2026)
+FAST 5.5.4 (08/12/2026)
 
-NOVO NA 5.5.3
-- Pendentes a receber: tocar no NOME do cliente abre a aba Rotas ja filtrada pelo nome e por
-  pagamento "Pendente" (limpa os outros filtros). Arquivo: fast-recursos.js (e index.html).
+NOVO NA 5.5.4
+- Cards das Rotas do Dia: voltar a um campo ja preenchido do MESMO card nao apaga mais o valor
+  (da para conferir/corrigir). Ao passar para OUTRO card, o campo volta a limpar ao tocar.
 
-INCLUI A 5.5.2, 5.5.1 E 5.5.0
-- Aviso "App atualizado" de ~2 s; Galeria do ROTAS com varias fotos; EM ROTA conclui;
-  campos limpam ao tocar; baloes arrastaveis; subir/descer ate o extremo; camera mais nitida.
+INCLUI A 5.5.3 ATE 5.5.0
+- Nome do cliente em Pendentes a receber abre Rotas filtrada; aviso "App atualizado" de ~2 s;
+  Galeria do ROTAS com varias fotos; EM ROTA conclui; baloes arrastaveis; subir/descer ate o extremo;
+  camera mais nitida.
 
 DEPOIS DE PUBLICAR: feche o ROTAS por completo (recentes) e abra uma vez.
