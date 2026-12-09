@@ -349,7 +349,7 @@
   --fx-shadow-soft: 0 4px 18px rgba(15,23,42,.06);
 }
 body.fast-pro { letter-spacing:-.005em; }
-body.fast-pro main { scroll-behavior:auto; }
+body.fast-pro main { scroll-behavior:smooth; }
 body.fast-pro .card,
 body.fast-pro .pro-panel,
 body.fast-pro .pro-kpi,
@@ -2355,7 +2355,7 @@ body.fast-edition-mobile .fast-v2-launcher, body.fast-touch-ui .fast-v2-launcher
 </style><style>@media (max-width:900px){main .tab-content.active .table-container{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;overflow-y:auto!important;min-height:0}main .tab-content.active .table-container thead th{position:sticky!important;top:0!important;z-index:2}}</style><style id="fast538-fluidez-css">
 /* 5.3.8 — FLUIDEZ (celular): menos trabalho de pintura na rolagem e na troca de telas */
 /* 1) cards das Rotas do Dia fora da tela não são desenhados até chegar perto */
-.seq-item{content-visibility:auto;contain-intrinsic-size:auto 430px;scroll-margin-top:120px}
+.seq-item{scroll-margin-top:120px}
 /* 2) efeito de vidro embaçado (muito pesado no celular) desligado em telas de toque */
 @media (pointer:coarse){
   *,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
@@ -20015,25 +20015,41 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
     }
 
     // (FIX 2026-11-30) IR PARA O CARD COM PRECISÃO — ao clicar em uma rota,
-    // a rolagem cai EXATAMENTE em cima do card, sem trava e sem depender do
-    // smooth (que travava no celular). Compensa o cabeçalho fixo via
-    // scroll-margin-top e usa rolagem imediata (auto) para não travar.
+    // a rolagem cai EXATAMENTE em cima do card, suave (smooth) e sem trava.
+    // Compensa o cabeçalho fixo e roda no scroll container correto (main),
+    // independente de onde o scroll rola.
     function fastIrParaCardSeq(itemId) {
       try {
         if (itemId == null) return;
         const card = document.querySelector('#containerSequencia .seq-item[data-item-id="' + itemId + '"]');
         if (!card) return;
-        // Se a rota não está na tela atual (ex: aba Rotas), muda para Rotas do Dia primeiro.
+        // Se a rota não está na aba Rotas do Dia, muda para lá primeiro.
         const abaRotasDia = document.getElementById('rotasDia');
-        if (abaRotasDia && abaRotasDia.classList.contains('active') === false) {
+        if (abaRotasDia && !abaRotasDia.classList.contains('active')) {
           if (typeof trocarAba === 'function') trocarAba(null, 'rotasDia');
         }
-        // Rola com precisão: block:start + scroll-margin-top faz o alvo
-        // parar logo abaixo do cabeçalho fixo, caindo em cima do card.
         setTimeout(function() {
-          try { card.scrollIntoView({ behavior: 'auto', block: 'start' }); }
-          catch (e) { try { card.scrollIntoView({ block: 'start' }); } catch (e2) {} }
-        }, 120);
+          try {
+            // Descobre o container que realmente rola (main ou body).
+            const mainEl = document.querySelector('main');
+            const headerOffset = 120; // cabeçalho fixo
+            const cardTop = card.getBoundingClientRect().top;
+            const scrollable = mainEl && mainEl.scrollHeight > mainEl.clientHeight ? mainEl : document.scrollingElement || document.documentElement;
+            const currentScroll = scrollable === document.scrollingElement ? window.scrollY : scrollable.scrollTop;
+            // Posição relativa do card no documento.
+            const docTop = cardTop + currentScroll;
+            const targetScroll = Math.max(0, docTop - headerOffset);
+            // Rola com smooth (deslizar liso) — o scroll-behavior:smooth garante a suavidade.
+            if (scrollable === document.scrollingElement) {
+              window.scrollTo({ top: targetScroll, behavior: 'smooth' });
+            } else {
+              scrollable.scrollTo({ top: targetScroll, behavior: 'smooth' });
+            }
+          } catch (e) {
+            try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+            catch (e2) { try { card.scrollIntoView({ block: 'start' }); } catch (e3) {} }
+          }
+        }, 140);
       } catch (e) {}
     }
 
@@ -23731,6 +23747,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
       const novoIndex = index + direcao;
       if (novoIndex < 0 || novoIndex >= lista.length) return;
 
+      // Swap no array de dados (ordem persistida).
       const temp = lista[index];
       lista[index] = lista[novoIndex];
       lista[novoIndex] = temp;
@@ -23745,33 +23762,49 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         if (lista[_k]) lista[_k].ordem = _k;
       }
 
-      /* (fix-scroll) Ao mover rotas com as setas, a reconstrucao do
-         containerSequencia (innerHTML='') colapsa a altura e zera a rolagem,
-         jogando a tela para o topo. Capturamos a posicao do scroll ANTES do
-         render e a restauramos DEPOIS que ele conclui, para o usuario
-         continuar editando exatamente onde estava. */
-      const _mainEl = document.querySelector('main');
-      const _scrollMain = _mainEl ? _mainEl.scrollTop : 0;
-      const _scrollWin = window.scrollY || window.pageYOffset || 0;
-      const _restaurarScroll = () => {
-        try {
-          if (_mainEl && _scrollMain > 0) _mainEl.scrollTop = _scrollMain;
-          if (_scrollWin > 0) window.scrollTo(0, _scrollWin);
-        } catch (e) {}
-      };
+      // (FIX 2026-11-30) SWAP DE DOM NO LUGAR — em vez de reconstruir todo o
+      // container com innerHTML='' (que trava a rolagem), trocamos os dois
+      // cards fisicamente no DOM. É instantâneo, liso, não perde a rolagem
+      // e não faz a tela piscar. Os cards são localizados por data-item-id
+      // (não por índice), porque o DOM está na ordem da lista FILTRADA.
+      const container = document.getElementById('containerSequencia');
+      if (container) {
+        const itemA = lista[index];
+        const itemB = lista[novoIndex];
+        if (itemA && itemB) {
+          const elA = container.querySelector('.seq-item[data-item-id="' + itemA.id + '"]');
+          const elB = container.querySelector('.seq-item[data-item-id="' + itemB.id + '"]');
+          if (elA && elB) {
+            if (direcao < 0) {
+              // a subiu: a vai antes de b.
+              container.insertBefore(elA, elB);
+            } else {
+              // a desceu: a vai depois de b.
+              container.insertBefore(elA, elB.nextSibling);
+            }
+            // Atualiza os números (1º, 2º...) de todos os cards.
+            _fastMoverSeqAtualizarNumeracao(container);
+          }
+        }
+      }
 
       fastSalvarSemBloquear(160);
-      fastAgendarRenderizacaoCompleta(true, 80);
+    }
 
-      /* O render e agendado via setTimeout(80); restauramos logo apos ele
-         concluir e novamente no proximo quadro, cobrindo o reflow do layout. */
-      setTimeout(() => {
-        _restaurarScroll();
-        requestAnimationFrame(() => {
-          _restaurarScroll();
-          requestAnimationFrame(_restaurarScroll);
+    // (FIX 2026-11-30) Atualiza os números de ordem dos cards após um swap de
+    // DOM, sem reconstruir nada — só renumera os .seq-number.
+    function _fastMoverSeqAtualizarNumeracao(container) {
+      try {
+        const cards = container.querySelectorAll('.seq-item');
+        cards.forEach(function(card, i) {
+          const num = card.querySelector('.seq-number');
+          if (num) num.textContent = (i + 1) + 'º';
+          // Atualiza o checkbox value com o índice original? Mantém o data-item-id
+          // (que é a identidade real); o valor do checkbox é indexagem visual.
+          const cb = card.querySelector('.seq-checkbox');
+          if (cb) cb.value = String(i);
         });
-      }, 100);
+      } catch (e) {}
     }
 
     function removerSeq(dataSel, index) {
