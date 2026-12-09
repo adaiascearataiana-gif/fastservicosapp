@@ -29552,7 +29552,13 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         const link=info.link ? '<a class="fast-drive-route-link" href="'+fastRelatorioEscape(info.link)+'" target="_blank" rel="noopener"><i class="fa-brands fa-google-drive"></i> Abrir fotos</a>' : (info.pendentes?'<span class="fast-drive-pending"><i class="fa-solid fa-cloud-arrow-up"></i> '+info.pendentes+' pendente(s)</span>':'<span class="fast-drive-none">—</span>');
         const fs=info.total?('<b>'+info.total+'</b>'):'0';
         const exec=String(r.statusExecucao||'EM ROTA');
-        return '<tr class="'+(r._grupo?'fc-rel-grupo':'')+'" data-rota-id="'+fastIdSeguro(r.id)+'"><td>'+fastRelatorioEscape(formatarDataBR(r.data))+'</td><td><b>'+fastRelatorioEscape(r.cliente||'-')+'</b></td><td>'+fastRelatorioEscape(r.origem||'-')+'</td><td>'+fastRelatorioEscape(r.destino||'-')+'</td><td>'+(window.fastFormaPgtoHtml?window.fastFormaPgtoHtml(r.pagamento):fastRelatorioEscape(r.pagamento||'-'))+'<div class="fast-rel-status">'+fastRelatorioEscape(r.status||'Pendente')+'</div></td><td class="f63-img">'+fast63CelulaImagem(r)+'</td><td><b>'+fastRelatorioEscape(fmtMoedaBR(v))+'</b></td><td><span class="fast-rel-exec '+(exec==='CONCLUÍDA'?'done':'route')+'">'+fastRelatorioEscape(exec)+'</span></td><td>'+fs+'</td><td>'+link+'</td></tr>';
+        // (FIX 2026-11-30) Helper: monta o HTML do nome do cliente clicável, que
+      // abre direto o card de edição da rota (modal Editar Rota).
+      function fastNomeRotaClickHtml(r) {
+        var id = fastIdSeguro(r.id);
+        return '<span class="fast-nome-rota-click" style="cursor:pointer;color:#6366f1;font-weight:800;" onclick="abrirModalEditarRota(\'' + id + '\')" title="Clique para abrir o card de edição da rota"><b>' + fastRelatorioEscape(r.cliente || '-') + '</b></span>';
+      }
+      return '<tr class="'+(r._grupo?'fc-rel-grupo':'')+'" data-rota-id="'+fastIdSeguro(r.id)+'"><td>'+fastRelatorioEscape(formatarDataBR(r.data))+'</td><td>'+fastNomeRotaClickHtml(r)+'</td><td>'+fastRelatorioEscape(r.origem||'-')+'</td><td>'+fastRelatorioEscape(r.destino||'-')+'</td><td>'+(window.fastFormaPgtoHtml?window.fastFormaPgtoHtml(r.pagamento):fastRelatorioEscape(r.pagamento||'-'))+'<div class="fast-rel-status">'+fastRelatorioEscape(r.status||'Pendente')+'</div></td><td class="f63-img">'+fast63CelulaImagem(r)+'</td><td><b>'+fastRelatorioEscape(fmtMoedaBR(v))+'</b></td><td><span class="fast-rel-exec '+(exec==='CONCLUÍDA'?'done':'route')+'">'+fastRelatorioEscape(exec)+'</span></td><td>'+fs+'</td><td>'+link+'</td></tr>';
       }).join('');
       body.innerHTML=rows||'<tr><td colspan="10" class="fast-rel-empty">Nenhuma rota encontrada com os filtros atuais.</td></tr>';
       if(kpis)kpis.innerHTML='<div><span>Rotas</span><b>'+total+'</b></div><div><span>Recebido</span><b>'+fmtMoedaBR(recebido)+'</b></div><div><span>Pendente</span><b>'+fmtMoedaBR(pendente)+'</b></div><div><span>Fotos</span><b>'+fotos+'</b></div><div><span>No Drive</span><b>'+enviadas+'</b></div><div><span>Aguardando</span><b>'+aguardando+'</b></div>';
@@ -29665,7 +29671,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
               ${isConcluidoExec ? '✔ CONCLUÍDA' : '🚛 EM ROTA'}
             </span>
           </td>
-          <td>${escapeHtml(r.cliente || '-')}${r.teste ? ' <span class="badge-teste" title="Rota de teste"><i class="fa-solid fa-flask"></i> TESTE</span>' : ''}</td>
+          <td><span class="fast-nome-rota-click" style="cursor:pointer;color:var(--accent,#6366f1);font-weight:800;" onclick="abrirModalEditarRota('${fastIdSeguro(r.id)}')" title="Clique para abrir o card de edição da rota">${escapeHtml(r.cliente || '-')}</span>${r.teste ? ' <span class="badge-teste" title="Rota de teste"><i class="fa-solid fa-flask"></i> TESTE</span>' : ''}</td>
           <td>${escapeHtml(r.origem || '-')}</td>
           <td>${formatarDestinoCelula(r.destino)}</td>
           <td>${formatarDataBR(r.data)}</td>
