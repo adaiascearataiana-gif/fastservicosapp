@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR" class="fast-linux-desktop" data-fast-version="5.5.0" data-fast-enter-navigation="1"><head>
+<html lang="pt-BR" class="fast-linux-desktop" data-fast-version="5.5.5" data-fast-enter-navigation="1"><head>
 <script id="fast538-erros">
 /* 5.3.8 — FASE 1: ERROS QUE ANTES FICAVAM ESCONDIDOS
    O app tem centenas de proteções que "engolem" o erro e seguem em frente. Isso
@@ -249,7 +249,7 @@
   <meta name="fast-github-branch" content="main">
   <meta name="fast-github-path" content="index.html">
   <meta name="fast-github-token-env" content="GH_TOKEN">
-  <meta name="fast-app-version" content="5.5.0">
+  <meta name="fast-app-version" content="5.5.5">
   <script id="fast-version-source-of-truth">try{var __m=document.querySelector('meta[name="fast-app-version"]');if(__m)document.documentElement.setAttribute("data-fast-version",__m.content)}catch(e){}</script>
   <meta name="fast-app-date" content="2026-10-05T18:00:00-03:00">
   <meta name="fast-latest-update" content="5.1.6: fotos da galeria sempre no card certo e fotos visíveis em todos os aparelhos.">
@@ -13370,21 +13370,32 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
     });
 
     // --- Botão Voltar ao Topo ---
+    // (FIX 2026-12-09) REPETE O SCROLL: o conteúdo cresce enquanto rola
+    // (fotos carregando, cards renderizando), e o scroll smooth para no
+    // meio. Agora repete por 2 s, para independente do que contenha.
     function voltarAoTopo() {
       const mainEl = document.querySelector('main');
-      if (mainEl) {
-        mainEl.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      var repetir = function(n) {
+        if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (n <= 0) return;
+        setTimeout(function() { repetir(n - 1); }, 180);
+      };
+      repetir(12);
     }
 
     // --- Botão Descer (ir ao final) ---
+    // (FIX 2026-12-09) REPETE O SCROLL até o final de verdade, mesmo se o
+    // conteúdo ainda estiver crescendo (fotos/cards carregando).
     function irAoFinal() {
       const mainEl = document.querySelector('main');
-      if (mainEl) {
-        mainEl.scrollTo({ top: mainEl.scrollHeight, behavior: 'smooth' });
-      }
-      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+      var repetir = function(n) {
+        if (mainEl) mainEl.scrollTo({ top: mainEl.scrollHeight, behavior: 'smooth' });
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        if (n <= 0) return;
+        setTimeout(function() { repetir(n - 1); }, 180);
+      };
+      repetir(12);
     }
 
     // --- r13: Container unico Subir/Descer ---
@@ -19142,6 +19153,74 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
       return '';
     }
     window.fastModoExclusivoAtual = fastModoExclusivoAtual;
+
+    // (FIX 2026-12-09) AVISO VERDE "APP ATUALIZADO": aparece por ~2 s e some
+    // sozinho. Só mostra quando o app acabou de ser atualizado (marcação em
+    // sessionStorage). Não bloqueia toques e fica um pouco abaixo do topo.
+    function fastMostrarAvisoAppAtualizado() {
+      try {
+        var marcado = sessionStorage.getItem('fastAppAtualizadoPara');
+        if (!marcado) return;
+        sessionStorage.removeItem('fastAppAtualizadoPara');
+        var aviso = document.getElementById('fastAppAtualizadoToast');
+        if (!aviso) {
+          aviso = document.createElement('div');
+          aviso.id = 'fastAppAtualizadoToast';
+          aviso.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%) translateY(-20px);z-index:100060;background:linear-gradient(135deg,#059669,#10b981);color:#fff;padding:11px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(5,150,105,.45);display:flex;align-items:center;gap:10px;font-weight:800;font-size:14px;opacity:0;transition:opacity .25s ease,transform .25s ease;pointer-events:none;max-width:92vw;';
+          document.body.appendChild(aviso);
+        }
+        aviso.innerHTML = '<i class="fa-solid fa-circle-check"></i><span>App atualizado</span>';
+        // Entra suavemente.
+        requestAnimationFrame(function() {
+          aviso.style.opacity = '1';
+          aviso.style.transform = 'translateX(-50%) translateY(0)';
+        });
+        // Some sozinho em ~2 s.
+        setTimeout(function() {
+          aviso.style.opacity = '0';
+          aviso.style.transform = 'translateX(-50%) translateY(-20px)';
+          setTimeout(function() { try { aviso.remove(); } catch(e) {} }, 300);
+        }, 2000);
+      } catch (e) {}
+    }
+    window.fastMostrarAvisoAppAtualizado = fastMostrarAvisoAppAtualizado;
+
+
+    // (FIX 2026-12-09) LIMPAR CAMPO AO TOCAR: ao focar num campo de digitação,
+    // ele limpa para você digitar rápido. Regra do usuário: dentro do MESMO
+    // card, voltar a um campo já preenchido NÃO apaga (dá para conferir e
+    // corrigir). Só limpa quando mudou de card, ou o campo estava vazio.
+    // Não vale para senha, data, área de texto longa e seleções.
+    (function() {
+      function isCampoLimpavel(el) {
+        if (!el || el.type === 'password' || el.type === 'date' || el.type === 'datetime-local' ||
+            el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') return false;
+        if (el.type === 'file' || el.type === 'checkbox' || el.type === 'radio') return false;
+        // Não limpa campos de busca global e similares.
+        if (el.id === 'buscaGlobalInput') return false;
+        return true;
+      }
+      function cardDoElemento(el) {
+        var card = el.closest('.seq-item') || el.closest('.card') || el.closest('.f49-item');
+        return card ? card.getAttribute('data-item-id') || card.id || String(card) : '';
+      }
+      var cardAtual = null;
+      document.addEventListener('focusin', function(e) {
+        var el = e.target;
+        if (!isCampoLimpavel(el)) return;
+        var card = cardDoElemento(el);
+        // Se o campo pertence ao card atual e já tem conteúdo, NÃO limpa
+        // (voltou para conferir/editar). Só limpa se mudou de card.
+        if (card && card === cardAtual && el.value && el.value.trim() !== '') return;
+        if (card) cardAtual = card;
+        // Limpa ao focar — mas preserva valor numérico 0 em campos de quantidade
+        // apenas quando estiver vazio/zero para não brigar com o valor real.
+        if (el.value && el.value !== '0') {
+          try { el.value = ''; } catch(err) {}
+        }
+      });
+    })();
+
     window.fastMostrarAvisoAtualizacao=fastMostrarAvisoAtualizacao;
 
     // Verifica se ha uma versao mais nova publicada na URL oficial de deploy.
@@ -19291,6 +19370,9 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         }
       }
       if (txt) txt.textContent = 'Baixando nova versão… 15%';
+      // (FIX 2026-12-09) MARCAR QUE O APP FOI ATUALIZADO — na próxima carga,
+      // mostrar o aviso verde "App atualizado" que some em ~2 s.
+      try { sessionStorage.setItem('fastAppAtualizadoPara', '1'); } catch(e) {}
       var pct = 15;
       var step = function(){
         pct += Math.random()*18 + 7;
@@ -19747,6 +19829,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         try { fastAplicarSuspensaSeExistir(); } catch(e){}
         setTimeout(function(){
           fastVerificarAtualizacao(true);
+          fastMostrarAvisoAppAtualizado();
         }, 1800);
       } catch(e){}
     }
@@ -20632,7 +20715,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           if (!stream) {
             var camId = '';
             try { camId = modo === 'environment' ? (localStorage.getItem('f538_cam_traseira') || '') : ''; } catch (e0) {}
-            var v1 = { width: { ideal: 1280 }, height: { ideal: 720 } };
+            var v1 = { width: { ideal: 1920 }, height: { ideal: 1080 } };
             if (camId) v1.deviceId = { exact: camId }; else v1.facingMode = { ideal: modo };
             try {
               stream = await navigator.mediaDevices.getUserMedia({ video: v1, audio: false });
@@ -20707,12 +20790,100 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         // 2) Fallback: tira um "print" do quadro atual do vídeo, na resolução
         // real da câmera (videoWidth/videoHeight), não na resolução da tela.
         if (!video.videoWidth) { btnCap.disabled = false; return; }
-        var canvas = document.createElement('canvas');
-        var escala = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
-        canvas.width = Math.round(video.videoWidth * escala);
-        canvas.height = Math.round(video.videoHeight * escala);
-        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-        // 5.1.6: fecha a câmera NA HORA (clique = foto) e grava em segundo plano
+        var escala = Math.min(1, 1920 / Math.max(video.videoWidth, video.videoHeight));
+        var cw = Math.round(video.videoWidth * escala);
+        var chh = Math.round(video.videoHeight * escala);
+
+        // (FIX 2026-12-09) QUADRO MAIS NÍTIDO: tira 3 quadros em 0,2 s e escolhe
+        // o de menor "movimento" (métrica de nitidez por diferença de pixels
+        // entre quadros consecutivos). O primeiro quadro de um vídeo costuma
+        // estar tremido/com foco ainda ajustando; assim a foto salva é a mais
+        // estável. Se o aparelho for muito lento, usa o primeiro quadro.
+        var frames = [];
+        var _tirarFrame = function() {
+          try {
+            var c = document.createElement('canvas');
+            c.width = cw; c.height = chh;
+            c.getContext('2d').drawImage(video, 0, 0, cw, chh);
+            frames.push(c);
+          } catch (e) {}
+        };
+        var _selecionarMaisNio = function(quadros) {
+          if (!quadros.length) return null;
+          if (quadros.length === 1) return quadros[0];
+          // Converte cada quadro a escala de cinza e calcula a soma das
+          // diferenças absolutas entre quadros consecutivos (menos = mais nítido).
+          var _gray = function(c) {
+            var cx = c.getContext('2d');
+            var d = cx.getImageData(0, 0, c.width, c.height);
+            var g = new Uint8ClampedArray(d.data.length / 4);
+            for (var i = 0, j = 0; i < d.data.length; i += 4, j++) {
+              g[j] = (d.data[i] * 0.299 + d.data[i+1] * 0.587 + d.data[i+2] * 0.114) | 0;
+            }
+            return g;
+          };
+          var _sad = function(a, b) {
+            var sad = 0;
+            for (var i = 0; i < a.length; i++) { var diff = Math.abs(a[i] - b[i]); sad += diff; if (sad > 1e9) break; }
+            return sad;
+          };
+          var grays = quadros.map(_gray);
+          var melhor = 0, melhorSad = Infinity;
+          for (var k = 0; k < quadros.length; k++) {
+            var sadTotal = 0;
+            if (k > 0) sadTotal += _sad(grays[k], grays[k-1]);
+            if (k < quadros.length - 1) sadTotal += _sad(grays[k], grays[k+1]);
+            if (sadTotal < melhorSad) { melhorSad = sadTotal; melhor = k; }
+          }
+          return quadros[melhor];
+        };
+
+        // Pode tirar os 3 quadros rapidamente; se o aparelho travar, usa o
+        // que já temos. Cada quadro é tirado 200 ms após o anterior.
+        _tirarFrame();
+        var _framesTimer = setInterval(function() {
+          _tirarFrame();
+          if (frames.length >= 3) {
+            clearInterval(_framesTimer);
+            var escolhido = _selecionarMaisNio(frames);
+            if (escolhido) {
+              var canvas = escolhido;
+              // 5.1.6: fecha a câmera NA HORA (clique = foto) e grava em segundo plano
+              try { var fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:.85;z-index:2147483647;pointer-events:none;transition:opacity .25s'; document.body.appendChild(fl); requestAnimationFrame(function(){ fl.style.opacity = '0'; }); setTimeout(function(){ fl.remove(); }, 320); } catch (e) {}
+              fastFecharCameraAoVivo();
+              canvas.toBlob(function (blob) {
+                if (!blob) { alert('Não foi possível registrar a foto. Tente de novo.'); return; }
+                var agora = new Date(), dd = function(n){ return String(n).padStart(2,'0'); };
+                var nome = 'FAST_' + agora.getFullYear() + dd(agora.getMonth()+1) + dd(agora.getDate()) + '_' + dd(agora.getHours()) + dd(agora.getMinutes()) + dd(agora.getSeconds()) + '.jpg';
+                salvarFotoRotaBlob(dsAtual, idxAtual, blob, nome);
+              }, 'image/jpeg', 0.88);
+            } else {
+              btnCap.disabled = false;
+            }
+          }
+        }, 200);
+        // Limite de segurança: 1,2 s (6 intervalos) — se algo der errado, usa o que tem.
+        setTimeout(function() {
+          clearInterval(_framesTimer);
+          if (frames.length === 0) { btnCap.disabled = false; return; }
+          // Se o timer ainda não concluiu, concluímos aqui com o que temos.
+          var escolhido2 = _selecionarMaisNio(frames);
+          if (escolhido2 && !frames._usado) {
+            frames._usado = true;
+            var canvas2 = escolhido2;
+            try { var fl2 = document.createElement('div'); fl2.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:.85;z-index:2147483647;pointer-events:none;transition:opacity .25s'; document.body.appendChild(fl2); requestAnimationFrame(function(){ fl2.style.opacity = '0'; }); setTimeout(function(){ fl2.remove(); }, 320); } catch (e) {}
+            fastFecharCameraAoVivo();
+            canvas2.toBlob(function (blob) {
+              if (!blob) { btnCap.disabled = false; return; }
+              var agora = new Date(), dd2 = function(n){ return String(n).padStart(2,'0'); };
+              var nome = 'FAST_' + agora.getFullYear() + dd2(agora.getMonth()+1) + dd2(agora.getDate()) + '_' + dd2(agora.getHours()) + dd2(agora.getMinutes()) + dd2(agora.getSeconds()) + '.jpg';
+              salvarFotoRotaBlob(dsAtual, idxAtual, blob, nome);
+            }, 'image/jpeg', 0.88);
+          } else {
+            btnCap.disabled = false;
+          }
+        }, 1400);
+        return;
         try { var fl = document.createElement('div'); fl.style.cssText = 'position:fixed;inset:0;background:#fff;opacity:.85;z-index:2147483647;pointer-events:none;transition:opacity .25s'; document.body.appendChild(fl); requestAnimationFrame(function(){ fl.style.opacity = '0'; }); setTimeout(function(){ fl.remove(); }, 320); } catch (e) {}
         fastFecharCameraAoVivo();
         // (FIX 2026-11-12) TEMPO REAL: o canvas já entregou um Blob JPEG compactado.
@@ -20724,7 +20895,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           var agora = new Date(), dd = function(n){ return String(n).padStart(2,'0'); };
           var nome = 'FAST_' + agora.getFullYear() + dd(agora.getMonth()+1) + dd(agora.getDate()) + '_' + dd(agora.getHours()) + dd(agora.getMinutes()) + dd(agora.getSeconds()) + '.jpg';
           salvarFotoRotaBlob(dsAtual, idxAtual, blob, nome);
-        }, 'image/jpeg', 0.75);
+        }, 'image/jpeg', 0.88);
       };
       iniciarStream(facing);
     }
@@ -24235,6 +24406,45 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
       if (typeof sincronizarAgora === 'function') sincronizarAgora();
       // Atualiza o botao flutuante ENVIAR RASTREAMENTO
       try { rastAtualizarBotaoFlutuante(); } catch(e) {}
+    }
+
+    // (FIX 2026-12-09) CONCLUIR ROTA EM UM CLIQUE na tabela — o badge "EM ROTA"
+    // vira CONCLUÍDA ao toque e fica TRAVADO (não volta para EM ROTA).
+    // Atualiza a rota, todos os itens de sequência vinculados, a fila,
+    // os totais, sincroniza na hora e notifica.
+    function concluirRotaTabela(id) {
+      const rota = (bancoDados.rotas || []).find(r => String(r.id) === String(id));
+      if (!rota) return;
+      // Se já está CONCLUÍDA, fica travada — não altera.
+      if (/CONCLU/i.test(String(rota.statusExecucao || ''))) {
+        if (typeof mostrarToast === 'function') mostrarToast('Esta rota já está CONCLUÍDA.', 'info');
+        return;
+      }
+      rota.statusExecucao = 'CONCLUÍDA';
+      rota.statusUpdatedAt = new Date().toISOString();
+      rota.updatedAt = rota.statusUpdatedAt;
+      if (!rota.dataConclusao) rota.dataConclusao = rota.statusUpdatedAt;
+      if (bancoDados.sequencias) {
+        Object.keys(bancoDados.sequencias).forEach(function(dataSeq) {
+          const arrSeq = bancoDados.sequencias[dataSeq];
+          if (!Array.isArray(arrSeq)) return;
+          arrSeq.forEach(function(itemSeq) {
+            if (String(itemSeq.rotaId) === String(rota.id)) {
+              itemSeq.status = rota.statusExecucao;
+              itemSeq.statusUpdatedAt = rota.statusUpdatedAt;
+              if (!itemSeq.dataConclusao) itemSeq.dataConclusao = rota.statusUpdatedAt;
+            }
+          });
+        });
+      }
+      salvarStorage();
+      renderizar();
+      renderizarSequencia();
+      if (typeof sincronizarAgora === 'function') sincronizarAgora();
+      if (typeof atualizarAppBadge === 'function') atualizarAppBadge();
+      if (typeof notifEnviar === 'function') {
+        notifEnviar('Rota Concluída', 'A rota de ' + (rota.cliente || 'cliente') + ' foi marcada como CONCLUÍDA.');
+      }
     }
 
     function alternarStatusExecucaoDirecto(id) {
@@ -29558,766 +29768,11 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         var id = fastIdSeguro(r.id);
         return '<span class="fast-nome-rota-click" style="cursor:pointer;color:#6366f1;font-weight:800;" onclick="abrirModalEditarRota(\'' + id + '\')" title="Clique para abrir o card de edição da rota"><b>' + fastRelatorioEscape(r.cliente || '-') + '</b></span>';
       }
-      return '<tr class="'+(r._grupo?'fc-rel-grupo':'')+'" data-rota-id="'+fastIdSeguro(r.id)+'"><td>'+fastRelatorioEscape(formatarDataBR(r.data))+'</td><td>'+fastNomeRotaClickHtml(r)+'</td><td>'+fastRelatorioEscape(r.origem||'-')+'</td><td>'+fastRelatorioEscape(r.destino||'-')+'</td><td>'+(window.fastFormaPgtoHtml?window.fastFormaPgtoHtml(r.pagamento):fastRelatorioEscape(r.pagamento||'-'))+'<div class="fast-rel-status">'+fastRelatorioEscape(r.status||'Pendente')+'</div></td><td class="f63-img">'+fast63CelulaImagem(r)+'</td><td><b>'+fastRelatorioEscape(fmtMoedaBR(v))+'</b></td><td><span class="fast-rel-exec '+(exec==='CONCLUÍDA'?'done':'route')+'">'+fastRelatorioEscape(exec)+'</span></td><td>'+fs+'</td><td>'+link+'</td></tr>';
-      }).join('');
-      body.innerHTML=rows||'<tr><td colspan="10" class="fast-rel-empty">Nenhuma rota encontrada com os filtros atuais.</td></tr>';
-      if(kpis)kpis.innerHTML='<div><span>Rotas</span><b>'+total+'</b></div><div><span>Recebido</span><b>'+fmtMoedaBR(recebido)+'</b></div><div><span>Pendente</span><b>'+fmtMoedaBR(pendente)+'</b></div><div><span>Fotos</span><b>'+fotos+'</b></div><div><span>No Drive</span><b>'+enviadas+'</b></div><div><span>Aguardando</span><b>'+aguardando+'</b></div>';
-      const pagInfo=document.getElementById('fastRelPagInfo');
-      if(pagInfo) pagInfo.textContent = 'Página '+fastRelPagAtual+' de '+totalPaginas+' ('+linhasRota.length+' rota(s))';
-      const btnAnt=document.getElementById('fastRelBtnAnterior'), btnProx=document.getElementById('fastRelBtnProxima');
-      if(btnAnt) btnAnt.disabled = fastRelPagAtual<=1;
-      if(btnProx){ btnProx.disabled = fastRelPagAtual>=totalPaginas; btnProx.setAttribute('onclick','fastRelPaginaProxima('+totalPaginas+')'); }
-    };
-    window.fastRelatorioRotasLimpar=function(){['fastRelFiltroTipo','fastRelFiltroModo'].forEach(id=>{const x=document.getElementById(id);if(x)x.value='TODOS'});['fastRelFiltroCliente','fastRelFiltroInicio','fastRelFiltroFim','fastRelFiltroOrigem','fastRelFiltroDestino'].forEach(id=>{const x=document.getElementById(id);if(x)x.value=''});const s=document.getElementById('fastRelFiltroStatus');if(s)s.value='TODOS';const e=document.getElementById('fastRelFiltroExec');if(e)e.value='TODOS';fastRelatorioRotasRender()};
-    window.fastRelatorioRotasCSV=async function(){
-      const cliente=((document.getElementById('fastRelFiltroCliente')||{}).value||'').trim().toLocaleLowerCase('pt-BR'),ini=(document.getElementById('fastRelFiltroInicio')||{}).value||'',fim=(document.getElementById('fastRelFiltroFim')||{}).value||'';
-      const mapa=await fastRelatorioDriveMapa(),linhas=[['Data','Cliente','Origem','Destino','Pagamento','Status pagamento','Valor','Execução','Fotos','Google Drive']];
-      // 5.4.x: coletas exportadas agrupadas (uma linha por cliente)
-      var listaCSV=(bancoDados.rotas||[]).filter(r=>{const n=String(r.cliente||'').toLocaleLowerCase('pt-BR');return(!cliente||n.includes(cliente))&&(!ini||String(r.data||'')>=ini)&&(!fim||String(r.data||'')<=fim)}).slice().sort((a,b)=>String(b.data||'').localeCompare(String(a.data||''))||Number(b.id||0)-Number(a.id||0));
-      var gruposCSV=fcGruposColetaRotas(listaCSV);
-      var linhasCSV=[];
-      listaCSV.forEach(function(r,idx){
-        var k=fcChaveGrupoColetaRota(r);
-        if(gruposCSV.mapa.has(k)){
-          if(!linhasCSV.some(function(l){return l._k===k}))linhasCSV.push({_k:k,_pos:idx,_r:fcGrupoLineRota(gruposCSV.mapa.get(k))});
-        }else linhasCSV.push({_k:null,_pos:idx,_r:r});
-      });
-      linhasCSV.sort(function(a,b){return a._pos-b._pos});
-      linhasCSV.forEach(function(l){var r=l._r;const i=fastRelatorioDriveInfo(r,mapa);linhas.push([formatarDataBR(r.data),r.cliente||'',r.origem||'',r.destino||'',r.pagamento||'',r.status||'',String(Number(r.valor)||0).replace('.',','),r.statusExecucao||'EM ROTA',String(i.total),i.link||''])});
-      const csv='\ufeff'+linhas.map(row=>row.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(';')).join('\n'); const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download='relatorio-geral-rotas.csv';document.body.appendChild(a);a.click();a.remove();
-    };
-    window.fastRelatorioRotasSincronizarFotos=async function(){
-      if(typeof window.fastDriveSincronizarTodasRotas==='function'){const n=await window.fastDriveSincronizarTodasRotas();await fastRelatorioRotasRender();if(typeof mostrarToast==='function')mostrarToast(n+' foto(s) foram colocadas na fila do Google Drive.','success');}
-      else if(typeof mostrarToast==='function')mostrarToast('O módulo de sincronização do Google Drive ainda não foi carregado.','warning');
-    };
-
-    function renderizar() {
-      // (FIX 2026-11-18) RETAINED SCROLL: preserva a rolagem no rebuild da tabela.
-      const _mainElR2 = document.querySelector('main');
-      const _scrollMainR2 = _mainElR2 ? _mainElR2.scrollTop : 0;
-      const _scrollWinR2 = window.scrollY || window.pageYOffset || 0;
-      const _restoreScrollR2 = () => {
-        try {
-          if (_mainElR2 && _scrollMainR2 > 0) _mainElR2.scrollTop = _scrollMainR2;
-          if (_scrollWinR2 > 0) window.scrollTo(0, _scrollWinR2);
-        } catch (e) {}
-      };
-      // 5.3.8: busca do cliente sem diferença de acento/maiúscula (Kaua = Kauã, Franca = França)
-      const nomeFiltro = String(document.getElementById('filtroNome').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-      const dtInicio = document.getElementById('filtroDataInicio').value;
-      const dtFim = document.getElementById('filtroDataFim').value;
-      const tipoVolFiltro = document.getElementById('filtroTipoVolume').value;
-      const stFiltro = document.getElementById('filtroStatus').value;
-      const stRotaFiltro = document.getElementById('filtroStatusRota').value;
-      // 5.4.x: filtro de modo (coletas / entregas)
-      const modoFiltro = (document.getElementById('filtroModo') || {}).value || 'TODOS';
-      // 5.1.6: busca por origem e destino (sem diferença de maiúsculas, acentos e pontuação)
-      const _f63n = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      const origemFiltro = _f63n((document.getElementById('filtroRotaOrigem') || {}).value);
-      const destinoFiltro = _f63n((document.getElementById('filtroRotaDestino') || {}).value);
-
-      const rotasFiltradas = (bancoDados.rotas || []).filter(r => {
-        const matchNome = !nomeFiltro || (r.cliente && String(r.cliente).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').includes(nomeFiltro));
-        const matchDtInicio = !dtInicio || (r.data && r.data >= dtInicio);
-        const matchDtFim = !dtFim || (r.data && r.data <= dtFim);
-        const matchTipoVol = tipoVolFiltro === 'TODOS' || r.tipoVolume === tipoVolFiltro;
-        const matchStatus = stFiltro === 'TODOS' || r.status === stFiltro;
-        const statusExec = r.statusExecucao || 'EM ROTA';
-        const matchStatusRota = stRotaFiltro === 'TODOS' ||
-          (stRotaFiltro === 'PENDENTE' && statusExec === 'EM ROTA') ||
-          (stRotaFiltro === 'CONCLUÍDA' && statusExec === 'CONCLUÍDA');
-        const matchOrigem = !origemFiltro || _f63n(r.origem).includes(origemFiltro);
-        const matchDestino = !destinoFiltro || _f63n(r.destino).includes(destinoFiltro);
-        // 5.4.x: separar coletas de entregas
-        const éColetaRota = String(r.tipo || '').toLowerCase() === 'coleta';
-        const matchModo = modoFiltro === 'TODOS' || (modoFiltro === 'coleta' ? éColetaRota : !éColetaRota);
-        return matchNome && matchDtInicio && matchDtFim && matchTipoVol && matchStatus && matchStatusRota && matchOrigem && matchDestino && matchModo;
-      });
-
-      const tbodyR = document.getElementById('tabelaRotasBody');
-      tbodyR.innerHTML = '';
-      const linhasRotas = [];
-      // 5.3.8 (desempenho): sem nenhum filtro, a tabela desenha só as 150 rotas mais
-      // recentes (desenhar milhares de linhas deixava o app inteiro lento). Com qualquer
-      // filtro (cliente, datas, status, origem, destino) aparecem TODAS as encontradas.
-      // Totais e relatórios continuam usando todas as rotas.
-      const _f538SemFiltro = !nomeFiltro && !dtInicio && !dtFim && tipoVolFiltro === 'TODOS' && stFiltro === 'TODOS' && stRotaFiltro === 'TODOS' && !origemFiltro && !destinoFiltro;
-      const _f538Limite = 150;
-      let rotasVisiveis = rotasFiltradas;
-      if (_f538SemFiltro && !window.__fast538RotasTodas && rotasFiltradas.length > _f538Limite) {
-        const _rec = rotasFiltradas.slice().sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')) || (Number(b.id) || 0) - (Number(a.id) || 0)).slice(0, _f538Limite);
-        const _ids = new Set(_rec.map(x => x));
-        rotasVisiveis = rotasFiltradas.filter(x => _ids.has(x));
+      // Monta o onclick de ir para o card, com escape seguro para o id.
+      function fastOnclickIrParaRota(id) {
+        return 'fastIrParaRota(\'' + fastIdSeguro(id) + '\')';
       }
-      rotasVisiveis.forEach(r => {
-        let statusPagamentoClass = 'badge-pendente';
-        if (r.status === 'Recebido') statusPagamentoClass = 'badge-recebido';
-
-        const statusExec = r.statusExecucao || 'EM ROTA';
-        const isConcluidoExec = statusExec === 'CONCLUÍDA';
-        const statusExecClass = isConcluidoExec ? 'badge-concluido' : 'badge-em-rota';
-
-        linhasRotas.push(`<tr>
-          <td class="rot-sel-td"><input type="checkbox" class="rot-sel-checkbox rot-sel-linha no-print" data-rota-id="${fastIdSeguro(r.id)}" onchange="rotAtualizarBoxSelecao()" title="Marcar para exclusão em massa"></td>
-          <td>
-            <div class="actions-cell">
-              <button class="btn-primary" onclick="abrirModalEditarRota('${fastIdSeguro(r.id)}')" title="Editar"><span class="lbl">EDITAR</span></button>
-              <button class="btn-success" onclick="abrirCaixaFlutuanteRota('${fastIdSeguro(r.id)}', event)" title="Marcação rápida — Concluir Rotas / Pagamento"><span class="lbl">MARCAR</span></button>
-              <button class="btn-danger" onclick="deletarRota('${fastIdSeguro(r.id)}')" title="Excluir"><span class="lbl">EXCLUIR</span></button>
-            </div>
-          </td>
-          <td>
-            <span class="badge-status ${statusExecClass}" onclick="alternarStatusExecucaoDirecto('${fastIdSeguro(r.id)}')" title="Clique para alternar o status">
-              ${isConcluidoExec ? '✔ CONCLUÍDA' : '🚛 EM ROTA'}
-            </span>
-          </td>
-          <td><span class="fast-nome-rota-click" style="cursor:pointer;color:var(--accent,#6366f1);font-weight:800;" onclick="abrirModalEditarRota('${fastIdSeguro(r.id)}')" title="Clique para abrir o card de edição da rota">${escapeHtml(r.cliente || '-')}</span>${r.teste ? ' <span class="badge-teste" title="Rota de teste"><i class="fa-solid fa-flask"></i> TESTE</span>' : ''}</td>
-          <td>${escapeHtml(r.origem || '-')}</td>
-          <td>${formatarDestinoCelula(r.destino)}</td>
-          <td>${formatarDataBR(r.data)}</td>
-          <td>${escapeHtml(r.tipoVolume || 'MERCADORIA')}</td>
-          <td>${Number(r.qtdMercadorias) || 0}</td>
-          <td>${(window.fastFormaPgtoHtml ? window.fastFormaPgtoHtml(r.pagamento) : escapeHtml(r.pagamento || '-'))}</td>
-          <td><span class="badge-status ${statusPagamentoClass}" onclick="alternarStatusPagamentoDirecto('${fastIdSeguro(r.id)}')" title="Clique para alternar: Pendente <-> Recebido" style="cursor:pointer;">${escapeHtml(r.status || 'Pendente')}</span></td>
-              <td class="f63-img">${fast63CelulaImagem(r)}</td>
-          <td>${fmtMoedaBR(r.valor || 0)}</td>
-        </tr>`);
-      });
-      if (rotasVisiveis.length < rotasFiltradas.length) {
-        linhasRotas.push('<tr class="f538-mais-rotas no-print"><td colspan="13" style="text-align:center;padding:14px 8px;font-weight:700;">'
-          + 'Mostrando as ' + rotasVisiveis.length + ' rotas mais recentes de ' + rotasFiltradas.length + '. Use os filtros para buscar as antigas. '
-          + '<button type="button" class="btn-primary" style="margin-left:6px;padding:6px 12px;" onclick="window.__fast538RotasTodas=true;renderizar();">Mostrar todas</button></td></tr>');
-      }
-      tbodyR.innerHTML = linhasRotas.join('');
-      // (FIX 2026-11-18) Restaura a rolagem após o rebuild da tabela.
-      requestAnimationFrame(function(){ requestAnimationFrame(_restoreScrollR2); });
-
-      // Renderizar RH e Despesas da Empresa
-      renderizarRh();
-      renderizarDespesasEmp();
-
-            const tbodyD = document.getElementById('tabelaDespesasBody');
-      tbodyD.innerHTML = '';
-      const linhasDespesas = [];
-      // r96: Ordenacao por setinhas nos cabecalhos (igual Rotas). Renderiza e depois reaplica.
-      let _despesasLista = (bancoDados.despesas || []);
-      // 5.3.8 (fluidez): sem filtro, a tabela de Despesas desenha só as 150 mais recentes
-      // (com 1.500 despesas eram ~25 mil elementos escondidos deixando TODO o app lento).
-      // Ao usar qualquer filtro de Despesas, aparecem TODAS as encontradas.
-      const _f538FiltroDesp = ['fefDescription', 'fefLocation', 'fefCategory', 'fefPayment'].some(id => String((document.getElementById(id) || {}).value || '').trim());
-      const _f538TotalDesp = _despesasLista.length;
-      window.__f538DespLimitada = false;
-      if (!_f538FiltroDesp && !window.__fast538DespTodas && _despesasLista.length > 150) {
-        _despesasLista = _despesasLista.slice().sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')) || (Number(b.id) || 0) - (Number(a.id) || 0)).slice(0, 150);
-        window.__f538DespLimitada = true;
-      }
-      try {
-        let aviso = document.getElementById('f538DespMais');
-        const tabD = tbodyD.closest('table');
-        if (window.__f538DespLimitada && tabD) {
-          if (!aviso) { aviso = document.createElement('div'); aviso.id = 'f538DespMais'; aviso.className = 'no-print'; aviso.style.cssText = 'text-align:center;padding:12px 8px;font-weight:700;'; (tabD.parentNode).insertBefore(aviso, tabD.nextSibling); }
-          aviso.innerHTML = 'Mostrando as 150 despesas mais recentes de ' + _f538TotalDesp + '. Use os filtros para buscar as antigas. <button type="button" class="btn-primary" style="margin-left:6px;padding:6px 12px;" onclick="window.__fast538DespTodas=true;window.__f538RenderSync=true;try{renderizar()}finally{window.__f538RenderSync=false}">Mostrar todas</button>';
-          aviso.style.display = '';
-        } else if (aviso) aviso.style.display = 'none';
-      } catch (eAv) {}
-      _despesasLista.forEach(d => {
-        const numDocs = (d.documentos && d.documentos.length) ? d.documentos.length : 0;
-        const anexosCell = numDocs > 0
-          ? `<button class="btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="event.stopPropagation();abrirDocDespesaSalva('${d.id}', 0)" title="${numDocs} documento(s) anexado(s)"><i class="fa-solid fa-paperclip"></i> ${numDocs}</button>`
-          : '<span style="color:var(--text-faint);font-size:12px;">—</span>';
-        // r145 (2.3.30): clicar em qualquer ponto da linha abre o modal de edicao
-        // preenchido com TODOS os campos salvos (os botaoes de acao mantem o
-        // comportamento proprio via stopPropagation).
-        linhasDespesas.push(`<tr onclick="abrirModalEditarDespesa('${fastIdSeguro(d.id)}')" title="Clique para editar esta despesa" style="cursor:pointer;">
-          <td>
-            <div class="actions-cell">
-              <button class="btn-primary" onclick="event.stopPropagation();abrirModalEditarDespesa('${fastIdSeguro(d.id)}')" title="Editar"><span class="lbl">EDITAR</span></button>
-              <button class="btn-danger" onclick="event.stopPropagation();deletarDespesa('${fastIdSeguro(d.id)}')" title="Excluir"><span class="lbl">EXCLUIR</span></button>
-            </div>
-          </td>
-          <td>${formatarDataBR(d.data)}</td>
-          <td>${escapeHtml(d.descricao || '-')}</td>
-          <td>${escapeHtml(d.local || '-')}</td>
-          <td>${escapeHtml(d.categoria || '-')}</td>
-          <td>${fmtMoedaBR(d.valor || 0)}</td>
-          <td>${fastFormatarPgtoDespesa(d)}</td>
-          <td>${anexosCell}</td>
-        </tr>`);
-      });
-      tbodyD.innerHTML = linhasDespesas.join('');
-      try { if (typeof fastAtualizarFiltroDespesas === 'function') fastAtualizarFiltroDespesas(); } catch(e){}
-      // r96: Reaplicar ordenacao das despesas (setinhas) apos renderizar
-      try { reaplicarOrdenacaoDespesas(); } catch(e) {}
-
-      const rec = rotasFiltradas.filter(r => r.status === 'Recebido').reduce((a, b) => a + (b.valor || 0), 0);
-      const pen = rotasFiltradas.filter(r => r.status === 'Pendente').reduce((a, b) => a + (b.valor || 0), 0);
-      const mercs = rotasFiltradas.reduce((a, b) => a + (b.qtdMercadorias || 0), 0);
-
-      // === TOTALIZADORES DE VALORES COM RESET MENSAL ===
-      // Os totalizadores de Recebido, Pendente e Faturamento mostram apenas os valores
-      // do mês de referência atual. Ao iniciar o 1º dia do mês seguinte, eles zeram
-      // automaticamente (pois não há rotas do novo mês ainda). Os dados antigos continuam
-      // registrados e podem ser pesquisados usando os filtros de data.
-      const agora = new Date();
-      const mesAtualRef = `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, '0')}`;
-
-      // O filtro do Dashboard é próprio: não herda silenciosamente a busca da aba Rotas.
-      let rotasParaTotalizadoresValor = (bancoDados.rotas || []).slice();
-      const dashPeriodoEl = document.getElementById('dashFiltroTotalizadores');
-      const dashPeriodo = dashPeriodoEl ? dashPeriodoEl.value : 'mes';
-      const dashDatas = document.getElementById('dashFiltroTotalDatas');
-      if (dashDatas) dashDatas.style.display = dashPeriodo === 'personalizado' ? 'flex' : 'none';
-      if (dashPeriodo !== 'tudo') {
-        const hojeRef = new Date();
-        const dataHojeRef = `${hojeRef.getFullYear()}-${String(hojeRef.getMonth()+1).padStart(2,'0')}-${String(hojeRef.getDate()).padStart(2,'0')}`;
-        const anoRef = String(hojeRef.getFullYear());
-        const iniPersonalizado = (document.getElementById('dashFiltroTotalInicio') || {}).value || '';
-        const fimPersonalizado = (document.getElementById('dashFiltroTotalFim') || {}).value || '';
-        rotasParaTotalizadoresValor = rotasParaTotalizadoresValor.filter(r => {
-          const data = r.data || '';
-          if (dashPeriodo === 'hoje') return data === dataHojeRef;
-          if (dashPeriodo === 'ano') return data.startsWith(anoRef + '-');
-          if (dashPeriodo === 'personalizado') return (!iniPersonalizado || data >= iniPersonalizado) && (!fimPersonalizado || data <= fimPersonalizado);
-          return data.startsWith(mesAtualRef);
-        });
-      }
-      const recMes = rotasParaTotalizadoresValor.filter(r => r.status === 'Recebido').reduce((a, b) => a + (b.valor || 0), 0);
-      const penMes = rotasParaTotalizadoresValor.filter(r => r.status === 'Pendente').reduce((a, b) => a + (b.valor || 0), 0);
-
-      const recTotalGeral = (bancoDados.rotas || []).filter(r => r.status === 'Recebido').reduce((a, b) => a + (b.valor || 0), 0);
-      const desp = (bancoDados.despesas || []).reduce((a, b) => a + (b.valor || 0), 0);
-      const lucroLqd = recTotalGeral - desp;
-      const margem = recTotalGeral > 0 ? (lucroLqd / recTotalGeral) * 100 : 0;
-
-      document.getElementById('lblTotalViagens').textContent = rotasFiltradas.length;
-      document.getElementById('lblTotalMercadorias').textContent = mercs;
-      // Totalizadores de valor: reset mensal automático (mês de referência) quando sem filtro de data
-      document.getElementById('lblTotalRecebido').textContent = fmtMoedaBR(recMes);
-      document.getElementById('lblTotalPendente').textContent = fmtMoedaBR(penMes);
-      const fat = recMes + penMes;
-      const fatEl = document.getElementById('lblTotalFaturamento');
-      if (fatEl) fatEl.textContent = fmtMoedaBR(fat);
-
-      document.getElementById('lblDreReceita').textContent = fmtMoedaBR(recTotalGeral);
-      document.getElementById('lblDreDespesas').textContent = fmtMoedaBR(desp);
-      document.getElementById('lblDreLucro').textContent = fmtMoedaBR(lucroLqd);
-      document.getElementById('lblDreMargem').textContent = `${margem.toFixed(1)}%`;
-
-      // Reaplicar ordenação salva pelo usuário (persiste após editar/excluir rotas)
-      reaplicarOrdenacao();
-      // (r142) Sincroniza balão de seleção em massa após re-render (checkboxes zeram)
-      try { rotAtualizarBoxSelecao(); } catch(e) {}
-      // Atualiza contador informativo do botão Desmembrar Rotas (aba Rotas)
-      atualizarInfoDesmembrarRotas();
-      // r49: Popular selects de categoria de despesa com categorias dinamicas (custom + usadas)
-      try { fastPopularTodosSelectsCategoria(); } catch(e) {}
-      // r95: Sincroniza o <select> de ordenamento das despesas com o valor salvo
-      try {  } catch(e) {}
-      try { fastRelatorioRotasRender(); } catch(e) {}
-    }
-
-    // ============================================================
-    // FUNÇÕES UTILITÁRIAS: Máscaras, validações e busca de CEP
-    // Usadas nos modais de Motoristas e Clientes
-    // ============================================================
-
-    // Capitaliza a primeira letra de cada palavra (Title Case) mantendo cursor
-    function capitalizarNome(input) {
-      // r99: guard IME (ditado por voz) — ver r99-ime-guard.
-      if (window.__fastIMECompondo) {
-        if (window.__fastIMEPendente) window.__fastIMEPendente(function(){ capitalizarNome(input); }, input);
-        return;
-      }
-      const pos = input.selectionStart;
-      let valor = input.value;
-      // Remove espaços extras no início
-      valor = valor.replace(/\s+/g, ' ');
-      let palavras = valor.split(' ');
-      for (let i = 0; i < palavras.length; i++) {
-        if (palavras[i].length > 0) {
-          palavras[i] = palavras[i][0].toUpperCase() + palavras[i].substring(1).toLowerCase();
-        }
-      }
-      input.value = palavras.join(' ');
-      if (pos !== null) {
-        input.setSelectionRange(pos, pos);
-      }
-    }
-
-    // Permite somente dígitos no campo (bloqueia letras e símbolos)
-    function somenteNumeros(input) {
-      // r99: guard IME (ditado por voz) — ver r99-ime-guard.
-      if (window.__fastIMECompondo) {
-        if (window.__fastIMEPendente) window.__fastIMEPendente(function(){ somenteNumeros(input); }, input);
-        return;
-      }
-      const pos = input.selectionStart;
-      const original = input.value;
-      input.value = original.replace(/\D/g, '');
-      if (input.value !== original && pos !== null) {
-        // ajusta cursor se algo foi removido antes dele
-        const removidos = original.substring(0, pos).replace(/\D/g, '').length;
-        const novaPos = Math.max(0, removidos);
-        input.setSelectionRange(novaPos, novaPos);
-      }
-    }
-
-    // Máscara de CPF: 000.000.000-00 (somente dígitos, formata automaticamente)
-    function mascaraCPF(input) {
-      // r99: guard IME (ditado por voz) — ver r99-ime-guard.
-      if (window.__fastIMECompondo) {
-        if (window.__fastIMEPendente) window.__fastIMEPendente(function(){ mascaraCPF(input); }, input);
-        return;
-      }
-      let v = input.value.replace(/\D/g, '');
-      // Telefones copiados do WhatsApp normalmente chegam com +55. Retira o
-      // código do Brasil antes da máscara para preservar DDD + número completo.
-      if ((v.length === 12 || v.length === 13) && v.startsWith('55')) v = v.substring(2);
-      if (v.length > 11) v = v.substring(0, 11);
-      v = v.replace(/(\d{3})(\d)/, '$1.$2');
-      v = v.replace(/(\d{3})(\d)/, '$1.$2');
-      v = v.replace(/(\d{3})(\d{1,2})$/, '$1-$2');
-      input.value = v;
-    }
-
-    // Máscara de CNPJ: 00.000.000/0000-00
-    function mascaraCNPJ(input) {
-      // r99: guard IME (ditado por voz) — ver r99-ime-guard.
-      if (window.__fastIMECompondo) {
-        if (window.__fastIMEPendente) window.__fastIMEPendente(function(){ mascaraCNPJ(input); }, input);
-        return;
-      }
-      let v = input.value.replace(/\D/g, '');
-      if (v.length > 14) v = v.substring(0, 14);
-      v = v.replace(/(\d{2})(\d)/, '$1.$2');
-      v = v.replace(/(\d{3})(\d)/, '$1.$2');
-      v = v.replace(/(\d{3})(\d)/, '$1/$2');
-      v = v.replace(/(\d{4})(\d{1,2})$/, '$1-$2');
-      input.value = v;
-    }
-
-    // Máscara de CPF/CNPJ conforme tipo de pessoa (usado no modal de cliente)
-    function mascaraDocCliente(input) {
-      const tipo = (document.getElementById('clienteTipoPessoa') || {}).value || 'PF';
-      if (tipo === 'PJ') {
-        mascaraCNPJ(input);
-      } else {
-        mascaraCPF(input);
-      }
-    }
-
-    // Máscara de CEP: 00000-000
-    function mascaraCEP(input) {
-      // r99: guard IME (ditado por voz) — ver r99-ime-guard.
-      if (window.__fastIMECompondo) {
-        if (window.__fastIMEPendente) window.__fastIMEPendente(function(){ mascaraCEP(input); }, input);
-        return;
-      }
-      let v = input.value.replace(/\D/g, '');
-      if (v.length > 8) v = v.substring(0, 8);
-      v = v.replace(/(\d{5})(\d)/, '$1-$2');
-      input.value = v;
-    }
-
-    // Máscara de Telefone/WhatsApp: (00) 00000-0000 ou (00) 0000-0000
-    function mascaraTelefone(input) {
-      // r99: guard IME (ditado por voz) — ver r99-ime-guard.
-      if (window.__fastIMECompondo) {
-        if (window.__fastIMEPendente) window.__fastIMEPendente(function(){ mascaraTelefone(input); }, input);
-        return;
-      }
-      let v = input.value.replace(/\D/g, '');
-      if (v.length > 11) v = v.substring(0, 11);
-      if (v.length > 10) {
-        // celular: (00) 00000-0000
-        v = v.replace(/(\d{2})(\d{5})(\d{0,4})$/, '($1) $2-$3');
-      } else if (v.length > 6) {
-        // fixo: (00) 0000-0000
-        v = v.replace(/(\d{2})(\d{4})(\d{0,4})$/, '($1) $2-$3');
-      } else if (v.length > 2) {
-        v = v.replace(/(\d{2})(\d{0,5})$/, '($1) $2');
-      } else if (v.length > 0) {
-        v = v.replace(/(\d{0,2})$/, '($1');
-      }
-      input.value = v;
-    }
-
-    // Busca endereço via ViaCEP ao digitar CEP completo (8 dígitos)
-    // campos: objeto com ids dos campos de destino {logradouro, bairro, cidadeUF}
-    async function buscarCEP(cepInput, destinoLogradouroId, destinoBairroId, destinoCidadeUfId) {
-      const cep = (cepInput.value || '').replace(/\D/g, '');
-      if (cep.length !== 8) return; // só busca quando tem 8 dígitos
-      const logradouroEl = document.getElementById(destinoLogradouroId);
-      const bairroEl = document.getElementById(destinoBairroId);
-      const cidadeUfEl = document.getElementById(destinoCidadeUfId);
-      try {
-        const resp = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
-        const dados = await resp.json();
-        if (dados && !dados.erro) {
-          if (logradouroEl) {
-            logradouroEl.value = (dados.logradouro || '').trim();
-            logradouroEl.readOnly = !!dados.logradouro;
-          }
-          if (bairroEl) {
-            bairroEl.value = (dados.bairro || '').trim();
-            bairroEl.readOnly = !!dados.bairro;
-          }
-          if (cidadeUfEl) {
-            const cidade = (dados.localidade || '').trim();
-            const uf = (dados.uf || '').trim();
-            cidadeUfEl.value = uf ? `${cidade} - ${uf}` : cidade;
-            cidadeUfEl.readOnly = true;
-          }
-          // Foca no campo número para o usuário completar
-          const numEl = document.getElementById(destinoLogradouroId.replace('Logradouro', 'Numero'));
-          if (numEl) numEl.focus();
-        } else {
-          // CEP não encontrado — libera campos para digitação manual
-          if (logradouroEl) logradouroEl.readOnly = false;
-          if (bairroEl) bairroEl.readOnly = false;
-          if (cidadeUfEl) cidadeUfEl.readOnly = false;
-        }
-      } catch (err) {
-        // Em caso de erro de rede, libera campos para digitação manual
-        if (logradouroEl) logradouroEl.readOnly = false;
-        if (bairroEl) bairroEl.readOnly = false;
-        if (cidadeUfEl) cidadeUfEl.readOnly = false;
-        console.warn('Erro ao buscar CEP:', err);
-      }
-    }
-
-    // Compõe uma string de endereço a partir dos campos individuais (para exibição em lista)
-    function comporEndereco(obj) {
-      const partes = [];
-      if (obj.cep) partes.push(`CEP: ${obj.cep}`);
-      if (obj.logradouro) partes.push(obj.logradouro);
-      if (obj.numero) partes.push(`nº ${obj.numero}`);
-      if (obj.bairro) partes.push(obj.bairro);
-      if (obj.cidadeUf) partes.push(obj.cidadeUf);
-      return partes.filter(Boolean).join(', ');
-    }
-
-    // Monta objeto de endereço a partir dos IDs dos campos (motorista)
-    function coletarEnderecoMotorista() {
-      return {
-        cep: (document.getElementById('motoristaCEP') || {}).value || '',
-        logradouro: (document.getElementById('motoristaLogradouro') || {}).value || '',
-        numero: (document.getElementById('motoristaNumero') || {}).value || '',
-        bairro: (document.getElementById('motoristaBairro') || {}).value || '',
-        cidadeUf: (document.getElementById('motoristaCidadeUf') || {}).value || ''
-      };
-    }
-
-    // Monta objeto de endereço a partir dos IDs dos campos (cliente)
-    function coletarEnderecoCliente() {
-      return {
-        cep: (document.getElementById('clienteCEP') || {}).value || '',
-        logradouro: (document.getElementById('clienteLogradouro') || {}).value || '',
-        numero: (document.getElementById('clienteNumero') || {}).value || '',
-        bairro: (document.getElementById('clienteBairro') || {}).value || '',
-        cidadeUf: (document.getElementById('clienteCidadeUf') || {}).value || ''
-      };
-    }
-
-    // Preenche os campos de endereço (motorista) a partir de um objeto
-    function preencherEnderecoMotorista(end) {
-      end = end || {};
-      // Compatibilidade com endereço antigo (string única em "endereco")
-      if (typeof end === 'string') {
-        end = { cep: '', logradouro: end, numero: '', bairro: '', cidadeUf: '' };
-      }
-      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
-      setVal('motoristaCEP', end.cep);
-      setVal('motoristaLogradouro', end.logradouro);
-      setVal('motoristaNumero', end.numero);
-      setVal('motoristaBairro', end.bairro);
-      setVal('motoristaCidadeUf', end.cidadeUf);
-    }
-
-    // Preenche os campos de endereço (cliente) a partir de um objeto
-    function preencherEnderecoCliente(end) {
-      end = end || {};
-      if (typeof end === 'string') {
-        end = { cep: '', logradouro: end, numero: '', bairro: '', cidadeUf: '' };
-      }
-      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
-      setVal('clienteCEP', end.cep);
-      setVal('clienteLogradouro', end.logradouro);
-      setVal('clienteNumero', end.numero);
-      setVal('clienteBairro', end.bairro);
-      setVal('clienteCidadeUf', end.cidadeUf);
-    }
-
-    // Limpa os campos de endereço de motorista (usado ao abrir novo cadastro)
-    function limparEnderecoMotorista() {
-      preencherEnderecoMotorista({});
-    }
-
-    // Limpa os campos de endereço de cliente (usado ao abrir novo cadastro)
-    function limparEnderecoCliente() {
-      preencherEnderecoCliente({});
-    }
-
-    // ============================================================
-    // MELHORIAS AVANÇADAS: Validações, debounce, CSV, atalhos, etc.
-    // ============================================================
-
-    // --- Validação real de CPF (algoritmo dos dígitos verificadores) ---
-    function validarCPF(cpf) {
-      cpf = String(cpf || '').replace(/\D/g, '');
-      if (cpf.length !== 11) return false;
-      if (/^(\d)\1{10}$/.test(cpf)) return false; // sequências repetidas (000..., 111...)
-      let soma = 0, resto;
-      for (let i = 1; i <= 9; i++) soma += parseInt(cpf.charAt(i - 1)) * (11 - i);
-      resto = (soma * 10) % 11;
-      if (resto === 10 || resto === 11) resto = 0;
-      if (resto !== parseInt(cpf.charAt(9))) return false;
-      soma = 0;
-      for (let i = 1; i <= 10; i++) soma += parseInt(cpf.charAt(i - 1)) * (12 - i);
-      resto = (soma * 10) % 11;
-      if (resto === 10 || resto === 11) resto = 0;
-      if (resto !== parseInt(cpf.charAt(10))) return false;
-      return true;
-    }
-
-    // --- Validação real de CNPJ (algoritmo dos dígitos verificadores) ---
-    function validarCNPJ(cnpj) {
-      cnpj = String(cnpj || '').replace(/\D/g, '');
-      if (cnpj.length !== 14) return false;
-      if (/^(\d)\1{13}$/.test(cnpj)) return false;
-      let tamanho = cnpj.length - 2;
-      let numeros = cnpj.substring(0, tamanho);
-      const digitos = cnpj.substring(tamanho);
-      let soma = 0, pos = tamanho - 7;
-      for (let i = tamanho; i >= 1; i--) {
-        soma += parseInt(numeros.charAt(tamanho - i)) * pos--;
-        if (pos < 2) pos = 9;
-      }
-      let resultado = soma % 11 < 2 ? 0 : 11 - soma % 11;
-      if (resultado !== parseInt(digitos.charAt(0))) return false;
-      tamanho = tamanho + 1;
-      numeros = cnpj.substring(0, tamanho);
-      soma = 0; pos = tamanho - 7;
-      for (let i = tamanho; i >= 1; i--) {
-        soma += parseInt(numeros.charAt(tamanho - i)) * pos--;
-        if (pos < 2) pos = 9;
-      }
-      resultado = soma % 11 < 2 ? 0 : 11 - soma % 11;
-      if (resultado !== parseInt(digitos.charAt(1))) return false;
-      return true;
-    }
-
-    // --- Validação de e-mail ---
-    function validarEmail(email) {
-      return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
-    }
-
-    // --- Feedback visual de campo inválido (borda vermelha/verde + mensagem) ---
-    function marcarCampoInvalido(inputEl, msg) {
-      if (!inputEl) return;
-      inputEl.style.borderColor = '#ef4444';
-      inputEl.style.boxShadow = '0 0 0 3px rgba(239,68,68,0.15)';
-      inputEl.setAttribute('title', msg || 'Valor inválido');
-      // Remove mensagem anterior
-      let msgEl = inputEl.parentNode.querySelector('.campo-erro-msg');
-      if (!msgEl) {
-        msgEl = document.createElement('div');
-        msgEl.className = 'campo-erro-msg';
-        msgEl.style.cssText = 'color:#ef4444;font-size:11px;font-weight:700;margin-top:4px;';
-        inputEl.parentNode.appendChild(msgEl);
-      }
-      msgEl.textContent = msg || 'Valor inválido';
-    }
-
-    function marcarCampoValido(inputEl) {
-      if (!inputEl) return;
-      inputEl.style.borderColor = '';
-      inputEl.style.boxShadow = '';
-      inputEl.removeAttribute('title');
-      const msgEl = inputEl.parentNode.querySelector('.campo-erro-msg');
-      if (msgEl) msgEl.remove();
-    }
-
-    // Valida CPF/CNPJ ao sair do campo (blur) e dá feedback
-    function validarDocAoSair(inputEl) {
-      const tipo = (document.getElementById('clienteTipoPessoa') || {}).value;
-      const val = inputEl.value.replace(/\D/g, '');
-      if (!val) { marcarCampoValido(inputEl); return true; }
-      let ok;
-      if (inputEl.id === 'motoristaCPF') {
-        ok = validarCPF(inputEl.value);
-      } else if (tipo === 'PJ') {
-        ok = validarCNPJ(inputEl.value);
-      } else {
-        ok = validarCPF(inputEl.value);
-      }
-      if (ok) {
-        marcarCampoValido(inputEl);
-      } else {
-        marcarCampoInvalido(inputEl, (tipo === 'PJ' && inputEl.id === 'clienteDoc') ? 'CNPJ inválido' : 'CPF inválido');
-      }
-      return ok;
-    }
-
-    // Valida email ao sair do campo
-    function validarEmailAoSair(inputEl) {
-      if (!inputEl.value) { marcarCampoValido(inputEl); return true; }
-      const ok = validarEmail(inputEl.value);
-      if (ok) marcarCampoValido(inputEl);
-      else marcarCampoInvalido(inputEl, 'E-mail inválido');
-      return ok;
-    }
-
-    // --- Debounce: evita renderizar/filtrar a cada tecla ---
-    function debounce(fn, espera) {
-      let t;
-      return function () {
-        const ctx = this, args = arguments;
-        clearTimeout(t);
-        t = setTimeout(() => fn.apply(ctx, args), espera);
-      };
-    }
-    // Versões com debounce das renderizações de filtro (window = escopo global para oninput inline)
-    window.renderizarMotoristasDebounced = debounce(renderizarMotoristas, 250);
-    window.renderizarClientesDebounced = debounce(renderizarClientes, 250);
-    window.renderizarDebounced = debounce(renderizar, 250);
-    window.renderizarSequenciaDebounced = debounce(renderizarSequencia, 250);
-    window.fastRelatorioRotasRenderDebounced = debounce(fastRelatorioRotasRender, 150);
-
-    // --- Prevenção de duplicidade de CPF/CNPJ ---
-    function docJaCadastrado(doc, tipo, ignorarId, colecao) {
-      const docLimpo = String(doc || '').replace(/\D/g, '');
-      if (!docLimpo) return false;
-      return (bancoDados[colecao] || []).some(item => {
-        if (String(item.id) === String(ignorarId)) return false;
-        const itemDoc = String(tipo === 'PJ' ? (item.doc || '') : (item.cpf || item.doc || '')).replace(/\D/g, '');
-        return itemDoc && itemDoc === docLimpo;
-      });
-    }
-
-    // --- Exportação CSV ---
-    function exportarCSV(nomeArquivo, cabecalho, linhas) {
-      const escapeCSV = (val) => {
-        const s = String(val == null ? '' : val);
-        if (/[",;\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
-        return s;
-      };
-      const conteudo = [cabecalho.map(escapeCSV).join(';')].concat(linhas.map(l => l.map(escapeCSV).join(';'))).join('\n');
-      // BOM para Excel reconhecer UTF-8
-      const blob = new Blob(['\ufeff' + conteudo], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nomeArquivo;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }
-
-    function exportarMotoristasCSV() {
-      const lista = bancoDados.motoristas || [];
-      if (lista.length === 0) { mostrarToast('Nenhum motorista para exportar.', 'info'); return; }
-      const cab = ['Nome', 'CPF', 'RG', 'CNH', 'Categoria', 'Validade CNH', 'RNTRC', 'Telefone', 'E-mail', 'Status', 'CEP', 'Logradouro', 'Número', 'Bairro', 'Cidade/UF'];
-      const linhas = lista.map(m => [
-        m.nome, m.cpf, m.rg, m.cnh, m.cnhCategoria, m.cnhValidade, m.rntrc, m.telefone, m.email, m.status,
-        m.cep, m.logradouro, m.numero, m.bairro, m.cidadeUf
-      ]);
-      exportarCSV(`motoristas_${fastDataLocalYYYYMMDD()}.csv`, cab, linhas); // (v2.3.36)
-      mostrarToast(`${lista.length} motorista(s) exportado(s) em CSV.`, 'success');
-    }
-
-    function exportarClientesCSV() {
-      const lista = bancoDados.clientes || [];
-      if (lista.length === 0) { mostrarToast('Nenhum cliente para exportar.', 'info'); return; }
-      const cab = ['Tipo', 'CPF/CNPJ', 'Nome', 'Apelido', 'Telefone', 'WhatsApp', 'E-mail', 'Pagamento', 'CEP', 'Logradouro', 'Número', 'Bairro', 'Cidade/UF', 'Responsável'];
-      const linhas = lista.map(c => [
-        c.tipoPessoa, c.doc, c.nome, c.apelido, c.telefone, c.whatsapp, c.email, c.pagamento,
-        c.cep, c.logradouro, c.numero, c.bairro, c.cidadeUf, c.responsavel
-      ]);
-      exportarCSV(`clientes_${fastDataLocalYYYYMMDD()}.csv`, cab, linhas); // (v2.3.36)
-      mostrarToast(`${lista.length} cliente(s) exportado(s) em CSV.`, 'success');
-    }
-
-    // --- Exportar Rotas (Aba 1) em CSV ---
-    function exportarRotasCSV() {
-      const lista = bancoDados.rotas || [];
-      if (lista.length === 0) { mostrarToast('Nenhuma rota para exportar.', 'info'); return; }
-      const cab = ['ID', 'Cliente', 'Origem', 'Destino', 'Data', 'Tipo', 'Qtd. Volumes', 'Forma Pagamento', 'Status', 'Status Execução', 'Valor (R$)', 'Descrição'];
-      const linhas = lista.map(r => [
-        r.id, r.cliente, r.origem, r.destino, r.data, r.tipoVolume, r.qtdMercadorias || 1,
-        r.pagamento, r.status, r.statusExecucao, r.valor, r.descricao
-      ]);
-      exportarCSV(`rotas_${fastDataLocalYYYYMMDD()}.csv`, cab, linhas); // (v2.3.36)
-      mostrarToast(`${lista.length} rota(s) exportada(s) em CSV.`, 'success');
-    }
-
-    // --- Exportar Rotas do Dia em CSV ---
-    function exportarRotasDiaCSV() {
-      const dataSel = document.getElementById('dpDataSequencia').value;
-      const lista = (bancoDados.sequencias && bancoDados.sequencias[dataSel]) ? bancoDados.sequencias[dataSel] : [];
-      if (lista.length === 0) { mostrarToast('Nenhuma rota do dia para exportar.', 'info'); return; }
-      const cab = ['Ordem', 'Cliente', 'Origem', 'Destino', 'Motorista', 'Qtd. Volumes', 'Status', 'Valor (R$)', 'Observação', 'Agrupado'];
-      const linhas = lista.map((r, i) => [
-        (i + 1), r.cliente, r.origem, r.destino, r.motorista || '', r.qtdMercadorias || 1,
-        r.status, r.valor || 0, r.obs || '', r.agrupado ? 'SIM (' + (r.itensAgrupados || []).length + ' rotas)' : 'NÃO'
-      ]);
-      exportarCSV(`rotas_dia_${dataSel}.csv`, cab, linhas);
-      mostrarToast(`${lista.length} rota(s) do dia exportada(s) em CSV.`, 'success');
-    }
-
-    // --- Ranking de Produtividade dos Motoristas ---
-    function gerarRankingMotoristas() {
-      const motoristas = obterMotoristasAtivos();
-      if (motoristas.length === 0) return [];
-      const todasSequencias = Object.values(bancoDados.sequencias || {}).flat();
-      const ranking = motoristas.map(m => {
-        const rotasMot = todasSequencias.filter(s => s.motorista === m.nome);
-        const concluidas = rotasMot.filter(s => s.status === 'CONCLUÍDA' || s.status === 'Concluído').length;
-        const pendentes = rotasMot.filter(s => s.status !== 'CONCLUÍDA' && s.status !== 'Concluído').length;
-        const volumes = rotasMot.reduce((a, b) => a + (b.qtdMercadorias || 1), 0);
-        const faturamento = rotasMot.reduce((a, b) => a + (parseFloat(b.valor) || 0), 0);
-        const taxaConclusao = rotasMot.length > 0 ? Math.round((concluidas / rotasMot.length) * 100) : 0;
-        return {
-          nome: m.nome,
-          totalRotas: rotasMot.length,
-          concluidas,
-          pendentes,
-          volumes,
-          faturamento,
-          taxaConclusao
-        };
-      });
-      ranking.sort((a, b) => b.totalRotas - a.totalRotas);
-      return ranking;
-    }
-
-    function atualizarRankingMotoristas() {
-      const container = document.getElementById('containerRankingMotoristas');
-      if (!container) return;
-      const ranking = gerarRankingMotoristas();
-      if (ranking.length === 0) {
-        container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 20px; font-weight: 700;">Nenhum motorista cadastrado ou sem rotas atribuídas.</div>';
-        return;
-      }
-      container.innerHTML = ranking.map((m, i) => {
-        const medalha = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + 'º';
-        const corBarra = m.taxaConclusao >= 80 ? 'var(--success)' : m.taxaConclusao >= 50 ? 'var(--warning, #e67e22)' : '#ef4444';
-        return `
-          <div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border); margin-bottom: 8px;">
-            <div style="font-size: 24px; font-weight: 900; min-width: 40px; text-align: center;">${medalha}</div>
-            <div style="flex: 1;">
-              <div style="font-weight: 800; font-size: 15px;">${escapeHtml(m.nome)}</div>
-              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
-                ${m.totalRotas} rotas | ${m.concluidas} concluídas | ${m.pendentes} pendentes | ${m.volumes} volumes | ${fmtMoedaBR(m.faturamento)}
-              </div>
-              <div style="margin-top: 6px; background: var(--border); border-radius: 4px; height: 8px; overflow: hidden;">
-                <div style="width: ${m.taxaConclusao}%; height: 100%; background: ${corBarra}; border-radius: 4px; transition: width 0.5s;"></div>
-              </div>
-            </div>
-            <div style="font-weight: 900; font-size: 18px; color: ${corBarra};">${m.taxaConclusao}%</div>
-          </div>
-        `;
+      return '<tr class="fc-rel-linha" style="cursor:pointer;" data-rota-id="'+fastIdSeguro(r.id)+'" onclick="'+fastOnclickIrParaRota(r.id)+'"><td>'+fastRelatorioEscape(formatarDataBR(r.data))+'</td><td>'+fastNomeRotaClickHtml(r)+'</td><td>'+fastRelatorioEscape(r.origem||'-')+'</td><td>'+fastRelatorioEscape(r.destino||'-')+'</td><td>'+(window.fastFormaPgtoHtml?window.fastFormaPgtoHtml(r.pagamento):fastRelatorioEscape(r.pagamento||'-'))+'<div class="fast-rel-status">'+fastRelatorioEscape(r.status||'Pendente')+'</div></td><td class="f63-img">'+fast63CelulaImagem(r)+'</td><td><b>'+fastRelatorioEscape(fmtMoedaBR(v))+'</b></td><td><span class="fast-rel-exec '+(exec==='CONCLUÍDA'?'done':'route')+'">'+fastRelatorioEscape(exec)+'</span></td><td>'+fs+'</td><td>'+link+'</td></tr>';
       }).join('');
     }
 
@@ -46024,11 +45479,12 @@ body.fx-apk .fx-gal-ajuda{display:flex}
     var m=/salvarFotoRota\('([^']+)',\s*(\d+)/.exec(oc);
     return m?{data:m[1],idx:parseInt(m[2],10)}:null;
   }
-  // 1 foto por vez, com um campo criado na hora do toque (alguns seletores nativos só aceitam o modo simples)
+  // (FIX 2026-12-09) MÚLTIPLAS FOTOS: o campo criado na hora do toque aceita
+  // várias imagens (multiple), igual ao navegador. Antes só permitia 1.
   function escolherUma(card){
     var alvo=parseAlvo(card);if(!alvo)return;
     var inp=document.createElement('input');
-    inp.type='file';inp.accept='image/*';
+    inp.type='file';inp.accept='image/*';inp.multiple=true;
     inp.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
     document.body.appendChild(inp);
     marcarToque(true);
@@ -46056,6 +45512,7 @@ body.fx-apk .fx-gal-ajuda{display:flex}
   function escolherGenerico(orig){
     var inp=document.createElement('input');
     inp.type='file';inp.accept=orig.getAttribute('accept')||'image/*';
+    inp.multiple=true; // (FIX 2026-12-09) aceita várias fotos de uma vez
     inp.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
     document.body.appendChild(inp);
     marcarToque(true);
