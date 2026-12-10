@@ -20494,7 +20494,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           if (!stream) {
             var camId = '';
             try { camId = modo === 'environment' ? (localStorage.getItem('f538_cam_traseira') || '') : ''; } catch (e0) {}
-            var v1 = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+            var v1 = { width: { ideal: 1280 }, height: { ideal: 720 } };
             if (camId) v1.deviceId = { exact: camId }; else v1.facingMode = { ideal: modo };
             try {
               stream = await navigator.mediaDevices.getUserMedia({ video: v1, audio: false });
