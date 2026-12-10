@@ -1,12 +1,4 @@
-FAST 5.5.4 (08/12/2026)
-
-NOVO NA 5.5.4
-- Cards das Rotas do Dia: voltar a um campo ja preenchido do MESMO card nao apaga mais o valor
-  (da para conferir/corrigir). Ao passar para OUTRO card, o campo volta a limpar ao tocar.
-
-INCLUI A 5.5.3 ATE 5.5.0
-- Nome do cliente em Pendentes a receber abre Rotas filtrada; aviso "App atualizado" de ~2 s;
-  Galeria do ROTAS com varias fotos; EM ROTA conclui; baloes arrastaveis; subir/descer ate o extremo;
-  camera mais nitida.
-
-DEPOIS DE PUBLICAR: feche o ROTAS por completo (recentes) e abra uma vez.
+FAST 5.7.4 (em cima da 5.7.3 do repositorio)
+- Pendentes a receber: so o destino; ao tocar abre a rota a partir da aba Rotas.
+- Campos: so apagam na 1a vez que entra neles no card/janela Editar Rota.
+- Relatorio: tocar na rota cai no card; setas de rolagem sem travas.

@@ -448,7 +448,7 @@
             var i = ref.push(r) - 1;
             return '<div data-prota="' + i + '" style="display:flex;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--border,#e2e8f0);cursor:pointer">' +
               '<div style="width:52px;flex:none;font-weight:700">' + esc(dataBR(r.data).slice(0, 5)) + '</div>' +
-              '<div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((r.origem || '—') + ' → ' + (r.destino || '—')) + (r.status ? ' <span class="frx-pill">' + esc(r.status) + '</span>' : '') + '</div>' +
+              '<div style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(r.destino || '—') + (r.status ? ' <span class="frx-pill">' + esc(r.status) + '</span>' : '') + '</div>' +
               '<div style="white-space:nowrap;font-weight:700">' + moeda(r.valor) + '</div>' +
               '<button type="button" data-precr="' + i + '" title="Marcar esta rota como recebida" aria-label="Recebido" style="flex:none;min-width:44px;min-height:40px;border-radius:10px;border:1px solid #15803d;background:#f0fdf4;color:#15803d;font-weight:800;cursor:pointer">✅</button></div>';
           }).join('') + '</div>';
@@ -469,7 +469,7 @@
       var c = e.target.closest('[data-pcob]');
       if (c) { var g = lista[+c.getAttribute('data-pcob')]; abrirWhats(telefoneDe(g.nome), textoCobranca(g.nome, g.rotas)); return; }
       var l = e.target.closest('[data-prota]');
-      if (l) { var r = ref[+l.getAttribute('data-prota')]; j.fechar(); try { if (typeof abrirModalEditarRota === 'function') abrirModalEditarRota(String(r.id)); } catch (er) {} }
+      if (l) { var r = ref[+l.getAttribute('data-prota')]; j.fechar(); try { if (typeof W.trocarAba === 'function') W.trocarAba(null, 'rotas'); } catch (e1) {} try { if (typeof abrirModalEditarRota === 'function') abrirModalEditarRota(String(r.id)); } catch (er) {} }
     });
   };
 
