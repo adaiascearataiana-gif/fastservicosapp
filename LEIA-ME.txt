@@ -1,4 +1,1 @@
-FAST 5.7.4 (em cima da 5.7.3 do repositorio)
-- Pendentes a receber: so o destino; ao tocar abre a rota a partir da aba Rotas.
-- Campos: so apagam na 1a vez que entra neles no card/janela Editar Rota.
-- Relatorio: tocar na rota cai no card; setas de rolagem sem travas.
+FAST 5.7.7 - olho de mostrar/ocultar em todos os campos de senha.
