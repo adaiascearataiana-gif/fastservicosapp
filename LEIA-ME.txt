@@ -1,2 +1,2 @@
-FAST 5.7.12 (inclui 5.7.8 a 5.7.11)
-- Corrigido: app mostrava sempre 5.3.8 e balao preto de nova versao (bloco antigo forcava a versao).
+FAST 5.7.13 (inclui 5.7.8 a 5.7.12)
+- Pendentes: edicao abre por cima da lista e volta sem piscar a tela inicial.

@@ -470,17 +470,21 @@
       if (c) { var g = lista[+c.getAttribute('data-pcob')]; abrirWhats(telefoneDe(g.nome), textoCobranca(g.nome, g.rotas)); return; }
       var l = e.target.closest('[data-prota]');
       if (l) {
-        var r = ref[+l.getAttribute('data-prota')], ySalvo = j.corpo.scrollTop;
-        j.fechar();
-        /* 5.7.11: abre a edição POR CIMA da tela em que você está (sem trocar de aba) e, ao fechar
-           (cancelar, salvar ou excluir), volta para esta lista de Pendentes. */
+        var r = ref[+l.getAttribute('data-prota')];
+        /* 5.7.13: a lista de Pendentes FICA aberta por baixo e a edição abre por cima dela
+           (antes a lista fechava e aparecia a tela inicial por um instante). Ao fechar a edição,
+           a lista é refeita no mesmo lugar, sem piscar. */
         try { if (typeof abrirModalEditarRota === 'function') abrirModalEditarRota(String(r.id)); } catch (er) {}
         var modal = document.getElementById('modalEditarRota');
-        if (!modal || !modal.classList.contains('active')) { W.fastPendentesReceber(ySalvo); return; }
+        if (!modal || !modal.classList.contains('active')) return;
+        modal.style.setProperty('z-index', '2147482500', 'important');
         var obs = new MutationObserver(function () {
           if (modal.classList.contains('active')) return;
           obs.disconnect();
-          setTimeout(function () { W.fastPendentesReceber(ySalvo); }, 250);
+          modal.style.removeProperty('z-index');
+          var y = j.corpo.scrollTop;
+          j.fechar();
+          W.fastPendentesReceber(y);
         });
         obs.observe(modal, { attributes: true, attributeFilter: ['class'] });
       }
