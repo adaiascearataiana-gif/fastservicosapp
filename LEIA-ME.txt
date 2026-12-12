@@ -1,2 +1,2 @@
-FAST 5.7.13 (inclui 5.7.8 a 5.7.12)
-- Pendentes: edicao abre por cima da lista e volta sem piscar a tela inicial.
+FAST 5.7.14 (inclui ate 5.7.13)
+- Subir/descer rotas instantaneo e preciso: cards e tabela trocam na hora, achando a rota pelo ID.
