@@ -1,2 +1,5 @@
-FAST 5.7.14 (inclui ate 5.7.13)
-- Subir/descer rotas instantaneo e preciso: cards e tabela trocam na hora, achando a rota pelo ID.
+FAST 5.7.15
+Central Operacional: tocar em PENDENTES abre so a lista das rotas pendentes do dia.
+Tocar numa rota da lista fecha a lista e vai direto ao card dessa rota.
+Arquivo: index.html
+Depois de publicar: feche o app ROTAS nos recentes e abra 1 ou 2 vezes.
