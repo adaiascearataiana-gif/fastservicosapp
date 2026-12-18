@@ -1,6 +1,5 @@
-FAST 5.7.16 + Motorista 5.4.10
-1) Pre-visualizacao dos lugares (lista, nome, local, endereco e bairro) agora tambem no DESTINO da aba Rotas
-   e na janela Editar Rota (origem e destino). Antes so aparecia no formulario de Rotas do Dia.
-2) App do Motorista 5.4.10: mostra as rotas pendentes na ordem definida no FAST (subir/descer).
-Arquivos: index.html, app-motorista/index.html
-Depois de publicar: feche o ROTAS nos recentes e abra 1 ou 2 vezes.
+FAST 5.7.17 - protecao contra apagada em massa + recuperacao
+1) index.html: a sincronizacao NAO apaga mais da nuvem muitos registros de uma vez (mais de 25 e mais de 20% da tabela);
+   avisa e nao apaga nada. Limpa uma vez, em cada aparelho, as "lapides" de exclusao criadas na apagada de 18/12/2026.
+2) RECUPERAR-clientes-lugares.sql: devolve ao Supabase os NOMES dos clientes e lugares apagados (rodar depois de publicar e abrir o app).
+Ordem: publicar o zip -> abrir o FAST uma vez -> rodar o SQL no Supabase -> abrir o FAST de novo.
