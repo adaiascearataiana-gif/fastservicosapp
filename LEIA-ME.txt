@@ -1,5 +1,5 @@
-FAST 5.7.17 - protecao contra apagada em massa + recuperacao
-1) index.html: a sincronizacao NAO apaga mais da nuvem muitos registros de uma vez (mais de 25 e mais de 20% da tabela);
-   avisa e nao apaga nada. Limpa uma vez, em cada aparelho, as "lapides" de exclusao criadas na apagada de 18/12/2026.
-2) RECUPERAR-clientes-lugares.sql: devolve ao Supabase os NOMES dos clientes e lugares apagados (rodar depois de publicar e abrir o app).
-Ordem: publicar o zip -> abrir o FAST uma vez -> rodar o SQL no Supabase -> abrir o FAST de novo.
+FAST 5.7.18
+Pendentes a receber: tocar numa rota fecha a lista e abre o CARD dela na aba Rotas do Dia (troca para a data da rota).
+Se a rota nao estiver na fila de nenhum dia, abre a janela Editar Rota por cima da lista, como antes.
+Arquivos: index.html, fast-recursos.js
+Depois de publicar: feche o app nos recentes e abra 1 ou 2 vezes.

@@ -471,9 +471,33 @@
       var l = e.target.closest('[data-prota]');
       if (l) {
         var r = ref[+l.getAttribute('data-prota')];
-        /* 5.7.13: a lista de Pendentes FICA aberta por baixo e a edição abre por cima dela
-           (antes a lista fechava e aparecia a tela inicial por um instante). Ao fechar a edição,
-           a lista é refeita no mesmo lugar, sem piscar. */
+        /* 5.7.18: tocar na rota fecha a lista e abre o CARD dela na aba Rotas do Dia
+           (troca para a data da rota se for outra). Se a rota não estiver na fila de nenhum dia,
+           cai na janela Editar Rota por cima da lista, como antes. */
+        var seqs = (bd().sequencias || {}), achada = null;
+        Object.keys(seqs).forEach(function (d) {
+          if (achada || !Array.isArray(seqs[d])) return;
+          var it = seqs[d].filter(function (x) { return x && String(x.rotaId) === String(r.id); })[0];
+          if (it) achada = { data: d, id: it.id };
+        });
+        if (achada) {
+          j.fechar();
+          try { if (typeof W.trocarAba === 'function') W.trocarAba(null, 'rotasDia'); } catch (e1) {}
+          var dp = document.getElementById('dpDataSequencia');
+          if (dp && dp.value !== achada.data) {
+            dp.value = achada.data;
+            try { if (typeof W.carregarSequenciaDia === 'function') W.carregarSequenciaDia(); } catch (e2) {}
+          }
+          [250, 700].forEach(function (ms, n) {
+            setTimeout(function () {
+              try {
+                var c = document.querySelector('#containerSequencia .seq-item[data-item-id="' + String(achada.id).replace(/["\\]/g, '') + '"]');
+                if (c || n) W.fastIrParaCardRota([achada.id, r.id]);
+              } catch (e3) {}
+            }, ms);
+          });
+          return;
+        }
         try { if (typeof abrirModalEditarRota === 'function') abrirModalEditarRota(String(r.id)); } catch (er) {}
         var modal = document.getElementById('modalEditarRota');
         if (!modal || !modal.classList.contains('active')) return;
