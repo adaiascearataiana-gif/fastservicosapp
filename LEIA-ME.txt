@@ -1,5 +1,6 @@
-FAST 5.7.15
-Central Operacional: tocar em PENDENTES abre so a lista das rotas pendentes do dia.
-Tocar numa rota da lista fecha a lista e vai direto ao card dessa rota.
-Arquivo: index.html
-Depois de publicar: feche o app ROTAS nos recentes e abra 1 ou 2 vezes.
+FAST 5.7.16 + Motorista 5.4.10
+1) Pre-visualizacao dos lugares (lista, nome, local, endereco e bairro) agora tambem no DESTINO da aba Rotas
+   e na janela Editar Rota (origem e destino). Antes so aparecia no formulario de Rotas do Dia.
+2) App do Motorista 5.4.10: mostra as rotas pendentes na ordem definida no FAST (subir/descer).
+Arquivos: index.html, app-motorista/index.html
+Depois de publicar: feche o ROTAS nos recentes e abra 1 ou 2 vezes.
