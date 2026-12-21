@@ -525,6 +525,7 @@
       var bloqRota = rotasBloq && r[campoRota] != null && rotasBloq.has(String(r[campoRota]));
       if (lapides.has(k) || (conhecidos && conhecidos[k]) || bloqRota) del.push(r.id);
     });
+    if (del.length && !(W.fastDeleteSeguro ? W.fastDeleteSeguro(del.length, nuvem.length, tabela) : true)) del = [];   // 5.7.19: trava de apagada em massa
     if (del.length) {
       await apagar(tabela, del);
       if (N && k) del.forEach(function (id) { delete N[k][String(id)]; if (N.sr) delete N.sr[String(id)]; });
@@ -2125,6 +2126,7 @@
     if (base) {
       var tem = {}; lista.forEach(function (x) { tem[String(x.id)] = 1; });
       var apagar = Object.keys(base).filter(function (k) { return !tem[k] && /^-?\d+$/.test(k); });
+      if (apagar.length && !(W.fastDeleteSeguro ? W.fastDeleteSeguro(apagar.length, Object.keys(base).length, tabela) : true)) apagar = [];   // 5.7.19: trava de apagada em massa
       for (var j = 0; j < apagar.length; j += 50) {
         await fetch(SUPABASE_URL + '/' + tabela + '?id=in.(' + apagar.slice(j, j + 50).join(',') + ')', { method: 'DELETE', headers: supabaseHeaders({ 'Prefer': 'return=minimal' }) });
       }

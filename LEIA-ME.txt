@@ -1,5 +1,6 @@
-FAST 5.7.18
-Pendentes a receber: tocar numa rota fecha a lista e abre o CARD dela na aba Rotas do Dia (troca para a data da rota).
-Se a rota nao estiver na fila de nenhum dia, abre a janela Editar Rota por cima da lista, como antes.
-Arquivos: index.html, fast-recursos.js
-Depois de publicar: feche o app nos recentes e abra 1 ou 2 vezes.
+FAST 5.7.19 - trava de apagada em massa em TODOS os caminhos + recuperacao de 21/12
+index.html, fast-4067.js: a trava (mais de 25 itens E mais de 20% da tabela) agora cobre tambem o envio de colecoes
+  e a limpeza de repetidos, que apagavam da nuvem o que nao estava no aparelho.
+RECUPERAR-21-12.sql: devolve os NOMES dos clientes/lugares apagados em 21/12 (~09:44).
+PROTEGER-NUVEM.sql: trava dentro do banco (recusa apagar mais de 60 registros em 10 min), vale para aparelho antigo tambem.
+Ordem: publicar o zip -> abrir o FAST em CADA aparelho e conferir versao 5.7.19 -> rodar PROTEGER-NUVEM.sql -> rodar RECUPERAR-21-12.sql.
