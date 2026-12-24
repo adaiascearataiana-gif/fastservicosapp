@@ -1,0 +1,7 @@
+PAINEL NEXT.JS (teste) - pasta nextapp
+- /relatorio : relatorio de rotas SOMENTE LEITURA, ligado ao mesmo Supabase do app
+  (filtros cliente/pagamento/execucao/datas, totais, paginacao de 30)
+- nao grava nem apaga nada; o app FAST atual nao e alterado
+Testar no Termux:
+  cd ~/fastservicosapp/nextapp && npm install && npm run dev -- --webpack -H 0.0.0.0
+  abrir http://localhost:3000/relatorio

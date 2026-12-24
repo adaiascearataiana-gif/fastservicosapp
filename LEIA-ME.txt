@@ -1,8 +1,7 @@
-FAST 5.3.8 — AJUSTE 2 (25/10/2026)
-==================================
-Só 2 arquivos, sem SQL.
-
-GitHub > fastservicosapp (primeira tela) > Add file > Upload files >
-escolha index.html e fast-4067.js > Commit changes.
-
-Espere 2 minutos e feche/abra o app nos aparelhos.
+FAST 5.7.21 - CORRECAO IMPORTANTE
+A versao 5.5.5 (09/12) apagou por engano ~760 linhas do index.html:
+ - final do relatorio de rotas (ficava em "Carregando relatorio..." para sempre)
+ - limpar filtros / exportar CSV / sincronizar fotos do relatorio
+ - mascaras e validacoes (CPF, CNPJ, CEP, telefone, e-mail), busca de CEP
+ - exportar CSV (rotas, rotas do dia, motoristas, clientes), ranking de motoristas
+Tudo restaurado. Arquivo: index.html

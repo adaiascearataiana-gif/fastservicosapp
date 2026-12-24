@@ -36,7 +36,35 @@
   var VERSAO = 'v35';
   function versaoApp() { try { return (document.querySelector('meta[name="fast-app-version"]') || {}).content || VERSAO; } catch (e) { return VERSAO; } }
   var DIAG = W.__f68Diag = { erro: '', erroEm: 0, envio: 0, baixou: 0 };
-  function falha(txt) { DIAG.erro = String(txt).slice(0, 160); DIAG.erroEm = Date.now(); try { painel(true); } catch (e) {} }
+  function falha(txt) { DIAG.erro = String(txt).slice(0, 160); DIAG.erroEm = Date.now(); if (/HTTP 402/.test(DIAG.erro)) DIAG.bloqueado = Date.now(); try { painel(true); } catch (e) {} }
+  // 5.4.4: HTTP 402 = o Supabase bloqueou o projeto (cota grátis do mês acabou). Enquanto isso,
+  // o app tenta só a cada 5 min (cada tentativa recusada também gasta cota de registros).
+  function bloqueado() { return !!(DIAG.bloqueado && Date.now() - DIAG.bloqueado < 300000); }
+  W.fastBancoBloqueado = function () { return bloqueado(); };
+  // Durante o bloqueio, os pedidos ao banco nem saem do aparelho (resposta 402 na hora);
+  // só 1 "sonda" por minuto vai até o Supabase — quando ela passar, tudo volta sozinho na hora.
+  (function () {
+    var orig = W.fetch, ultSonda = 0;
+    if (!orig || orig.__f544) return;
+    var novo = function (input, init) {
+      var u = typeof input === 'string' ? input : (input && input.url) || '';
+      if (!/\.supabase\.co\//.test(u) || u.indexOf('/storage/v1/object/public/') >= 0) return orig.apply(this, arguments);
+      if (bloqueado()) {
+        if (Date.now() - ultSonda < 60000)
+          return Promise.resolve(new Response('{"message":"Banco bloqueado pelo Supabase (cota do mês) — aguardando liberar"}', { status: 402, headers: { 'Content-Type': 'application/json' } }));
+        ultSonda = Date.now();
+      }
+      return orig.apply(this, arguments).then(function (r) {
+        try {
+          if (r.status === 402) DIAG.bloqueado = Date.now();
+          else if (r.ok && DIAG.bloqueado) { DIAG.bloqueado = 0; if (DIAG.login === 'bloqueado') DIAG.login = ''; if (DIAG.erro && /402/.test(DIAG.erro)) DIAG.erro = ''; }
+        } catch (e) {}
+        return r;
+      });
+    };
+    novo.__f544 = true;
+    W.fetch = novo;
+  })();
   var PAGINA = 1000;
   var LOTE_ENVIO = 150;
   var LOTE_DEL = 50;
@@ -56,6 +84,7 @@
     if (!s || !s.refresh_token) { DIAG.login = 'sem-sessao'; return Promise.resolve(false); }
     if (!forcar && token() && s.expires_at && s.expires_at - Date.now() > 5 * 60000) return Promise.resolve(true);
     if (renovando) return renovando;
+    if (bloqueado()) return Promise.resolve(!!token());
     renovando = (async function () {
       try {
         var base = String(SUPABASE_URL).replace(/\/rest\/v1\/?$/, '');
@@ -64,6 +93,7 @@
           body: JSON.stringify({ refresh_token: s.refresh_token })
         });
         var d = {}; try { d = await r.json(); } catch (e) {}
+        if (r.status === 402) { DIAG.bloqueado = Date.now(); DIAG.login = 'bloqueado'; return false; }
         if (!r.ok || !d.access_token) { DIAG.login = 'recusado'; return false; }
         var atual = sessao() || {};
         atual.access_token = d.access_token;
@@ -194,14 +224,19 @@
     var agora = Date.now();
     var completa = !c || !c.rows || agora - (c.full || 0) > COMPLETA_MS || restaurando();
     if (!completa) {
-      var desde = new Date(Math.max(0, (c.wm || 0) - SOBREPOR_MS)).toISOString();
+      // 5.3.9c (economia): a janela de 20 s para trás (relógios diferentes entre aparelhos)
+      // só a cada 4ª leitura; nas outras, só o que é MAIS NOVO que a última hora vista.
+      // Antes, parado, cada leitura baixava de novo as linhas gravadas no último instante.
+      c.n = (c.n || 0) + 1;
+      var janela = (c.n % 4 === 0) ? SOBREPOR_MS : 0;
+      var desde = new Date(Math.max(0, (c.wm || 0) - janela)).toISOString();
       // 5.3.8 (economia de dados): primeiro só "id + hora" das linhas da janela (poucos
       // bytes cada); a linha completa só desce se for nova ou mudou. Antes, cada leitura
       // baixava de novo, inteiras, todas as linhas gravadas no mesmo instante da última.
-      var leves = await getTudo(tabela, 'id,updated_at', 'updated_at=gte.' + encodeURIComponent(desde));
+      var leves = await getTudo(tabela, 'id,updated_at', 'updated_at=' + (janela ? 'gte.' : 'gt.') + encodeURIComponent(desde));
       var faltam = leves.filter(function (r) { var c0 = c.rows[String(r.id)]; return !c0 || String(c0.updated_at) !== String(r.updated_at); });
       var novos = [];
-      if (faltam.length > 400) novos = await getTudo(tabela, '*', 'updated_at=gte.' + encodeURIComponent(desde));
+      if (faltam.length > 400) novos = await getTudo(tabela, '*', 'updated_at=' + (janela ? 'gte.' : 'gt.') + encodeURIComponent(desde));
       else {
         for (var fi = 0; fi < faltam.length; fi += 80) {
           var ids80 = faltam.slice(fi, fi + 80).map(function (r) { return encodeURIComponent(String(r.id)); }).join(',');
@@ -303,6 +338,9 @@
       // (ex.: rota concluída no ROTAS voltava para EM ROTA; rota nova "sumia").
       var bq = baseRapida();
       if (bq && bq[k] && bq[k][id] === h) return false;
+      // 5.3.8: linha que veio da nuvem (existe lá), que este aparelho nunca enviou e que
+      // ainda não entrou na base daqui: a diferença é cópia velha, não edição — não reenvia
+      if (bq && bq[k] && bq[k][id] === undefined && N[k][id] !== undefined && !(ENVIADO[k] && ENVIADO[k][id])) return false;
       return true;
     }
     var b = lerBase();
@@ -487,6 +525,7 @@
       var bloqRota = rotasBloq && r[campoRota] != null && rotasBloq.has(String(r[campoRota]));
       if (lapides.has(k) || (conhecidos && conhecidos[k]) || bloqRota) del.push(r.id);
     });
+    if (del.length && !(W.fastDeleteSeguro ? W.fastDeleteSeguro(del.length, nuvem.length, tabela) : true)) del = [];   // 5.7.19: trava de apagada em massa
     if (del.length) {
       await apagar(tabela, del);
       if (N && k) del.forEach(function (id) { delete N[k][String(id)]; if (N.sr) delete N.sr[String(id)]; });
@@ -513,7 +552,9 @@
       if (N) linhas.forEach(function (l) { N.r[String(l.id)] = hs[String(l.id)]; });
     }
     var base = lerBase();
-    await limparNuvem('rotas', setStr(locais.map(function (r) { return r.id; })), setStr(bancoDados.rotasExcluidas), base && base.r, null, null, 'r');
+    // 5.3.9t: rota só sai da nuvem com LÁPIDE (alguém apagou de verdade). Antes, uma rota que
+    // sumisse só deste aparelho (cópia local incompleta) era apagada da nuvem para todos.
+    await limparNuvem('rotas', setStr(locais.map(function (r) { return r.id; })), setStr(bancoDados.rotasExcluidas), null, null, null, 'r');
   }
   async function syncDespesas() {
     if (arrumarLista(bancoDados.despesas, false)) gravarLocal();
@@ -568,6 +609,8 @@
       });
       return y;
     }
+    // 5.3.8: hora mais recente de alteração de um registro (o maior entre os carimbos)
+    function tsReg(o) { if (!o) return 0; var m = 0; ['updatedAt', 'statusUpdatedAt', 'dataConclusao', 'updated_at'].forEach(function (f) { var t = quando(o[f]); if (t > m) m = t; }); return m; }
     function ajustar(lista, baseMap, locArr, nuvArr, hashFn, combinar, sigMap, campos) {
       if (!Array.isArray(lista)) return;
       var lm = mapaPorId(locArr), nm = mapaPorId(nuvArr);
@@ -578,6 +621,10 @@
         var k = String(x.id), bh = baseMap[k], l = lm[k], c = nm[k];
         // 5.1.5: apagado em outro aparelho (estava sincronizado, não mexi aqui e sumiu da nuvem) → apaga aqui também
         if (bh && l && !c && nuvemOk) { var hl0; try { hl0 = hashFn(l); } catch (e) { hl0 = null; } if (hl0 === bh) { lista.splice(i, 1); i--; } continue; }
+        // 5.3.8: registro que este aparelho ainda não tinha sincronizado (sem base): se a
+        // versão da nuvem é mais nova, ela vale (antes ficava a cópia velha daqui e ela
+        // ainda era reenviada, desfazendo a conclusão feita em outro aparelho)
+        if (!bh && l && c) { var hl1, hc1; try { hl1 = hashFn(l); hc1 = hashFn(c); } catch (e) { continue; } if (hl1 !== hc1 && tsReg(c) > tsReg(l)) lista[i] = combinar(x, c); continue; }
         if (!bh || !l || !c) continue;
         var hl, hc;
         try { hl = hashFn(l); hc = hashFn(c); } catch (e) { continue; }
@@ -619,7 +666,12 @@
             if (locIt) arr[i] = juntarCampos(x, locIt, nuvIt[k].it, base.sf[k], CAMPOS_S);
             continue;
           }
-          if (!bh || !hl[k] || !hc[k] || hl[k] !== bh || hc[k] === bh) continue;
+          var semBaseNuvemNova = false;
+          if (!bh && hl[k] && hc[k] && hl[k] !== hc[k] && nuvIt[k]) {
+            var locX = null; Object.keys(local.sequencias || {}).forEach(function (dd) { (local.sequencias[dd] || []).forEach(function (z) { if (z && String(Math.floor(Number(z.id))) === k) locX = z; }); });
+            semBaseNuvemNova = tsReg(nuvIt[k].it) > tsReg(locX || x);
+          }
+          if (!semBaseNuvemNova && (!bh || !hl[k] || !hc[k] || hl[k] !== bh || hc[k] === bh)) continue;
           var c = nuvIt[k]; if (!c) continue;
           // adota a nuvem, mas NUNCA troca um valor/motorista/horário preenchido por vazio
           // (a nuvem pode não ter essas colunas e devolvê-las zeradas)
@@ -963,7 +1015,7 @@
   setInterval(function () {
     if (!pendenteDesde) return;
     if ((W.__f67UltimoEnvio || 0) >= pendenteDesde) { pendenteDesde = 0; return; }
-    if (!navigator.onLine || rodando) return;
+    if (!navigator.onLine || rodando || bloqueado()) return;
     if (Date.now() - pendenteDesde < 8000 || Date.now() - ultimaTentativa < 8000) return;
     ultimaTentativa = Date.now();
     sincronizar(false);
@@ -1087,6 +1139,7 @@
         method: 'GET', cache: 'no-store', headers: supabaseHeaders({ 'Prefer': 'count=exact' })
       });
       if (r.status === 401) { renovarLogin(true); return null; }
+      if (r.status === 402) { DIAG.bloqueado = Date.now(); return null; }
       if (!r.ok) { falha('Verificação recusada pelo banco (HTTP ' + r.status + ')'); return null; }
       var j = await r.json();
       return (r.headers.get('content-range') || '') + '|' + (j[0] ? j[0].updated_at : '');
@@ -1094,12 +1147,39 @@
     if (partes.indexOf(null) >= 0) return null;
     return partes.join('#');
   }
+  // 5.4.9: UMA pergunta ao banco em vez de três (função fast_mudancas no Supabase).
+  // Se a função ainda não existir no banco, usa o jeito antigo (3 perguntas).
+  var rpcMud = null;   // null = não testado; false = não existe
+  function compara(t, max, n) {
+    var c = CACHE[t]; if (!c || !c.rows) return true;
+    if (max && quando(max) > (c.wm || 0)) return true;
+    if (n != null && !isNaN(n) && Number(n) !== Object.keys(c.rows).length) return true;
+    return false;
+  }
   async function precisaBaixar() {
+    if (rpcMud !== false) {
+      try {
+        var r0 = await fetch(SUPABASE_URL + '/rpc/fast_mudancas', { method: 'POST', cache: 'no-store', headers: supabaseHeaders({ 'Content-Type': 'application/json' }), body: '{}' });
+        if (r0.status === 404) { rpcMud = false; }
+        else if (r0.status === 401) { renovarLogin(true); return null; }
+        else if (r0.status === 402) { DIAG.bloqueado = Date.now(); return null; }
+        else if (r0.ok) {
+          rpcMud = true;
+          var j0 = await r0.json();
+          return TABS_RT.some(function (t) { var x = j0 && j0[t]; return !x || compara(t, x.max, x.n); });
+        }
+      } catch (e) { if (rpcMud === null) rpcMud = false; }
+      if (rpcMud === true) return null;
+    }
+    return precisaBaixar3();
+  }
+  async function precisaBaixar3() {
     var res = await Promise.all(TABS_RT.map(async function (t) {
       var r = await fetch(SUPABASE_URL + '/' + t + '?select=updated_at&order=updated_at.desc.nullslast&limit=1', {
         method: 'GET', cache: 'no-store', headers: supabaseHeaders({ 'Prefer': 'count=exact' })
       });
       if (r.status === 401) { renovarLogin(true); return null; }
+      if (r.status === 402) { DIAG.bloqueado = Date.now(); return null; }
       if (!r.ok) { falha('Verificação recusada pelo banco (HTTP ' + r.status + ')'); return null; }
       var j = await r.json(), n = parseInt(((r.headers.get('content-range') || '').split('/')[1]), 10);
       var c = CACHE[t]; if (!c || !c.rows) return true;
@@ -1113,7 +1193,10 @@
   async function checar(forcar) {
     if (checando || document.hidden || !navigator.onLine || !pronto()) return;
     // com tempo real ativo, a verificação vira só reserva (a cada 15 s)
-    if (!forcar && Date.now() - ultimaChecagem < (rtConectado() ? 30000 : 8000)) return;   // 5.3.8: sem tempo real confere a cada 8 s (pedido curto, poucos bytes); com tempo real, 30 s (os avisos chegam na hora)
+    // 5.4.8: rota/despesa/foto de outro aparelho tem que chegar logo. A conferência é só a data da última
+    // mudança de cada tabela (3 pedidos de poucos bytes); com tempo real, a cada 15 s; sem, a cada 6 s.
+    if (!forcar && Date.now() - ultimaChecagem < (rtConectado() ? 15000 : 6000)) return;
+    if (bloqueado() && !forcar) return;   // 5.3.9q: sem tempo real confere a cada 6 s (só a data da última mudança — poucos bytes); com tempo real, 30 s de reserva
     if (!token()) { await renovarLogin(true); }
     if (!token()) {
       if (!avisouSemLogin) {
@@ -2043,6 +2126,7 @@
     if (base) {
       var tem = {}; lista.forEach(function (x) { tem[String(x.id)] = 1; });
       var apagar = Object.keys(base).filter(function (k) { return !tem[k] && /^-?\d+$/.test(k); });
+      if (apagar.length && !(W.fastDeleteSeguro ? W.fastDeleteSeguro(apagar.length, Object.keys(base).length, tabela) : true)) apagar = [];   // 5.7.19: trava de apagada em massa
       for (var j = 0; j < apagar.length; j += 50) {
         await fetch(SUPABASE_URL + '/' + tabela + '?id=in.(' + apagar.slice(j, j + 50).join(',') + ')', { method: 'DELETE', headers: supabaseHeaders({ 'Prefer': 'return=minimal' }) });
       }
@@ -2169,10 +2253,12 @@
     var tk = !!token(), rt = rtConectado();
     var linhas = [
       '<b>FAST ' + versaoApp() + ' · Sincronização</b> — toque para fechar',
+      (bloqueado() || DIAG.login === 'bloqueado') ? '<span style="color:#fde68a">⛔ <b>Banco bloqueado pelo Supabase</b>: a cota grátis do mês acabou (HTTP 402). Não é o seu login. Não saia do app — o que for lançado fica guardado aqui e sobe sozinho quando liberar (novo mês ou plano pago).</span>' : '',
       (tk ? '✅' : '❌') + ' Login no banco: ' + (tk ? 'sim' :
         (DIAG.login === 'sem-sessao' ? 'NÃO — entre NESTE app com e-mail e senha' :
+         (DIAG.login === 'bloqueado' || bloqueado()) ? 'BLOQUEADO pelo Supabase — a cota grátis do mês acabou (HTTP 402). NÃO saia do app: os dados ficam guardados aqui e sobem quando liberar' :
          DIAG.login === 'recusado' ? 'NÃO — login venceu; saia e entre de novo com e-mail e senha' : 'renovando…')),
-      (rt ? '✅' : '⚠️') + ' Tempo real: ' + (rt ? 'conectado' : 'desconectado (conferindo a cada 8 s)'),
+      (rt ? '✅' : '⚠️') + ' Tempo real: ' + (rt ? 'conectado' : 'desconectado (conferindo a cada 6 s)'),
       '⬆️ Último envio: ' + hora(DIAG.envio) + ' · ⬇️ Última leitura: ' + hora(DIAG.baixou),
       (driveToken() ? '✅' : '📷') + ' Google Drive (fotos): ' + (driveToken() ? 'conectado' : (DRV.estado || 'verificando…')) +
         (DRV.pend >= 0 ? ' · ' + DRV.pend + ' foto(s) na fila' : '')
@@ -2191,11 +2277,12 @@
     if (DRV.pend > 0 && DRV.erroFoto) linhas.push('<span style="color:#fde68a">📷 Erro da foto: ' + DRV.erroFoto.replace(/[<>&]/g, '').slice(0, 160) + '</span>');
     var mb = usoLocal() / 1048576;
     linhas.push((mb > 4.2 ? '⚠️' : '💾') + ' Espaço do app no aparelho: ' + mb.toFixed(1).replace('.', ',') + ' MB de ~5 MB' + (DIAG.espacoLiberado ? ' (liberados ' + (DIAG.espacoLiberado / 1048576).toFixed(1).replace('.', ',') + ' MB)' : ''));
+    try { var pe = pendentesEnvio(); linhas.push(pe.total ? '<span style="color:#fca5a5">⏳ Ainda não subiram: ' + pe.r + ' rota(s), ' + pe.s + ' item(ns) das Rotas do Dia, ' + pe.d + ' despesa(s)</span>' : '✅ Tudo deste aparelho já está na nuvem'); } catch (e) {}
     if (DIAG.erro) linhas.push('<span style="color:#fca5a5">⛔ ' + DIAG.erro.replace(/[<>&]/g, '') + '</span>');
-    document.getElementById('f68DiagTxt').innerHTML = linhas.join('<br>');
+    document.getElementById('f68DiagTxt').innerHTML = linhas.filter(Boolean).join('<br>');
     // 5.3.8 (fase 1): erros que antes ficavam escondidos
     try { var be = document.getElementById('f538Erros'); if (!be) { be = document.createElement('div'); be.id = 'f538Erros'; el.appendChild(be); } if (typeof W.fastErrosRender === 'function') W.fastErrosRender(be); } catch (e) {}
-    formLogin(!tk && DIAG.login === 'sem-sessao');
+    formLogin(!tk && !bloqueado() && DIAG.login !== 'bloqueado' && (DIAG.login === 'sem-sessao' || DIAG.login === 'recusado'));
     el.style.background = DIAG.erro || !tk ? 'rgba(127,29,29,.95)' : 'rgba(17,24,39,.94)';
     if (mostrar) {
       mostrarPainel(el);
@@ -2260,6 +2347,73 @@
     try { if (el.hidePopover) { if (el.matches(':popover-open')) el.hidePopover(); return; } } catch (e) {}
     el.style.display = 'none';
   }
+  /* 5.3.9t — NADA FICA PRESO NO APARELHO
+     Conta o que foi lançado AQUI e ainda não chegou na nuvem. Se ficar preso por mais de
+     20 s, mostra uma faixa no topo com a quantidade e o motivo, tenta de novo sozinho a
+     cada 20 s e tem o botão "Enviar agora". Some sozinha quando tudo subir. */
+  function pendentesEnvio() {
+    var out = { r: 0, s: 0, d: 0 };
+    try {
+      var b = lerBase() || { r: {}, d: {}, s: {} };
+      var lr = setStr(bancoDados.rotasExcluidas), ld = setStr(bancoDados.despesasExcluidas), ls = setStr(bancoDados.seqItensExcluidos);
+      var falta = function (k, id) {
+        id = String(id);
+        if (N && N[k] && N[k][id] !== undefined) return false;   // já está na nuvem
+        return !(b[k] && b[k][id] !== undefined);                 // nunca chegou na nuvem
+      };
+      (bancoDados.rotas || []).forEach(function (r) { if (r && r.id != null && !lr.has(String(r.id)) && falta('r', r.id)) out.r++; });
+      (bancoDados.despesas || []).forEach(function (d) { if (d && d.id != null && !ld.has(String(d.id)) && falta('d', d.id)) out.d++; });
+      linhasSeq().forEach(function (l) { if (l && l.id != null && !ls.has(String(l.id)) && falta('s', l.id)) out.s++; });
+    } catch (e) {}
+    out.total = out.r + out.s + out.d;
+    return out;
+  }
+  W.fastPendentesEnvio = pendentesEnvio;
+  var PEND = { desde: 0, tentou: 0, ult: null };
+  function motivoPendente() {
+    if (!navigator.onLine) return 'o aparelho está sem internet';
+    if (bloqueado() || DIAG.login === 'bloqueado') return 'o banco (Supabase) está bloqueado porque a cota grátis do mês acabou — tudo fica guardado aqui e sobe quando liberar';
+    if (!token()) return DIAG.login === 'recusado' ? 'o login deste app venceu — toque aqui e entre de novo' : 'este app está sem login no banco — toque aqui e entre';
+    if (DIAG.erro) return DIAG.erro.replace(/[<>&]/g, '').slice(0, 140);
+    return 'enviando…';
+  }
+  function faixaPendente(p) {
+    var el = document.getElementById('f539tPend');
+    if (!p || !p.total) { if (el) el.remove(); return; }
+    if (!document.body) return;
+    if (!el) {
+      el = document.createElement('div'); el.id = 'f539tPend'; el.setAttribute('role', 'alert');
+      el.style.cssText = 'position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));z-index:2147483001;max-width:560px;margin:0 auto;padding:10px 12px;border-radius:12px;background:#b91c1c;color:#fff;font:600 14px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center';
+      el.innerHTML = '<div id="f539tTxt" style="flex:1;cursor:pointer"></div><button id="f539tBtn" type="button" style="flex:none;min-height:40px;padding:0 12px;border:0;border-radius:10px;background:#fff;color:#b91c1c;font-weight:800">Enviar agora</button>';
+      document.body.appendChild(el);
+      el.querySelector('#f539tTxt').addEventListener('click', function () { try { painel(true); } catch (e) {} });
+      el.querySelector('#f539tBtn').addEventListener('click', function () {
+        var t = el.querySelector('#f539tBtn'); t.textContent = 'Enviando…';
+        PEND.tentou = Date.now();
+        (token() ? Promise.resolve(true) : renovarLogin(true)).then(function () { forcarPesada = true; sincronizar(false); });
+        setTimeout(function () { try { t.textContent = 'Enviar agora'; } catch (e) {} }, 4000);
+        if (!token()) { try { painel(true); } catch (e) {} }
+      });
+    }
+    var partes = [];
+    if (p.r) partes.push(p.r + ' rota(s)');
+    if (p.s) partes.push(p.s + ' item(ns) das Rotas do Dia');
+    if (p.d) partes.push(p.d + ' despesa(s)');
+    el.querySelector('#f539tTxt').textContent = '⚠️ ' + partes.join(', ') + ' deste aparelho ainda não subiram para a nuvem. Motivo: ' + motivoPendente() + '. Não apague os dados do app.';
+  }
+  setInterval(function () {
+    if (!pronto()) return;
+    var p = pendentesEnvio(); PEND.ult = p;
+    if (!p.total) { PEND.desde = 0; faixaPendente(null); return; }
+    if (!PEND.desde) PEND.desde = Date.now();
+    if (Date.now() - PEND.desde < 20000) return;
+    faixaPendente(p);
+    // tenta de novo sozinho a cada 20 s enquanto houver algo preso
+    if (!rodando && navigator.onLine && !bloqueado() && Date.now() - PEND.tentou > 20000) {
+      PEND.tentou = Date.now();
+      (token() ? Promise.resolve(true) : renovarLogin(true)).then(function (ok) { if (token()) { forcarPesada = true; sincronizar(false); } });
+    }
+  }, 5000);
   W.fastDiagnosticoSync = function () { painel(true); };
   setInterval(function () { try { var el = document.getElementById('f68Diag'); if (el && painelAberto(el)) painel(false); } catch (e) {} }, 2000);
   // abre sozinho só quando há algo a resolver (sem login, erro, ou fotos presas sem Drive);

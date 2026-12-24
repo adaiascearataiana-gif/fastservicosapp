@@ -1,0 +1,81 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { listarPendentes, NaoAutorizado, type Rota } from "@/lib/supabase";
+
+const brl = (n: number) =>
+  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dataBR = (d: string) => (d ? d.split("-").reverse().join("/") : "sem data");
+
+async function Pendentes() {
+  const token = (await cookies()).get("fast_token")?.value;
+  if (!token) redirect("/login");
+
+  let rotas: Rota[];
+  try {
+    rotas = await listarPendentes(token);
+  } catch (e) {
+    if (e instanceof NaoAutorizado) redirect("/login");
+    return <p className="erro">Não foi possível carregar: {(e as Error).message}</p>;
+  }
+
+  const porDia = new Map<string, Rota[]>();
+  for (const r of rotas) {
+    const d = r.data || "";
+    porDia.set(d, [...(porDia.get(d) ?? []), r]);
+  }
+  const dias = [...porDia.keys()].sort();
+  const totalValor = rotas.reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const aReceber = rotas
+    .filter((r) => r.status !== "Recebido")
+    .reduce((s, r) => s + (Number(r.valor) || 0), 0);
+
+  return (
+    <>
+      <div className="kpis">
+        <div><span>Pendentes</span><b>{rotas.length}</b></div>
+        <div><span>Valor das pendentes</span><b>{brl(totalValor)}</b></div>
+        <div><span>A receber</span><b>{brl(aReceber)}</b></div>
+      </div>
+      {dias.length === 0 && <p className="vazio">Nenhuma rota pendente na nuvem. 🎉</p>}
+      {dias.map((d) => (
+        <section key={d} className="dia">
+          <h2>{dataBR(d)} <small>{porDia.get(d)!.length} rota(s)</small></h2>
+          <div className="tabela">
+            <table>
+              <tbody>
+                {porDia.get(d)!.map((r) => (
+                  <tr key={r.id}>
+                    <td><b>{r.cliente || "-"}</b></td>
+                    <td>{r.origem || "-"}</td>
+                    <td>{r.destino || "-"}</td>
+                    <td>
+                      {brl(Number(r.valor) || 0)}
+                      <small className={r.status === "Recebido" ? "ok" : "pend"}>
+                        {r.status || "Pendente"}
+                      </small>
+                    </td>
+                    <td><span className="tag rota">{r.statusexecucao || "(vazio)"}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
+
+export default function Page() {
+  return (
+    <main className="rel">
+      <h1>Rotas pendentes <small>na nuvem · somente leitura</small></h1>
+      <p><Link href="/relatorio">← Relatório</Link></p>
+      <Suspense fallback={<p className="carregando">Carregando…</p>}>
+        <Pendentes />
+      </Suspense>
+    </main>
+  );
+}

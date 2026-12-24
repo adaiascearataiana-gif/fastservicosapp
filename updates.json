@@ -1,7 +1,167 @@
 {
-  "version": "5.3.8",
+  "version": "5.4.9",
   "releasedAt": "2026-10-14T10:00:00-03:00",
   "updates": [
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.4.9 (26/11/2026): a conferência \"mudou alguma coisa?\" virou UMA pergunta ao banco em vez de três (função fast_mudancas) — cerca de 40% menos pedidos com o app aberto, sem perder velocidade. Se a função ainda não existir no banco, o app usa o jeito antigo."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.4.8 (26/11/2026): sincronização rápida de novo — rotas, Rotas do Dia, despesas e fotos de outro aparelho chegam em segundos (a conferência de reserva tinha ficado a cada 2 min na economia de dados; agora é a cada 15 s com tempo real e 6 s sem, só com a data da última mudança). Nas abas Rotas e Despesas do FAST, botão para baixar o app Rotas do Dia e o app Despesas."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.4.7 (26/11/2026): tela firme — enquanto o dedo está na tela ou ela está rolando, os redesenhos esperam e acontecem uma vez só quando para; redesenhos seguidos (ex.: etapas do envio de foto) viram um só e mantêm a tela onde estava; ajustes de posição deixaram de ser animados; a foto é preparada sem congelar a tela."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.4.6 (26/11/2026): na lista \"Pendentes a receber\", botão \"✅ Recebeu tudo\" em cada cliente (quita todas as rotas dele de uma vez) e botão ✅ em cada rota. Pergunta a forma de pagamento (PIX, Dinheiro, Cartão, Transferência), atualiza as Rotas do Dia, envia na hora para os outros aparelhos e tem \"Desfazer\"."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.4.5 (26/11/2026): no Centro de Operações, o card \"A receber (total)\" virou botão — mostra todas as rotas pendentes, separadas por cliente, com o total de cada um; tocar numa rota abre para editar ou marcar como recebida, e tem atalho para cobrar pelo WhatsApp."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.4.4 (25/11/2026): economia de dados do banco — as fotos ficam guardadas no aparelho (não são baixadas de novo a cada tela), a conferência do banco ficou bem menos frequente e, quando o Supabase bloqueia por cota (HTTP 402), o app avisa \"Banco bloqueado pelo Supabase\" (e não \"login venceu\"), não pede login, guarda tudo no aparelho e sobe sozinho quando liberar."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.4.3 (25/11/2026): o FAST no celular também se atualiza sozinho ao voltar para ele (antes só mostrava o aviso). Nova página de socorro atualizar.html: limpa as cópias velhas do app no aparelho (sem apagar dados) e abre a versão publicada."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.4.2 (25/11/2026): ícones novos (versão 2) — FAST, Rotas, Despesas, Cliente e Motorista — no login de cada app, no ícone do Android (sem cortes em nenhum formato) e do iPhone, na Central de Downloads e nas telas de instalação. APKs 5.4.2 com os ícones novos."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.4.1 (24/11/2026): ícones novos FASTLOG em todos os apps — FAST (logo), Rotas do Dia (azul), Despesas (vermelho), Clientes (verde) e Motorista (cinza). No Android o ícone fica dentro da área segura (sem cortes em círculo, gota ou quadrado); a arte completa aparece no login de cada app e a central de downloads mostra os ícones novos."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.4.0 (24/11/2026): as atualizações chegam em todos os apps instalados (ROTAS, Despesas, FAST no celular). O app confere a versão publicada ao voltar para ele e a cada 10 minutos; ROTAS e Despesas atualizam sozinhos (sem perder a tela em que estavam) e o FAST mostra \"Nova versão\". Não confere logo depois de abrir a galeria ou a câmera."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.9t (24/11/2026): no ROTAS, o botão Galeria deixa escolher VÁRIAS fotos de uma vez também no aplicativo — segure uma foto e toque nas outras."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9t (24/11/2026): nada fica preso no aparelho — se alguma rota, item das Rotas do Dia ou despesa lançada num aparelho não subir para a nuvem (login vencido, sem internet, recusa do banco), aparece uma faixa vermelha no topo com a quantidade e o motivo, o app tenta de novo sozinho a cada 20 s e tem o botão \"Enviar agora\". Rota só sai da nuvem quando alguém apaga de verdade. Painel de Sincronização mostra o que ainda não subiu e deixa entrar de novo quando o login vence."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9s (24/11/2026): cliente e lugar apagados não voltam mais — na nuvem havia cópias repetidas (mesmo nome, outro código) e só uma saía; agora todas as cópias com aquele nome são apagadas. Trava no aparelho: cliente, lugar, motorista ou funcionário apagado não reaparece por sincronização. Cadastrar de novo o mesmo nome continua funcionando."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.9r (24/11/2026): ORIGEM e DESTINO (ROTAS, Rotas do Dia, destinos extras e Editar rota) puxam de LUGARES e também de CLIENTES, com o endereço; cliente escolhido como origem/destino entra em LUGARES com o endereço dele ao salvar. Clientes e Lugares com o mesmo nome se completam sozinhos (endereço, bairro, telefone) — nada é apagado nem trocado."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.9q (24/11/2026): rota lançada em um aparelho aparece mais rápido nos outros — sem o aviso instantâneo, a conferência passou de 20 s para 6 s (só pergunta a data da última mudança, gasta poucos bytes)."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9p (24/11/2026): clientes não somem — o app confere a tabela de clientes da nuvem e, se o aparelho estiver mostrando bem menos clientes (ex.: lista vazia), traz de volta os que faltam; botão 'Recuperar clientes da nuvem' na tela de Clientes; excluir 10 ou mais clientes de uma vez pede segunda confirmação."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9o (19/11/2026): nenhuma rota muda de dia sozinha — a passagem da pendente para o dia seguinte foi desligada; as que tinham passado (⏪) voltam para o dia em que foram lançadas."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9n (19/11/2026): rotas antigas não voltam mais para hoje — a versão de 18/11 tinha sido montada em cima de uma cópia antiga do app (de 12/11) e trouxe de volta a rotina que puxava toda rota não concluída antiga para hoje e mudava a data dela no PAINEL. Voltaram todas as proteções (datas, exclusões, clientes e lugares, modo Coleta, tela parada, rolagem lisa, totalizadores) e foram mantidas as melhorias de 18 e 19/11 (fotos em tempo real, tela fixa, sincronização imediata)."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9m (16/11/2026): totalizadores da Central Operacional fiéis ao cadastro — contam a mesma lista que a tela Rotas do Dia mostra (sem excluídas e sem rota de outro dia); PENDENTES não conta concluída nem cancelada; RISCO DE ATRASO só conta rota com horário marcado que já passou ou pendente vinda de dia anterior (antes contava qualquer rota aberta há mais de 2 horas); 'aberta(s) sem foto' conta só o dia (antes somava todos os dias); 'concluída sem comprovante' considera a foto como comprovante. A pendente que passou para o dia seguinte agora aparece na lista do dia."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.9l (14/11/2026): no filtro de status das Rotas do Dia, Pendentes agora se chama EM ROTA (e Concluídas, CONCLUÍDA), igual ao botão."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9k (14/11/2026): fotos tiradas direto na rota (PAINEL / Editar rota) agora sobem para a nuvem e aparecem nos outros aparelhos — antes só as fotos das Rotas do Dia subiam."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.9j (14/11/2026): no filtro de busca das ROTAS e do Relatório, o status da rota PENDENTE agora se chama EM ROTA, igual ao botão."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9i (14/11/2026): bloqueio de datas — o dia é sempre o de Brasília (GMT-3); rota lançada fica no dia em que foi lançada; só a rota NÃO concluída passa para o dia seguinte nas Rotas do Dia (⏪ De dd/mm), e no PAINEL ela continua no dia em que foi lançada. Concluída e cancelada nunca mudam de dia. A sincronização não puxa mais a pendente de volta, e a nuvem tem trava própria (SQL) contra aparelho desatualizado."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.9h (14/11/2026): rolagem lisa no celular — enquanto o dedo está na tela, as conferências automáticas esperam; a rolagem não depende mais do app (o toque longo continua rolando a tela); tarefas que rodavam a cada quadro ou a cada meio segundo ficaram bem mais leves; a trava da tela parada só age no toque (clique), nunca no arrasto."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9g (14/11/2026): datas arrumadas — nenhuma rota muda de dia sozinha (nem no PAINEL nem nas Rotas do Dia); o que tinha sido passado para hoje volta para o dia em que a rota foi criada. Se o app ficou aberto de um dia para o outro, as datas dos formulários passam para o novo dia, e aparece um aviso vermelho quando a tela não está em hoje. A tela continua parada ao tocar nos botões."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.9d (14/11/2026): modo COLETA — as coletas (Coleta 1, Coleta 2, Coleta 3…) ficam sem valor; o DESTINO FINAL agora tem quantidade e valor e vira uma rota também; ele vem da lista de LUGARES com o endereço, e um destino novo pede endereço/bairro e é salvo em Lugares. Corrigido: o cursor não pula mais sozinho entre os campos de destino."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.9c (13/11/2026): economia de dados — a conferência com a nuvem baixa só o que é novo (antes, parado, baixava de novo as últimas linhas a cada leitura) e fica mais espaçada (20 s sem tempo real, 60 s com tempo real). No simulador: PAINEL de 84 para 18 MB/hora, ROTAS de 35 para 5 MB/hora."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.9b (13/11/2026): clientes e lugares não são mais apagados da nuvem automaticamente (só por ação de Excluir/Unificar); cadastro que existe na nuvem nunca fica escondido por lista antiga de excluídos; aparelhos voltam a mostrar todos os clientes e lugares."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.8 (12/11/2026): rotas concluídas não voltam mais para EM ROTA — um aparelho que ainda tinha a cópia antiga não a reenvia mais, e a mescla adota a versão mais nova da nuvem; Limpar filtros sem a tela pular; campo Destino/Origem seleciona o texto ao tocar; lista de Lugares mais leve ao digitar/apagar."
+    },
+    {
+      "app": "fast",
+      "type": "melhorado",
+      "text": "5.3.8 (10/11/2026): em ROTAS E SERVIÇOS e na janela Editar Rota, ORIGEM e DESTINO (e os destinos extras) puxam de LUGARES com prévia de local, endereço e bairro; lugar novo pede LOCAL, ENDEREÇO, BAIRRO e TELEFONE e entra em LUGARES ao salvar — igual ao ROTAS."
+    },
+    {
+      "app": "fast",
+      "type": "correcao",
+      "text": "5.3.8 (10/11/2026): ROTAS DO DIA mostra só as rotas de hoje e as pendentes reais de dias anteriores — as pendências só são puxadas depois de conversar com a nuvem (antes, rota já concluída em outro aparelho era puxada para hoje); rota de outro dia que já estava concluída volta para o dia dela."
+    },
+    {
+      "app": "fast",
+      "type": "novo",
+      "text": "5.3.8 (08/11/2026): Clientes ganhou o botão \"📍 Enviar clientes para Lugares\" — leva nome, endereço, bairro e telefone dos clientes (marcados ou todos) para Lugares/Destinos; lugares que já existem não são trocados, só os campos vazios podem ser completados."
+    },
     {
       "app": "fast",
       "type": "correcao",
