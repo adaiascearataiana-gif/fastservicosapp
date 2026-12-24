@@ -94,3 +94,20 @@ export async function totais(token: string, f: Filtros) {
   }
   return { recebido, pendente };
 }
+
+// Rotas ainda não concluídas (statusexecucao vazio ou diferente de CONCLUÍDA).
+export async function listarPendentes(token: string) {
+  const q = [
+    "select=id,data,cliente,origem,destino,pagamento,status,statusexecucao,valor",
+    `or=(statusexecucao.is.null,statusexecucao.neq.${encodeURIComponent("CONCLUÍDA")})`,
+    "order=data.asc,id.asc",
+    "limit=1000",
+  ];
+  const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
+    headers: headers(token),
+    cache: "no-store",
+  });
+  if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
+  if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
+  return (await r.json()) as Rota[];
+}

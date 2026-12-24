@@ -5,7 +5,8 @@ export default function Home() {
     <main className="rel">
       <h1>FAST Serviços <small>painel (teste)</small></h1>
       <p>Painel em Next.js, ligado ao mesmo Supabase do app. Só leitura.</p>
-      <p><Link href="/relatorio">Abrir relatório de rotas →</Link></p>
+      <p><Link href="/relatorio">Relatório de rotas →</Link></p>
+      <p><Link href="/pendentes">Rotas pendentes →</Link></p>
     </main>
   );
 }

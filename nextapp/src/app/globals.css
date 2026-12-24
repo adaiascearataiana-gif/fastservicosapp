@@ -26,3 +26,6 @@ body{margin:0;background:#fff;color:#171717}
 .erro{color:#b91c1c}
 .pag{display:flex;justify-content:space-between;align-items:center;margin:14px 0;font-size:14px}
 .pag a{color:#6366f1;font-weight:700}
+.dia{margin:16px 0}
+.dia h2{font-size:15px;margin:0 0 6px}
+.dia h2 small{font-weight:600;color:#64748b;margin-left:6px}
