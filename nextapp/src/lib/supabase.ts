@@ -1,8 +1,7 @@
 // Leitura (somente GET) das rotas do FAST no Supabase.
 // A chave "publishable" já é pública no app atual; pode ser trocada por variáveis de ambiente na Vercel.
-const BASE =
-  (process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co") +
-  "/rest/v1";
+const RAIZ = process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co";
+const BASE = RAIZ + "/rest/v1";
 const KEY =
   process.env.SUPABASE_KEY ?? "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
 
@@ -28,8 +27,23 @@ export type Filtros = {
 
 export const POR_PAGINA = 30;
 
-function headers(extra?: Record<string, string>) {
-  return { apikey: KEY, Authorization: `Bearer ${KEY}`, ...extra };
+export class NaoAutorizado extends Error {}
+
+function headers(token: string, extra?: Record<string, string>) {
+  return { apikey: KEY, Authorization: `Bearer ${token}`, ...extra };
+}
+
+// Login com e-mail e senha (mesmo usuário do app FAST). Só roda no servidor.
+export async function entrarSupabase(email: string, senha: string) {
+  const r = await fetch(`${RAIZ}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey: KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password: senha }),
+    cache: "no-store",
+  });
+  if (!r.ok) return null;
+  const j = (await r.json()) as { access_token: string; expires_in: number };
+  return { token: j.access_token, expiraEm: j.expires_in };
 }
 
 function filtroQuery(f: Filtros) {
@@ -43,7 +57,7 @@ function filtroQuery(f: Filtros) {
   return q;
 }
 
-export async function listarRotas(f: Filtros, pagina: number) {
+export async function listarRotas(token: string, f: Filtros, pagina: number) {
   const q = [
     "select=id,data,cliente,origem,destino,pagamento,status,statusexecucao,valor",
     ...filtroQuery(f),
@@ -52,21 +66,23 @@ export async function listarRotas(f: Filtros, pagina: number) {
     `offset=${(pagina - 1) * POR_PAGINA}`,
   ];
   const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
-    headers: headers({ Prefer: "count=exact" }),
+    headers: headers(token, { Prefer: "count=exact" }),
     cache: "no-store",
   });
+  if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
   if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
   const total = Number((r.headers.get("content-range") ?? "").split("/")[1]) || 0;
   const linhas = (await r.json()) as Rota[];
   return { linhas, total };
 }
 
-export async function totais(f: Filtros) {
+export async function totais(token: string, f: Filtros) {
   const q = ["select=valor,status", ...filtroQuery(f), "limit=20000"];
   const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
-    headers: headers(),
+    headers: headers(token),
     cache: "no-store",
   });
+  if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
   if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
   const rows = (await r.json()) as { valor: number; status: string }[];
   let recebido = 0;

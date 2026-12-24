@@ -1,9 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import {
   listarRotas,
   totais,
   POR_PAGINA,
+  NaoAutorizado,
   type Filtros,
 } from "@/lib/supabase";
 
@@ -25,11 +28,18 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
   };
   const pagina = Math.max(1, Number(um(sp.p)) || 1);
 
+  const token = (await cookies()).get("fast_token")?.value;
+  if (!token) redirect("/login");
+
   let dados;
   try {
-    const [lista, soma] = await Promise.all([listarRotas(f, pagina), totais(f)]);
+    const [lista, soma] = await Promise.all([
+      listarRotas(token, f, pagina),
+      totais(token, f),
+    ]);
     dados = { ...lista, ...soma };
   } catch (e) {
+    if (e instanceof NaoAutorizado) redirect("/login");
     return (
       <p className="erro">
         Não foi possível carregar o relatório: {(e as Error).message}
@@ -118,6 +128,7 @@ export default function Page({ searchParams }: { searchParams: SP }) {
         <label>Até <input type="date" name="fim" /></label>
         <button type="submit">Filtrar</button>
         <Link href="/relatorio">Limpar</Link>
+        <Link href="/sair" prefetch={false}>Sair</Link>
       </form>
       <Suspense fallback={<p className="carregando">Carregando relatório…</p>}>
         <Relatorio searchParams={searchParams} />
