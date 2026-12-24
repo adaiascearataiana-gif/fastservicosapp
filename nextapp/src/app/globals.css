@@ -1,26 +1,28 @@
-@import "tailwindcss";
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#171717}
+@media (prefers-color-scheme: dark){body{background:#0a0a0a;color:#ededed}.filtros input,.filtros select{background:#171717!important;color:#ededed!important}.kpis div,.tabela{border-color:#262626!important}.tabela th{background:#171717!important;color:#a3a3a3!important}.tabela th,.tabela td{border-color:#262626!important}}
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
+/* ---- painel FAST ---- */
+.rel{max-width:1100px;margin:0 auto;padding:16px;font-family:system-ui,sans-serif}
+.rel h1{font-size:22px;margin:8px 0 14px}
+.rel h1 small{font-size:12px;font-weight:600;color:#6366f1;margin-left:8px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.filtros input,.filtros select,.filtros button{padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;background:#fff;color:#111}
+.filtros button{background:#6366f1;color:#fff;border-color:#6366f1;font-weight:700}
+.filtros label{font-size:13px;display:flex;gap:4px;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.kpis div{border:1px solid #e2e8f0;border-radius:10px;padding:10px}
+.kpis span{display:block;font-size:12px;color:#64748b}
+.kpis b{font-size:18px}
+.tabela{overflow-x:auto;border:1px solid #e2e8f0;border-radius:10px}
+.tabela table{width:100%;border-collapse:collapse;font-size:14px;min-width:760px}
+.tabela th,.tabela td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef2f7}
+.tabela th{background:#f1f5f9;font-size:12px;text-transform:uppercase;color:#475569}
+.tabela small{display:block;font-size:11px;font-weight:700}
+.ok{color:#16a34a}.pend{color:#d97706}
+.tag{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700}
+.tag.done{background:#dcfce7;color:#166534}.tag.rota{background:#e0e7ff;color:#3730a3}
+.vazio,.carregando,.erro{padding:20px;text-align:center;color:#64748b}
+.erro{color:#b91c1c}
+.pag{display:flex;justify-content:space-between;align-items:center;margin:14px 0;font-size:14px}
+.pag a{color:#6366f1;font-weight:700}

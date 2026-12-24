@@ -1,0 +1,127 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import {
+  listarRotas,
+  totais,
+  POR_PAGINA,
+  type Filtros,
+} from "@/lib/supabase";
+
+const brl = (n: number) =>
+  n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const dataBR = (d: string) => (d ? d.split("-").reverse().join("/") : "-");
+const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+
+type SP = Promise<Record<string, string | string[] | undefined>>;
+
+async function Relatorio({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const f: Filtros = {
+    cliente: um(sp.cliente),
+    status: um(sp.status),
+    exec: um(sp.exec),
+    ini: um(sp.ini),
+    fim: um(sp.fim),
+  };
+  const pagina = Math.max(1, Number(um(sp.p)) || 1);
+
+  let dados;
+  try {
+    const [lista, soma] = await Promise.all([listarRotas(f, pagina), totais(f)]);
+    dados = { ...lista, ...soma };
+  } catch (e) {
+    return (
+      <p className="erro">
+        Não foi possível carregar o relatório: {(e as Error).message}
+      </p>
+    );
+  }
+
+  const paginas = Math.max(1, Math.ceil(dados.total / POR_PAGINA));
+  const link = (p: number) => {
+    const q = new URLSearchParams();
+    (Object.keys(f) as (keyof Filtros)[]).forEach((k) => f[k] && q.set(k, f[k]));
+    q.set("p", String(p));
+    return `/relatorio?${q.toString()}`;
+  };
+
+  return (
+    <>
+      <div className="kpis">
+        <div><span>Rotas</span><b>{dados.total}</b></div>
+        <div><span>Recebido</span><b>{brl(dados.recebido)}</b></div>
+        <div><span>Pendente</span><b>{brl(dados.pendente)}</b></div>
+      </div>
+
+      <div className="tabela">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th><th>Cliente</th><th>Origem</th><th>Destino</th>
+              <th>Pagamento</th><th>Valor</th><th>Execução</th>
+            </tr>
+          </thead>
+          <tbody>
+            {dados.linhas.length === 0 && (
+              <tr><td colSpan={7} className="vazio">Nenhuma rota encontrada.</td></tr>
+            )}
+            {dados.linhas.map((r) => (
+              <tr key={r.id}>
+                <td>{dataBR(r.data)}</td>
+                <td><b>{r.cliente || "-"}</b></td>
+                <td>{r.origem || "-"}</td>
+                <td>{r.destino || "-"}</td>
+                <td>
+                  {r.pagamento || "-"}
+                  <small className={r.status === "Recebido" ? "ok" : "pend"}>
+                    {r.status || "Pendente"}
+                  </small>
+                </td>
+                <td><b>{brl(Number(r.valor) || 0)}</b></td>
+                <td>
+                  <span className={r.statusexecucao === "CONCLUÍDA" ? "tag done" : "tag rota"}>
+                    {r.statusexecucao || "EM ROTA"}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <nav className="pag">
+        {pagina > 1 ? <Link href={link(pagina - 1)}>← Anterior</Link> : <span />}
+        <span>Página {pagina} de {paginas}</span>
+        {pagina < paginas ? <Link href={link(pagina + 1)}>Próxima →</Link> : <span />}
+      </nav>
+    </>
+  );
+}
+
+export default function Page({ searchParams }: { searchParams: SP }) {
+  return (
+    <main className="rel">
+      <h1>Relatório de rotas <small>somente leitura</small></h1>
+      <form method="get" action="/relatorio" className="filtros">
+        <input name="cliente" placeholder="Cliente" />
+        <select name="status" defaultValue="">
+          <option value="">Pagamento: todos</option>
+          <option value="Pendente">Pendente</option>
+          <option value="Recebido">Recebido</option>
+        </select>
+        <select name="exec" defaultValue="">
+          <option value="">Execução: todas</option>
+          <option value="EM ROTA">Em rota</option>
+          <option value="CONCLUÍDA">Concluída</option>
+        </select>
+        <label>De <input type="date" name="ini" /></label>
+        <label>Até <input type="date" name="fim" /></label>
+        <button type="submit">Filtrar</button>
+        <Link href="/relatorio">Limpar</Link>
+      </form>
+      <Suspense fallback={<p className="carregando">Carregando relatório…</p>}>
+        <Relatorio searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
