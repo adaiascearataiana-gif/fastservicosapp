@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dataOk, paginaSegura } from "../src/lib/supabase.ts";
+import { dataOk, paginaSegura, NaoAutorizado, FalhaValidacaoAcesso, validarAcessoSupabase } from "../src/lib/supabase.ts";
 
 test("paginaSegura normaliza entradas ausentes ou inválidas", () => {
   for (const valor of ["", " ", "abc", "Infinity", "-2", "0", "0x10", "1e3"]) {
@@ -29,7 +29,6 @@ test("dataOk rejeita datas impossíveis e formatos inválidos", () => {
   }
 });
 
-import { NaoAutorizado, validarAcessoSupabase } from "../src/lib/supabase.ts";
 
 test("validarAcessoSupabase confirma usuário e autorização FAST", async () => {
   const originalFetch = globalThis.fetch;
@@ -76,6 +75,33 @@ test("validarAcessoSupabase rejeita usuário sem autorização FAST", async () =
   };
   try {
     await assert.rejects(validarAcessoSupabase("token-sem-acesso"), NaoAutorizado);
+    assert.equal(chamadas, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarAcessoSupabase preserva sessão quando há falha de rede", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError("network unavailable");
+  };
+  try {
+    await assert.rejects(validarAcessoSupabase("token-teste"), FalhaValidacaoAcesso);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarAcessoSupabase não transforma erro do RPC em logout", async () => {
+  const originalFetch = globalThis.fetch;
+  let chamadas = 0;
+  globalThis.fetch = async () => {
+    chamadas += 1;
+    return new Response("{}", { status: chamadas === 1 ? 200 : 503 });
+  };
+  try {
+    await assert.rejects(validarAcessoSupabase("token-teste"), FalhaValidacaoAcesso);
     assert.equal(chamadas, 2);
   } finally {
     globalThis.fetch = originalFetch;
