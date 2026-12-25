@@ -40,31 +40,48 @@ export function paginaSegura(valor: string): number {
 export class NaoAutorizado extends Error {}
 
 // Confirma a sessão no Auth e revalida a autorização FAST em cada requisição
-// protegida. O cookie HttpOnly sozinho nunca é tratado como prova de identidade.
+// protegida. Falhas de rede/serviço não são confundidas com sessão revogada.
+export class FalhaValidacaoAcesso extends Error {}
+
 export async function validarAcessoSupabase(token: string): Promise<void> {
+  let usuario: Response;
   try {
-    const usuario = await fetch(`${RAIZ}/auth/v1/user`, {
+    usuario = await fetch(`${RAIZ}/auth/v1/user`, {
       method: "GET",
       headers: headers(token),
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
-    if (!usuario.ok) throw new NaoAutorizado();
+  } catch {
+    throw new FalhaValidacaoAcesso("Não foi possível validar a sessão.");
+  }
+  if (usuario.status === 401 || usuario.status === 403) throw new NaoAutorizado();
+  if (!usuario.ok) throw new FalhaValidacaoAcesso("Falha ao validar a sessão.");
 
-    const autorizacao = await fetch(`${BASE}/rpc/fast_autorizado`, {
+  let autorizacao: Response;
+  try {
+    autorizacao = await fetch(`${BASE}/rpc/fast_autorizado`, {
       method: "POST",
       headers: headers(token, { "Content-Type": "application/json" }),
       body: "{}",
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
     });
-    if (!autorizacao.ok || (await autorizacao.json()) !== true) {
-      throw new NaoAutorizado();
-    }
-  } catch (erro) {
-    if (erro instanceof NaoAutorizado) throw erro;
-    throw new NaoAutorizado();
+  } catch {
+    throw new FalhaValidacaoAcesso("Não foi possível validar a autorização FAST.");
   }
+  if (!autorizacao.ok) {
+    if (autorizacao.status === 401) throw new NaoAutorizado();
+    throw new FalhaValidacaoAcesso("Falha ao consultar a autorização FAST.");
+  }
+
+  let permitido: unknown;
+  try {
+    permitido = await autorizacao.json();
+  } catch {
+    throw new FalhaValidacaoAcesso("Resposta inválida ao consultar a autorização FAST.");
+  }
+  if (permitido !== true) throw new NaoAutorizado();
 }
 
 function headers(token: string, extra?: Record<string, string>) {
