@@ -359,3 +359,28 @@ Isso permite solicitar manualmente TypeScript, ESLint e build pela aba Actions d
 - [ ] Corrigir eventuais falhas antes de homologar.
 
 A consulta de execuções do commit anterior continuou sem retornar runs. A validação permanece pendente.
+
+
+## 17. Logout por POST e validação de origem (25/12/2026)
+
+O encerramento da sessão deixou de usar navegação GET:
+
+- O menu agora envia um formulário POST para `/sair`, mantendo os mesmos destinos e a aparência do item de menu.
+- O Route Handler aceita POST e exige cabeçalho `Origin` exatamente igual à origem da URL recebida pela aplicação. Requisições sem Origin ou com origem diferente recebem HTTP 403 antes de qualquer revogação ou remoção de cookie.
+- Após a validação, o servidor tenta revogar a sessão no Supabase com timeout e remove o cookie local; em seguida responde com redirecionamento HTTP 303 para `/login`.
+- O botão preserva foco visível por teclado e o estilo visual do menu.
+
+### Limites e validação pendente
+
+- A checagem de Origin é uma defesa adicional para o POST, não substitui uma política CSRF abrangente para futuras operações que alterem dados.
+- O comportamento depende de a infraestrutura encaminhar corretamente a URL/origem pública ao Next.js. Validar atrás do proxy/Vercel em homologação.
+- Confirmar que formulários do navegador enviam Origin no ambiente real e testar origem ausente, mesma origem, origem externa, token válido e falha/timeout do Supabase.
+- O logout remoto continua best-effort; a limpeza local é independente do resultado remoto.
+
+- [x] Remover logout por GET e usar POST.
+- [x] Rejeitar origem ausente ou diferente antes de alterar a sessão.
+- [x] Preservar apresentação e acessibilidade básica do controle no menu.
+- [ ] Executar testes automatizados e CI.
+- [ ] Validar os cenários em homologação, inclusive atrás do proxy.
+
+Alterações limitadas à branch de migração. Nenhuma sessão real, dado, configuração Supabase ou deployment foi alterado.
