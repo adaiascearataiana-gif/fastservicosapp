@@ -281,3 +281,15 @@ Antes de ampliar o painel ou iniciar escrita de dados:
 5. reconciliar contagens e amostras de dados com o legado antes de qualquer migração de escrita.
 
 Esta seção registra inspeção estática de código e estado do GitHub. Nenhuma consulta de escrita foi feita ao Supabase, nenhum dado foi alterado e nenhum deployment foi promovido.
+
+
+## 13. Tratamento de erros no painel (25/12/2026)
+
+Nas páginas de relatório, pendências, despesas e clientes, as mensagens de falha deixaram de interpolar diretamente `Error.message` na interface. O usuário passa a receber uma orientação genérica, sem detalhes internos da resposta REST/Supabase.
+
+- [x] Ajustar as quatro páginas do painel read-only.
+- [x] Conferir por leitura no GitHub que as quatro mensagens genéricas estão presentes.
+- [ ] Executar lint, TypeScript e build no CI.
+- [ ] Validar comportamento de erro e logs em homologação.
+
+A alteração reduz exposição acidental de detalhes internos ao navegador, mas não substitui observabilidade server-side. Não foram acrescentados logs com dados pessoais ou tokens. A validação foi estática; não declarar testes/build aprovados até haver execução verde do workflow.
