@@ -46,6 +46,7 @@ export async function entrarSupabase(
       headers: { apikey: KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ email, password: senha }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10000),
     });
     if (r.ok) {
       const j = (await r.json()) as { access_token: string; expires_in: number };
@@ -57,6 +58,7 @@ export async function entrarSupabase(
         headers: headers(j.access_token, { "Content-Type": "application/json" }),
         body: "{}",
         cache: "no-store",
+        signal: AbortSignal.timeout(10000),
       });
       if (!autorizacao.ok) return { erro: "servidor", status: autorizacao.status };
       const permitido = (await autorizacao.json()) as boolean;
