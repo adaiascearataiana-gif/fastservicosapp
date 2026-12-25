@@ -383,3 +383,12 @@ A branch de documentação gerou previews cancelados e não foi promovida nem pu
 - `index.html`: fonte de verdade funcional até cada domínio migrado ser homologado.
 
 A escolha final deve ser feita por matriz comparativa de cobertura funcional, segurança, integridade de dados, experiência visual, testes e capacidade de rollback — não por preferência de framework ou aparência isolada.
+
+
+### Origem do modelo de escrita anônima no código novo
+
+O arquivo `nextapp/sql/rls-writes.sql` da branch `arena` confirma a origem da configuração: ele concede `INSERT, UPDATE, DELETE` em todas as tabelas do schema `public` ao papel `anon` e cria políticas `FOR ALL USING (true) WITH CHECK (true)` para clientes, motoristas, despesas, rotas, pagamentos e PIX. O próprio comentário do arquivo explica que o app usa a chave anon e que as políticas abertas foram criadas para permitir o CRUD.
+
+Essa decisão não é aceitável como arquitetura final do FAST Log 4.0. A chave anon/publishable é pública por definição; esconder seu uso no servidor Next.js não transforma o papel `anon` em identidade confiável. O modelo correto deve autenticar o usuário final e aplicar autorização por perfil, módulo e registro, com RLS restritiva e validação no servidor. As permissões de banco devem ser mínimas e concedidas tabela a tabela.
+
+**Prioridade de correção:** preparar uma matriz de acesso e uma migração de políticas substitutas em homologação, testar os cinco aplicativos e os fluxos de clientes/solicitações antes de retirar as políticas abertas de produção. A mudança deve ser coordenada para não quebrar o app legado nem deixar janela de acesso indevido.
