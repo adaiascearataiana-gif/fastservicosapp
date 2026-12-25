@@ -452,3 +452,18 @@ O layout raiz usava `LayoutProps<"/">` sem que esse tipo global estivesse dispon
 - [ ] Executar e validar testes, lint e build após a correção.
 
 A correção foi enviada à branch isolada; nenhuma alteração em produção, deployment ou banco.
+
+
+## 22. Compatibilidade com Cache Components e limpeza do lint (25/12/2026)
+
+Após corrigir a tipagem do layout, a execução #36 confirmou:
+- TypeScript: aprovado.
+- Testes: 5 aprovados, 0 falhas.
+- ESLint: executou sem erros, mas apontou um parâmetro genérico não utilizado em `get<T>`.
+- Build: compilou o código, mas falhou durante prerender da rota `/`.
+
+A causa da falha de build foi o acesso a `cookies()` diretamente na página inicial enquanto `cacheComponents` está habilitado. O redirecionamento foi isolado em um componente assíncrono e envolvido por `Suspense`, com fallback visual curto, seguindo o padrão exigido pelo Next.js para APIs dinâmicas durante prerenderização. O genérico não utilizado também foi removido para eliminar o aviso de lint.
+
+- [x] Corrigir acesso dinâmico na rota inicial com Suspense.
+- [x] Remover aviso de tipo genérico não utilizado.
+- [ ] Reexecutar TypeScript, testes, lint e build após as duas correções.
