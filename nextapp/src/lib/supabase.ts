@@ -49,6 +49,19 @@ export async function entrarSupabase(
     });
     if (r.ok) {
       const j = (await r.json()) as { access_token: string; expires_in: number };
+
+      // A autenticação do Supabase não basta para liberar o painel interno.
+      // Exige também que o e-mail esteja na lista FAST de usuários autorizados.
+      const autorizacao = await fetch(`${BASE}/rpc/fast_autorizado`, {
+        method: "POST",
+        headers: headers(j.access_token, { "Content-Type": "application/json" }),
+        body: "{}",
+        cache: "no-store",
+      });
+      if (!autorizacao.ok) return { erro: "servidor", status: autorizacao.status };
+      const permitido = (await autorizacao.json()) as boolean;
+      if (permitido !== true) return { erro: "nao_autorizado" };
+
       return { token: j.access_token, expiraEm: j.expires_in };
     }
     if (r.status === 400 || r.status === 401 || r.status === 422)
