@@ -1,0 +1,238 @@
+# FAST Log 4.0 — Fundação da migração gradual
+
+**Status:** documento técnico inicial, baseado em leitura do código versionado em `main`.  
+**Branch:** `fast-log-4/migration-foundation`  
+**Regra principal:** preservar integralmente os dados, IDs, vínculos, histórico e fluxos existentes. Nenhuma tabela ou registro de produção deve ser alterado por este documento.
+
+## 1. Princípios obrigatórios
+
+1. Migração gradual, por domínio funcional, sem substituição integral de uma só vez.
+2. O legado permanece operacional até que o módulo novo passe nos testes de equivalência e homologação.
+3. IDs existentes são preservados; não gerar IDs novos para registros migrados.
+4. Ausência de registro em um dispositivo nunca significa exclusão.
+5. Exclusões são operações explícitas, auditáveis e sincronizadas como tombstones.
+6. Toda gravação precisa ter confirmação de persistência; falhas não podem ser apresentadas como sucesso.
+7. Dados de demonstração nunca podem ser confundidos com dados reais.
+8. Alterações de schema, políticas RLS, autenticação, armazenamento e deploy exigem backup, plano de reversão e validação separada.
+9. Compatibilidade temporária entre o modelo legado e o novo deve ser documentada e testada.
+10. Não remover módulos, campos ou integrações até comprovar que não há dependências ou dados associados.
+
+## 2. Inventário legado confirmado no código
+
+### 2.1 Coleções JSON sincronizadas por R106
+
+O código declara as coleções abaixo em `R106_COLECOES`:
+
+| Coleção local | Tabela preferencial detectada | Bridge legada | Conteúdo |
+|---|---|---|---|
+| `clientes` | `clientes` | `FASTR106_CLIENTES` | Cadastro de clientes |
+| `motoristas` | `motoristas` | `FASTR106_MOTORISTAS` | Cadastro de motoristas |
+| `rh` | `rh` | `FASTR106_RH` | Fichas de funcionários |
+| `despesasEmpresa` | `despesas_empresa` | `FASTR106_DESPESAS_EMP` | Despesas da empresa |
+
+O cliente legado espera que as tabelas dedicadas retornem `id`, `dados` (JSON/JSONB) e `updated_at`. No modo bridge, a coleção inteira é serializada em JSON na coluna `nome` da tabela `FAST SERVICOS`, usando IDs fixos reservados.
+
+**Importante:** o código demonstra o contrato esperado pelo cliente, mas não comprova o schema atualmente implantado no Supabase. O schema real deve ser inspecionado em modo somente leitura antes de qualquer DDL.
+
+### 2.2 Lápides de exclusão (tombstones) existentes
+
+As coleções abaixo são declaradas como dados brutos armazenados na bridge:
+
+- `clientesExcluidos`
+- `destinosExcluidos`
+- `motoristasExcluidos`
+- `rhExcluidos`
+- `despesasEmpresaExcluidas`
+- `rotasExcluidas`
+- `seqItensExcluidos`
+- `seqRotasExcluidas`
+- `fotosExcluidas`
+- `despesasExcluidas`
+
+O novo modelo deve importar e respeitar essas lápides. A conversão para tombstones normalizados só ocorre após contagem, validação e comparação entre origem e destino.
+
+### 2.3 Campos de clientes identificados em `salvarCliente`
+
+`id` (preservado no objeto existente), `tipoPessoa`, `doc`, `nome`, `apelido`, `telefone`, `whatsapp`, `email`, `pagamento`, `endereco`, `enderecoObj`, `cep`, `logradouro`, `numero`, `bairro`, `cidadeUf`, `responsavel`, `obs`, `ultimaModificacao`, `updatedAt`.
+
+Regras legadas observadas: validação de CPF/CNPJ quando o documento é novo/alterado, validação de e-mail, prevenção de duplicidade, normalização de telefone, lápide ao renomear e propagação do novo nome para rotas e Rotas do Dia.
+
+### 2.4 Campos de motoristas identificados em `salvarMotorista`
+
+`id`, `nome`, `cpf`, `rg`, `cnh`, `cnhCategoria`, `cnhValidade`, `rntrc`, `telefone`, `email`, `nascimento`, `status`, `placa`, `renavam`, `veiculo`, `ano`, `cor`, `endereco`, `enderecoObj`, `cep`, `logradouro`, `numero`, `bairro`, `cidadeUf`, `obs`, além de `dataCadastro` na inclusão.
+
+Regra legada observada: CPF e e-mail são validados; CPF duplicado é bloqueado. A exclusão cria lápide por ID. Rotas já atribuídas conservam o nome histórico do motorista.
+
+### 2.5 RH
+
+O formulário `formRh` contém ficha trabalhista extensa. Os campos visíveis no trecho auditado incluem nome, sexo, data de nascimento, nacionalidade, naturalidade, estado civil, nomes dos pais, RG, órgão expedidor, CPF, título eleitoral, zona/seção, cartão SUS, CTPS, série, UF, PIS/PASEP/NIT, CNH, categoria, reservista, endereço, número, complemento, bairro, CEP e cidade. A lista completa de campos deve ser extraída e validada antes de definir schema normalizado.
+
+Atenção especial à restrição de acesso: documentos e dados pessoais de funcionários não devem ser acessíveis a todos os usuários autenticados.
+
+### 2.6 Despesas da empresa
+
+A edição do legado manipula: `id`, `descricao`, `fornecedor`, `fornecedorDoc`, `numDoc`, `data`, `vencimento`, `pagamento`, `tipoDespesa`, `categoria`, `natureza`, `centroCusto`, `departamento`, `projeto`, `valor`, `desconto`, `multa`, `valorTotal`, `formaPagamento`, `status`, `recorrencia`, `contaOrigem`, `responsavel`, `aprovadoPor`, `numComprovante`, `temNf`, `chaveNfe`, `reembolsavel` e `obs`.
+
+O cadastro e a edição precisam ser comparados campo a campo. A edição atualmente atualiza o estado local e chama `salvarStorage()`; os testes da nova versão devem confirmar também a gravação remota e a recuperação após recarregar ou trocar de dispositivo.
+
+### 2.7 Rotas, despesas operacionais e Rotas do Dia
+
+Os conversores legados mapeiam rotas para a tabela `rotas`, despesas operacionais para `despesas` e itens de execução diária para `sequencias_itens`.
+
+A tabela `sequencias_itens` carrega dados além do resumo da rota: `data_seq`, `rota_id`, `cliente`, `origem`, `destino`, `status`, `obs`, `foto`, `fotos`, `extras`, `motorista`, `motorista_id`, `chegada_em`, `valor`, `data_conclusao` e `updated_at`. O JSON `extras` inclui metadados de agrupamento, itens/rotas originais, fotos excluídas, quantidade, campo de agrupamento e ordem. Esses metadados não podem ser descartados na migração.
+
+### 2.8 Fotos e Google Drive
+
+O legado:
+- mantém fila local de fotos pendentes;
+- envia arquivos ao Supabase Storage;
+- troca referências locais `idb:`/`file:` por URLs remotas;
+- consulta `fotos_drive` para reconhecer arquivos já enviados;
+- organiza o Drive em `CLIENTE / DATA / DESTINO`;
+- nomeia arquivos com data, destino e número da foto;
+- mantém tombstones de fotos excluídas.
+
+A migração deve preservar binários, referências, pastas, nomes, metadados, ordem e exclusões. Não apagar duplicatas durante a importação; primeiro gerar relatório de duplicidade e revisão.
+
+## 3. Contratos operacionais existentes a preservar
+
+| Domínio | Tabelas/estruturas observadas no código |
+|---|---|
+| Rotas | `rotas` |
+| Despesas operacionais | `despesas` |
+| Execução diária | `sequencias_itens` |
+| Clientes | `clientes` ou bridge `FAST SERVICOS` |
+| Motoristas | `motoristas` ou bridge `FAST SERVICOS` |
+| RH | `rh` ou bridge `FAST SERVICOS` |
+| Despesas empresariais | `despesas_empresa` ou bridge `FAST SERVICOS` |
+| Empresa | `dados_empresa` |
+| Destinos | `destinos` |
+| Rastreamento | `rastreamento` |
+| Acesso do motorista | `motorista_acessos` |
+| Fotos do motorista | `motorista_fotos` |
+| Referências Drive | `fotos_drive` |
+| Outras estruturas citadas | `usuarios_permissoes`, `biometria`, `funcionarios` |
+
+A presença de um nome no código não comprova que a tabela exista no banco atual. Fazer inventário real somente leitura, com colunas, tipos, constraints, índices, políticas, triggers, contagens e amostras mascaradas.
+
+## 4. Arquitetura de destino — proposta, ainda não implantada
+
+A estrutura abaixo é uma proposta de domínio, não uma declaração de tabelas existentes:
+
+- Identidade e acesso: perfis, funções, permissões por módulo, sessões e auditoria.
+- Cadastros: clientes, destinos, motoristas e funcionários.
+- Operação: rotas, itens de rota, execução diária e eventos de rastreamento.
+- Financeiro: despesas operacionais, despesas empresariais, pagamentos, categorias e centros de custo.
+- Arquivos: anexos, metadados de fotos, vínculos com Drive e fila de upload.
+- Sincronização: operações idempotentes, versões, conflitos, tombstones e checkpoints.
+- Integrações: eventos de WhatsApp, e-mail/Brevo, Drive e notificações.
+
+### Requisitos de sincronização
+
+- IDs estáveis e chaves de idempotência.
+- `created_at`, `updated_at`, `deleted_at`, `version` e origem da alteração.
+- Registro de operações pendentes e confirmação de aplicação.
+- Conflitos detectados explicitamente; nenhuma sobrescrita silenciosa.
+- Paginação completa e checkpoints; nunca assumir que uma página ou limite contém todos os registros.
+- Tombstones append-only com retenção definida.
+- Reprocessamento seguro após falha ou perda de conexão.
+- Sincronização nunca elimina registros por não encontrá-los no cache local.
+
+## 5. Riscos técnicos identificados
+
+1. O sincronizador legado possui lógica de comparação entre IDs locais e remotos que pode produzir exclusões quando o cache local está incompleto. O novo sync não deve reproduzir esse comportamento.
+2. A tabela bridge guarda coleções serializadas em uma linha; isso limita concorrência e aumenta risco de sobrescrita entre dispositivos.
+3. O código legado detecta tabela versus bridge em tempo de execução. A migração precisa registrar explicitamente a origem de cada conjunto e evitar importar duas vezes o mesmo cadastro.
+4. O SQL versionado no legado contém políticas que liberam operações para usuários autenticados sem demonstrar separação por usuário, setor ou empresa. Revisar RLS com matriz de permissões antes de habilitar módulos novos.
+5. O projeto visual `meu-app` contém fallback de demonstração. Em qualquer ambiente com dados reais, falha de conexão deve exibir erro/indisponibilidade, não substituir silenciosamente os dados por amostras.
+6. A camada atual do `meu-app` ainda não cobre todos os cinco aplicativos nem os fluxos operacionais completos. Não é substituta pronta do legado.
+
+## 6. Sequência de execução e critérios de aceite
+
+### Fase 0 — Inventário e proteção
+- Exportar backup verificável de banco e Storage.
+- Inventariar tabelas, colunas, tipos, índices, constraints, RLS, triggers e funções.
+- Contar registros por tabela e bridge; medir anexos e arquivos.
+- Identificar duplicidades sem removê-las.
+- Gerar manifesto de IDs e checksums por domínio.
+- Documentar restauração e rollback testados.
+
+**Aceite:** inventário reproduzível, backup restaurável e diferenças explicadas.
+
+### Fase 1 — Segurança e fundação
+- Desenhar matriz de permissões por perfil e módulo.
+- Revisar autenticação, sessão, expiração e recuperação de senha.
+- Projetar RLS por usuário/empresa/setor.
+- Criar camada de acesso ao banco no servidor, sem segredo privilegiado no navegador.
+- Separar ambientes de desenvolvimento, homologação e produção.
+
+**Aceite:** testes positivos e negativos de autorização, sem exposição de dados entre perfis.
+
+### Fase 2 — Cadastros de referência
+- Migrar clientes, destinos e motoristas preservando IDs.
+- Importar tombstones e vínculos.
+- Validar CPF/CNPJ, duplicidades, nomes e endereços sem descartar valores legados.
+- Testar criar, editar, renomear, excluir, restaurar e sincronizar em dois dispositivos.
+
+**Aceite:** igualdade de contagens/IDs, campos e relacionamentos, com divergências justificadas.
+
+### Fase 3 — Rotas e execução diária
+- Migrar rotas e itens de sequência.
+- Preservar estados, histórico, motorista, valores, agrupamentos, fotos e metadados.
+- Validar deduplicação apenas com regras explícitas e relatório antes/depois.
+
+**Aceite:** amostras de ponta a ponta e reconciliação total de IDs, valores e estados.
+
+### Fase 4 — Financeiro e RH
+- Migrar despesas operacionais e empresariais.
+- Migrar fichas completas de RH e anexos.
+- Restringir acesso a dados pessoais e financeiros.
+- Validar totais, vencimentos, descontos, multas, comprovantes e relatórios.
+
+**Aceite:** totais reconciliados e acesso validado por perfil.
+
+### Fase 5 — Arquivos e integrações
+- Migrar fotos e metadados sem remover originais.
+- Verificar referências do Supabase Storage e Google Drive.
+- Validar hierarquia `CLIENTE / DATA / DESTINO`.
+- Testar fila offline, retomada, deduplicação segura e reenvio idempotente.
+- Validar Brevo e WhatsApp em homologação.
+
+**Aceite:** nenhum arquivo órfão sem relatório, nenhum arquivo perdido e integrações verificadas.
+
+### Fase 6 — Interface e distribuição
+- Consolidar a nova interface FAST Log e os cinco aplicativos.
+- Implementar fluxos reais, estados vazios, carregamento, erro e confirmação.
+- Testar desktop, Android, PWA e instaladores.
+- Executar homologação com usuários e plano de rollback.
+- Liberar por módulo, com feature flags e monitoramento.
+
+**Aceite:** paridade funcional aprovada, métricas de erro estáveis e rollback ensaiado.
+
+## 7. Testes obrigatórios por entidade
+
+- Criar registro com todos os campos.
+- Editar cada campo e confirmar persistência após reload.
+- Renomear e confirmar propagação dos vínculos.
+- Excluir em um dispositivo e confirmar que não reaparece em outro.
+- Testar dois dispositivos editando simultaneamente.
+- Testar offline → online, repetição de requisição e falha no meio do envio.
+- Testar registros acima do limite de paginação.
+- Conferir IDs, contagens, totais e anexos antes/depois.
+- Confirmar que erro de rede não é apresentado como sucesso.
+- Confirmar que dados de demonstração não aparecem em ambiente real.
+
+## 8. Estado desta entrega
+
+- [x] Branch isolada criada a partir de `main`.
+- [x] Contratos legados iniciais documentados.
+- [x] Campos principais de clientes, motoristas e despesas empresariais mapeados.
+- [x] Estruturas de RH, rotas, fotos e Drive registradas.
+- [ ] Schema real do Supabase inspecionado em modo somente leitura.
+- [ ] Backup e restauração verificados.
+- [ ] Matriz de permissões concluída.
+- [ ] Modelo de dados de destino validado.
+- [ ] Migração executada em homologação.
+- [ ] Testes de equivalência aprovados.
+
+**Nenhuma alteração de banco, dado de produção ou deploy foi executada nesta etapa.**
