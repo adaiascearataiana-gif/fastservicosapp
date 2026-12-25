@@ -104,20 +104,29 @@ export async function listarRotas(token: string, f: Filtros, pagina: number) {
 }
 
 export async function totais(token: string, f: Filtros) {
-  const q = ["select=valor,status", ...filtroQuery(f), "limit=20000"];
-  const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
-    headers: headers(token),
-    cache: "no-store",
-  });
-  if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
-  if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
-  const rows = (await r.json()) as { valor: number; status: string }[];
+  const base = ["select=valor,status", ...filtroQuery(f)];
+  const limite = 1000;
+  let offset = 0;
   let recebido = 0;
   let pendente = 0;
-  for (const x of rows) {
-    const v = Number(x.valor) || 0;
-    if (x.status === "Recebido") recebido += v;
-    else pendente += v;
+
+  // Soma todos os registros filtrados, sem truncar em 20 mil linhas.
+  while (true) {
+    const q = [...base, `limit=${limite}`, `offset=${offset}`];
+    const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
+      headers: headers(token),
+      cache: "no-store",
+    });
+    if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
+    if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
+    const rows = (await r.json()) as { valor: number; status: string }[];
+    for (const x of rows) {
+      const v = Number(x.valor) || 0;
+      if (x.status === "Recebido") recebido += v;
+      else pendente += v;
+    }
+    if (rows.length < limite) break;
+    offset += rows.length;
   }
   return { recebido, pendente };
 }
@@ -188,14 +197,24 @@ export async function listarDespesas(
   if (dataOk(f.ini)) q.push(`data=gte.${f.ini}`);
   if (dataOk(f.fim)) q.push(`data=lte.${f.fim}`);
   const filtro = q.join("&");
-  const [lista, soma] = await Promise.all([
-    get(token, `despesas?${filtro}&order=data.desc,id.desc&limit=${POR_PAGINA}&offset=${(pagina - 1) * POR_PAGINA}`, { Prefer: "count=exact" }),
-    get(token, `despesas?${filtro.replace("select=id,descricao,local,categoria,data,valor", "select=valor")}&limit=20000`),
-  ]);
+  const lista = await get(token, `despesas?${filtro}&order=data.desc,id.desc&limit=${POR_PAGINA}&offset=${(pagina - 1) * POR_PAGINA}`, { Prefer: "count=exact" });
   const total = Number((lista.headers.get("content-range") ?? "").split("/")[1]) || 0;
   const linhas = (await lista.json()) as Despesa[];
-  const valores = (await soma.json()) as { valor: number }[];
-  return { linhas, total, soma: valores.reduce((s, x) => s + (Number(x.valor) || 0), 0) };
+
+  // Agrega o valor de todas as páginas; o limite máximo da API não pode
+  // transformar silenciosamente o total financeiro em um subtotal.
+  const somaFiltro = filtro.replace("select=id,descricao,local,categoria,data,valor", "select=valor");
+  const limite = 1000;
+  let offset = 0;
+  let soma = 0;
+  while (true) {
+    const paginaValores = await get(token, `despesas?${somaFiltro}&limit=${limite}&offset=${offset}`);
+    const valores = (await paginaValores.json()) as { valor: number }[];
+    soma += valores.reduce((s, x) => s + (Number(x.valor) || 0), 0);
+    if (valores.length < limite) break;
+    offset += valores.length;
+  }
+  return { linhas, total, soma };
 }
 
 export async function listarClientes(token: string, busca: string, pagina: number) {
