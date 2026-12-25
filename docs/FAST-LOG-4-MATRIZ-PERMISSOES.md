@@ -93,3 +93,15 @@ O código de criação de usuário deriva o hash da senha com PBKDF2, SHA-256, 6
 ### Risco observado no SQL legado embutido
 
 O `index.html` contém um bloco SQL de referência para `usuarios_permissoes` que concede operações a qualquer papel `authenticated`. Isso não comprova sozinho a política atualmente aplicada no projeto Supabase, mas impede usar esse bloco como modelo de autorização segura. A migração deve validar as policies reais do banco e substituí-las apenas após homologação isolada.
+
+
+### Fluxo de autenticação e sessão do funcionário no legado
+
+- A autenticação de funcionário consulta `fast_usuarios_funcionarios_v1` localmente, procura pelo `username`, verifica `active` e compara o hash PBKDF2 recalculado com `u.hash`.
+- A sessão local guarda `userId`, `name`, `role`, `version` (cópia de `sessionVersion`) e `loggedAt`.
+- Na inicialização, o app remove a sessão local se o usuário não existir, estiver bloqueado ou se `sessionVersion !== version`.
+- A conta principal `fastservicoslog@gmail.com` é desviada do login de funcionário para o fluxo principal Supabase.
+- O código de login normaliza o texto digitado para minúsculas, mas a criação conserva o `username` como digitado e a busca compara por igualdade exata. Se um login for cadastrado com letras maiúsculas, pode não ser localizado pelo fluxo de login. A migração deve normalizar username/e-mail de forma consistente e aplicar unicidade case-insensitive.
+- O bloqueio e a revogação local não invalidam por si só sessões em outros dispositivos; o próprio app legado informa que a revogação entre aparelhos depende de backend seguro.
+
+**Decisão de migração:** não reproduzir o login local como autoridade. Supabase Auth deve validar credenciais e sessões no servidor; o perfil de funcionário fornece vínculo e permissões. Exigir redefinição de senha, salvo se um procedimento de importação PBKDF2 for formalmente testado e aprovado.
