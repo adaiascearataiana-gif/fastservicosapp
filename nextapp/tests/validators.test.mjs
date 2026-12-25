@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { dataOk, paginaSegura, NaoAutorizado, FalhaValidacaoAcesso, validarAcessoSupabase } from "../src/lib/supabase.ts";
+import {
+  dataOk,
+  paginaSegura,
+  NaoAutorizado,
+  FalhaValidacaoAcesso,
+  validarAcessoSupabase,
+} from "../src/lib/supabase.ts";
 
 test("paginaSegura normaliza entradas ausentes ou inválidas", () => {
   for (const valor of ["", " ", "abc", "Infinity", "-2", "0", "0x10", "1e3"]) {
