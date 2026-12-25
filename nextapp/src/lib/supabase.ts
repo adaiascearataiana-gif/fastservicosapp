@@ -31,7 +31,7 @@ export const POR_PAGINA = 30;
 // valores fracionários e offsets excessivamente grandes.
 export function paginaSegura(valor: string): number {
   const texto = valor.trim();
-  if (!/^\d+$/.test(texto)) return 1;
+  if (!/^\d+(?:\.\d+)?$/.test(texto)) return 1;
   const numero = Number(texto);
   if (!Number.isFinite(numero)) return 1;
   return Math.min(100_000, Math.max(1, Math.trunc(numero)));
