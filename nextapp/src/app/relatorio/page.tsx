@@ -9,6 +9,7 @@ import {
   POR_PAGINA,
   paginaSegura,
   NaoAutorizado,
+  validarAcessoSupabase,
   type Filtros,
 } from "@/lib/supabase";
 
@@ -35,6 +36,7 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
 
   let dados;
   try {
+    await validarAcessoSupabase(token);
     const [lista, soma] = await Promise.all([
       listarRotas(token, f, pagina),
       totais(token, f),
