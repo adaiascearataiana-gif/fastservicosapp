@@ -131,7 +131,6 @@ export default function Page({ searchParams }: { searchParams: SP }) {
         <button type="submit">Filtrar</button>
         <Link href="/relatorio">Limpar</Link>
         <Link href="/pendentes">Pendentes</Link>
-        <Link href="/sair" prefetch={false}>Sair</Link>
       </form>
       <Suspense fallback={<p className="carregando">Carregando relatório…</p>}>
         <Relatorio searchParams={searchParams} />
