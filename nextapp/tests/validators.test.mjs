@@ -130,7 +130,7 @@ test("validarAcessoSupabase trata RPC 401 como sessão não autorizada", async (
   }
 });
 
-test("validarAcessoSupabase trata RPC 403 como sessão não autorizada", async () => {
+test("validarAcessoSupabase não trata RPC 403 como sessão revogada", async () => {
   const originalFetch = globalThis.fetch;
   let chamadas = 0;
   globalThis.fetch = async () => {
@@ -138,8 +138,23 @@ test("validarAcessoSupabase trata RPC 403 como sessão não autorizada", async (
     return new Response("{}", { status: chamadas === 1 ? 200 : 403 });
   };
   try {
-    await assert.rejects(validarAcessoSupabase("token-sem-permissao"), NaoAutorizado);
+    await assert.rejects(validarAcessoSupabase("token-teste"), FalhaValidacaoAcesso);
     assert.equal(chamadas, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarAcessoSupabase não trata Auth 403 como sessão revogada", async () => {
+  const originalFetch = globalThis.fetch;
+  let chamadas = 0;
+  globalThis.fetch = async () => {
+    chamadas += 1;
+    return new Response("{}", { status: 403 });
+  };
+  try {
+    await assert.rejects(validarAcessoSupabase("token-teste"), FalhaValidacaoAcesso);
+    assert.equal(chamadas, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }
