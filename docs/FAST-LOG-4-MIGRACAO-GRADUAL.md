@@ -621,3 +621,59 @@ Correção e refinamento do diagnóstico de deploy:
 - O Vercel Runtime Errors não retornou clusters de erros nos últimos 7 dias. A consulta de logs individuais para 30 minutos também não retornou warnings/errors. No plano atual, logs individuais têm retenção curta; ausência de logs não comprova ausência de falhas em todo o período.
 
 **Ação pendente:** auditar o deployment `fast-next` em produção (login, API, permissões, módulos e navegação) sem realizar operações de escrita. O deployment não foi alterado nem promovido nesta etapa.
+
+
+## 13. Auditoria aprofundada de autorização — segunda leitura somente leitura
+
+### Modelo de autorização que existe hoje
+
+O banco tem:
+- `fast_usuarios_autorizados`: 1 registro; coluna `email`.
+- `suporte_admins`: 1 registro; coluna `email`.
+- `usuarios_permissoes`: 0 registros; colunas `funcionario_id`, `modulo`, `permissao`, `ativo`.
+- `funcionarios`: 0 registros; colunas de identificação, setor, matrícula, cargo e status.
+- `motorista_acessos`: 0 registros; contém `username`, `salt`, `hash`, `motorista_id` e `active`.
+- `dispositivos`: 17 registros; possui identificação do usuário/aplicativo, plataforma, informações do dispositivo, último acesso e revogação.
+
+As funções `fast_autorizado()` e `fast_eh_admin()` são `SECURITY DEFINER` e consultam listas de e-mail para validar usuário autorizado/admin. `fast_autorizado()` exige `auth.uid()` e e-mail presente em `fast_usuarios_autorizados`. `fast_eh_admin()` verifica o e-mail do JWT contra `suporte_admins`.
+
+A função `fast_cliente_nome()` relaciona o e-mail autenticado ao campo `dados.email` do cliente. A função `cliente_atualizar_dados()` atualiza o cadastro do cliente autenticado em `cadastros_clientes` e também em `clientes`, procurando o mesmo e-mail. Essa é uma integração importante do portal Cliente e deve ser preservada na nova autorização.
+
+### Grants excessivos encontrados
+
+A consulta de privilégios confirma que:
+- `anon` possui 197 concessões de privilégio em 32 tabelas públicas.
+- `authenticated` possui 210 concessões em 30 tabelas públicas.
+- Os privilégios incluem `TRUNCATE`, além de INSERT/UPDATE/DELETE/SELECT em objetos que não devem ser presumidos como necessários a todos os perfis.
+
+A presença de GRANT não significa que toda operação passe pela RLS: privilégios como TRUNCATE não são limitados por políticas de linha. Por isso, a revisão de grants é tão importante quanto a revisão das policies. O papel `anon` não deve ter permissões de escrita em tabelas operacionais ou administrativas.
+
+### Mapa de políticas abertas (resumo)
+
+A consulta de `pg_policies` identificou condições `true` em políticas de tabelas como clientes, despesas, dispositivos, eventos, acessos/fotos de motorista, motoristas, pagamentos, PIX, rastreamento, itens de sequência e conteúdo de suporte. Em outras tabelas, as políticas são restritas a `authenticated`, mas isso não garante por si só autorização por setor ou por registro.
+
+### Direção de segurança do FAST Log 4.0
+
+1. Usuários internos devem autenticar-se individualmente por Supabase Auth; o e-mail autorizado é um atributo de vínculo, não a única barreira de segurança.
+2. Perfis, funções e permissões por módulo devem ser explícitos e auditáveis.
+3. O administrador pode conceder/revogar acesso por módulo; o sistema deve negar por padrão.
+4. O portal Cliente deve acessar apenas seu próprio cadastro, solicitações, cobranças e rastreio permitido.
+5. O portal Motorista deve acessar apenas as rotas/itens atribuídos ao seu vínculo autenticado e os próprios arquivos.
+6. RH deve ser isolado de usuários sem permissão de RH; documentos pessoais e dados bancários exigem acesso mínimo.
+7. Financeiro deve ser isolado por permissões específicas, com trilha de auditoria.
+8. Rotas e operação devem separar leitura, criação, edição, conclusão e exclusão; exclusão em massa deve exigir papel elevado e confirmação adicional.
+9. Rastreamento público deve retornar somente os campos necessários ao código de rastreio, por função controlada, sem expor tabelas de localização.
+10. Storage deve usar buckets privados por padrão, URLs assinadas com expiração e políticas por proprietário/registro. A alteração para privado precisa ocorrer em janela planejada e após testar todos os aplicativos.
+11. `service_role`/secret key nunca deve chegar ao browser; operações privilegiadas ficam no servidor e validam identidade/permissão.
+12. Todas as operações sensíveis registram ator, ação, entidade, ID, horário, resultado e correlação, sem armazenar segredos nos logs.
+
+### Plano de endurecimento em fases
+
+- **A0 — Contenção planejada:** inventariar chamadas públicas legítimas (portal cliente, rastreio, solicitação, suporte), testar acesso com usuários dedicados e desenhar policies substitutas. Não remover acesso ainda.
+- **A1 — Autenticação:** criar usuários de homologação para admin, operação, financeiro, RH, motorista e cliente; mapear cada identidade a um perfil e vínculo.
+- **A2 — RLS:** criar policies restritivas e grants mínimos em ambiente isolado; testar cada endpoint e fluxo dos cinco aplicativos.
+- **A3 — Storage:** classificar arquivos, migrar para buckets privados, testar URLs assinadas e compatibilidade offline/Drive.
+- **A4 — Corte controlado:** ativar as novas policies por módulo em janela monitorada, com plano de rollback e teste pós-implantação.
+- **A5 — Remoção de privilégios antigos:** retirar permissões anon e policies abertas somente após provar que não há dependência de produção.
+
+**Nenhuma dessas fases foi aplicada no banco de produção.** Esta seção é diagnóstico e desenho, não uma migração executada.
