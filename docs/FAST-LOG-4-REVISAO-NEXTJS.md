@@ -419,3 +419,22 @@ Também foi centralizada a normalização dos parâmetros de paginação usados 
 - [ ] Executar TypeScript, lint e build no CI.
 
 Validação estática por leitura dos arquivos no GitHub; não houve execução local nem CI verde confirmada. Nenhum dado, banco ou deployment foi alterado.
+
+
+## 20. Timeouts de consulta e testes de regressão (25/12/2026)
+
+As chamadas REST de leitura do Supabase agora têm timeout de 15 segundos, além dos limites de 10 segundos já definidos para autenticação e autorização. Isso cobre relatório, totais, pendências, despesas e clientes e impede que uma consulta de leitura fique aguardando indefinidamente.
+
+A validação de datas de despesas passou a conferir o calendário real, não apenas o formato textual ISO: dias inexistentes, meses fora do intervalo e anos bissextos inválidos são rejeitados. A normalização da paginação também é aplicada dentro das funções de consulta, como defesa adicional além da validação nas páginas.
+
+Foi criada uma suíte pequena com o test runner nativo do Node para os validadores de paginação e data. O comando `npm test` foi incluído no workflow, entre TypeScript e lint.
+
+- [x] Definir timeout de 15 segundos nas cinco chamadas REST de leitura.
+- [x] Aplicar limite de paginação também na camada de consulta.
+- [x] Validar datas ISO pelo calendário real.
+- [x] Adicionar testes para entradas inválidas, limites e datas bissextas.
+- [x] Incluir `npm test` no CI.
+- [ ] Confirmar compatibilidade do runner com a versão efetiva do Node do GitHub Actions.
+- [ ] Executar o workflow e corrigir eventuais falhas de TypeScript, testes, lint ou build.
+
+Validação por leitura estática no GitHub. O ambiente desta execução não rodou `npm ci`, `npm test`, TypeScript, lint ou build; portanto, os testes estão escritos, mas ainda não há resultado de execução. Nenhum dado, banco, segredo ou deployment foi alterado.
