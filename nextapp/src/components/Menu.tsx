@@ -7,7 +7,9 @@ export default function Menu() {
       <Link href="/pendentes">Pendentes</Link>
       <Link href="/despesas">Despesas</Link>
       <Link href="/clientes">Clientes</Link>
-      <Link href="/sair" prefetch={false}>Sair</Link>
+      <form action="/sair" method="post">
+        <button type="submit">Sair</button>
+      </form>
     </nav>
   );
 }
