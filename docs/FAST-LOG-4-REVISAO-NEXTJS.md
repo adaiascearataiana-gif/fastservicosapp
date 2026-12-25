@@ -169,3 +169,29 @@ A função `entrarSupabase` recebe `access_token` e `expires_in`, mas o tipo de 
 ### Confirmação do estado do código
 
 Esses achados decorrem da comparação direta dos handlers POST e da função de escrita com o schema físico consultado. Não foi enviada nenhuma requisição POST/PATCH/DELETE ao Supabase para testar em produção.
+
+
+## 8. Inventário completo das rotas API identificadas
+
+A listagem do diretório `nextapp/src/app/api` na branch analisada encontrou 12 endpoints:
+
+| Endpoint | Método observado | Conteúdo |
+|---|---|---|
+| `/api/clientes` | GET, POST, PATCH | Cadastro de clientes |
+| `/api/dashboard` | GET | Indicadores, rotas, despesas e clientes |
+| `/api/despesas` | GET, POST, PATCH | Despesas operacionais |
+| `/api/destinos` | GET | Destinos |
+| `/api/empresa` | GET | Dados cadastrais da empresa |
+| `/api/motoristas` | GET, POST, PATCH | Cadastro de motoristas |
+| `/api/pix` | GET | Cobranças PIX |
+| `/api/rastreamento` | GET | Posições de rastreamento |
+| `/api/recibos` | GET | Recibos/pagamentos de clientes |
+| `/api/relatorios` | GET | Relatórios e totais |
+| `/api/rotas` | GET, POST | Rotas |
+| `/api/upload` | POST | Upload de arquivos |
+
+Os GETs de dashboard, destinos, empresa, PIX, rastreamento, recibos e relatórios também não apresentam verificação de sessão nos handlers examinados. Os GETs de clientes, despesas, motoristas e rotas tampouco fazem essa verificação.
+
+**Risco:** dados internos e financeiros podem ser retornados por endpoints sem autenticação de usuário na camada Next.js. O endpoint `/api/rastreamento` não deve retornar a coleção completa de posições a qualquer visitante; o acesso público deve usar somente a função de rastreio por código, com resposta mínima.
+
+A correção deve ser transversal: classificar cada endpoint como interno ou público; proteger todos os internos por sessão/permissão; transformar endpoints públicos em operações de escopo mínimo e rate-limited. Não basta proteger somente páginas ou o menu visual.
