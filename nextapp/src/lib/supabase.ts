@@ -187,7 +187,7 @@ export type Despesa = {
 
 export type Cliente = { id: number | string; nome: string; telefone: string };
 
-async function get<T>(token: string, caminho: string, extra?: Record<string, string>) {
+async function get(token: string, caminho: string, extra?: Record<string, string>) {
   const r = await fetch(`${BASE}/${caminho}`, {
     headers: headers(token, extra),
     cache: "no-store",
