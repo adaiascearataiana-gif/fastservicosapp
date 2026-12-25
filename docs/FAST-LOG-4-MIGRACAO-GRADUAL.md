@@ -352,3 +352,34 @@ O bucket `suporte` também possui leitura e upload para `anon,authenticated`. O 
 ### Backups existentes no banco
 
 Foi encontrado o schema `copias` com 12 tabelas de backup de `rotas` e `sequencias_itens`, datadas entre 13/11/2026 e 24/11/2026. Elas têm RLS habilitado sem políticas, segundo o Advisor. A existência dessas cópias é positiva, mas não substitui um backup completo e uma restauração testada; não se deve remover ou modificar essas tabelas durante a migração.
+
+
+## 12. Auditoria da nova aplicação e Vercel
+
+### Next.js disponível
+
+Foi localizada uma versão recente do `nextapp` na branch de trabalho `arena/55ce0da7-fastservicosapp`, com Next.js 16.4.6, React 19 e Tailwind 4. O histórico de deploy registra uma entrega descrita como paridade de funcionalidades com o PWA: CRUD de rotas, agrupamento/desmembramento, múltiplos destinos, pagamentos/execução, recibos/PIX, rastreamento, relatórios, clientes, motoristas, despesas, área protegida e configurações da empresa.
+
+Isso torna o `nextapp` um candidato funcional importante para a base do FAST Log 4.0, mas ainda não está aprovado para substituir o legado.
+
+### Bloqueio de segurança na implementação atual
+
+O arquivo `nextapp/src/lib/supabase.ts` da revisão analisada contém chave pública publishable e chave legacy anon no servidor, e suas funções de escrita executam INSERT/PATCH/DELETE usando explicitamente a chave anon. O comentário do código reconhece que a escrita depende de políticas RLS que permitam escrita com anon.
+
+A chave pública em si não é segredo; o problema é a combinação com permissões abertas de produção. A nova aplicação não deve perpetuar esse modelo. A camada de escrita precisa operar com sessão do usuário e RLS restritiva, ou com backend privilegiado que valide autorização por operação. Nunca colocar service-role/secret key em navegador.
+
+Também há limites fixos nas consultas (por exemplo, totais limitados a 20.000 e pendências a 1.000) que precisam ser removidos ou substituídos por agregação/paginação confiável para que dashboards não apresentem totais incompletos.
+
+### Estado Vercel observado
+
+O projeto Vercel `fastlog` foi encontrado com framework Next.js, mas `live=false`. O deployment mais recente desse projeto, associado à branch desta documentação, foi cancelado; deployments anteriores da branch `arena/55ce0da7-fastservicosapp` aparecem como READY, porém sem alvo `production` (`target=null`). Portanto, esses registros não comprovam que o FAST Log 4.0 esteja publicado em produção.
+
+A branch de documentação gerou previews cancelados e não foi promovida nem publicada em produção. Nenhuma configuração do projeto Vercel foi alterada.
+
+### Diretriz para escolha da base
+
+- `nextapp`: candidato principal para auditoria de paridade funcional e reaproveitamento dos fluxos já implementados.
+- `meu-app`: referência visual alternativa, mas não deve ser escolhida apenas pela aparência sem comprovar funcionalidades reais, autenticação, dados e integrações.
+- `index.html`: fonte de verdade funcional até cada domínio migrado ser homologado.
+
+A escolha final deve ser feita por matriz comparativa de cobertura funcional, segurança, integridade de dados, experiência visual, testes e capacidade de rollback — não por preferência de framework ou aparência isolada.
