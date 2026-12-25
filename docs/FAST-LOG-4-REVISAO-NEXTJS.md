@@ -549,3 +549,14 @@ Foram adicionados mais dois testes automatizados para garantir essa distinção.
 - Ainda não há execução CI confirmada para o head `00fe2f77b4d840f8da7a7451d4bf77e5d7e8752e`; não declarar validação verde até o workflow concluir.
 - Nenhum dado, schema, policy, bucket ou configuração de produção foi alterado.
 
+
+
+## 25. Resposta 403 na autorização e CI do head atual
+
+- A validação de acesso agora classifica respostas HTTP 401 **e 403** do RPC `fast_autorizado()` como sessão/acesso não autorizado; erros 5xx continuam sendo tratados como falha temporária do serviço, sem expulsar indevidamente o usuário.
+- Foi adicionado teste automatizado específico para RPC 403.
+- Commit validado: `aab8a237e8cf18f554751940634677ddcce79cfb`.
+- GitHub Actions run #54: TypeScript, testes, ESLint e build concluídos com sucesso.
+- A suíte contém 16 testes; a etapa de testes passou na execução #54.
+- Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51862683250
+- A aprovação vale para o código isolado desta branch. Não representa homologação de credenciais reais, RLS, gravações, integrações externas ou migração de dados.
