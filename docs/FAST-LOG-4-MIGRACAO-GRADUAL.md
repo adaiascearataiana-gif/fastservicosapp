@@ -262,3 +262,76 @@ O campo `dependentesLista` é coletado por função própria e deve ser preserva
 5. Implementar migração idempotente em lotes com checkpoint, log e relatório de reconciliação.
 6. Implementar uma entidade por vez na nova interface, começando pelos cadastros de referência; manter o legado disponível.
 7. Só depois de aceite formal de cada domínio, planejar o corte gradual de leitura/escrita.
+
+
+## 11. Auditoria somente leitura do Supabase — 25/12/2026
+
+### Projeto correto identificado pelo conteúdo
+
+Foram encontrados dois projetos na conta:
+- `yhxuplhohhetzloxvgku` (`fastservicos`, região us-east-2): contém o conjunto de tabelas FAST e corresponde à URL gravada no legado.
+- `whtbzermbyuxicswyvsy` (`mmibnm`, região us-west-2): contém 80 tabelas voltadas ao IBNM/música/igreja, sem as tabelas operacionais FAST identificadas.
+
+Por isso, esta auditoria considerou `yhxuplhohhetzloxvgku` como banco atual do FAST. O projeto `mmibnm` não foi alterado nem tratado como destino da migração. Antes de qualquer troca de URL no aplicativo, confirmar formalmente qual projeto é o destino final escolhido para o FAST Log 4.0.
+
+### Contagens exatas lidas no banco atual
+
+Consulta somente `COUNT(*)`, sem alteração:
+
+| Tabela | Registros |
+|---|---:|
+| `rotas` | 1.517 |
+| `despesas` | 255 |
+| `sequencias_itens` | 1.228 |
+| `destinos` | 691 |
+| `clientes` | 201 |
+| `fotos_drive` | 2.834 |
+| `fast_apagados` | 1.581 |
+| `dados_empresa` | 1 |
+| `motoristas` | 0 |
+| `rh` | 0 |
+| `despesas_empresa` | 0 |
+| `funcionarios` | 0 |
+| `usuarios_permissoes` | 0 |
+| `biometria` | 0 |
+
+As tabelas `clientes`, `motoristas`, `rh` e `despesas_empresa` possuem também o padrão `dados` JSONB observado no código. A contagem zero não autoriza concluir que os dados correspondentes não existam em outros dispositivos ou backups: é necessário conferir bridges, backups, arquivos e fontes locais antes da migração.
+
+### Achado de segurança prioritário
+
+A leitura de `pg_policies` no projeto FAST identificou políticas permissivas com escopo `PUBLIC` e predicados `true`, incluindo:
+
+- `rotas`: política `anon_write_rotas` para `ALL`, além de políticas públicas de leitura.
+- `despesas`: política `anon_write_despesas` para `ALL`, além de leitura pública.
+- `clientes`: política `anon_write_clientes` para `ALL`, além de leitura pública.
+- `motoristas`: política `anon_write_motoristas` para `ALL`, leitura pública e políticas adicionais de escrita/atualização.
+- `sequencias_itens`: leitura pública e política de atualização com predicado `true`.
+- `rastreamento`: leitura, inserção e atualização aceitas para `anon,authenticated` com predicados `true`.
+- `motorista_acessos`: política de leitura para `anon,authenticated` com predicado `true`.
+- `motorista_fotos`: inserção permitida para `anon,authenticated` com predicado `true`.
+
+Isso representa risco elevado de exposição e/ou alteração não autorizada caso os privilégios SQL correspondentes estejam concedidos aos papéis da API, como é comum em tabelas expostas pelo Data API. A existência de RLS habilitado não neutraliza políticas permissivas: políticas permissivas se combinam por OR. O impacto efetivo deve ser confirmado com grants e testes controlados de acesso anônimo, sem fazer escrita ou exclusão em produção.
+
+**Não corrigi essas políticas nesta etapa.** Alterá-las sem mapear os fluxos de login dos cinco aplicativos pode interromper operações em produção; a correção precisa ser desenhada com matriz de acesso, usuários de teste e plano de reversão.
+
+### Resultado dos Supabase Advisors
+
+O Security Advisor retornou, entre outros:
+- 17 tabelas com RLS habilitado e sem políticas, incluindo `biometria`, `funcionarios`, `usuarios_permissoes`, `google_drive_tokens` e `fast_usuarios_autorizados`.
+- 9 funções com `search_path` mutável.
+- 8 funções `SECURITY DEFINER` executáveis por `anon`.
+- 11 funções `SECURITY DEFINER` executáveis por `authenticated`.
+- Proteção contra senhas vazadas desativada.
+
+O Performance Advisor também apontou chaves estrangeiras sem índice e muitas políticas permissivas sobrepostas. Esses achados devem ser priorizados e corrigidos em uma frente própria, com validação de dependências e testes.
+
+Referências oficiais atuais:
+- Mudança do Data API: novas tabelas podem exigir GRANT explícito para exposição; RLS e GRANT são camadas distintas. https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically
+- Guia oficial de segurança do Data API: https://supabase.com/docs/guides/api/securing-your-api
+
+### Limites desta auditoria
+
+- Não foram feitas operações INSERT, UPDATE, DELETE, DDL ou mudanças de políticas.
+- Não foram lidos valores pessoais de clientes, motoristas ou funcionários.
+- Contagens e metadados foram consultados; os backups do schema `copias` precisam de inventário separado.
+- Os Advisors são alertas automatizados e exigem análise contextual antes de aplicar correções.
