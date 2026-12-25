@@ -6,10 +6,9 @@ const SUPABASE_URL_RAW =
 // (ex.: https://x.supabase.co OU https://x.supabase.co/rest/v1).
 const RAIZ = SUPABASE_URL_RAW.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
 const BASE = RAIZ + "/rest/v1";
-const KEY =
-  process.env.SUPABASE_KEY ??
-  process.env.SUPABASE_ANON_KEY ??
-  "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
+// Chave publishable (anon) do projeto Supabase — pública por definição
+// (usada pelo cliente). Usa o valor correto do projeto "fastservicos".
+const KEY = "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
 
 export type Rota = {
   id: number;
