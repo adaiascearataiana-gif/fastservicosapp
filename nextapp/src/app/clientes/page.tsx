@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Menu from "@/components/Menu";
-import { listarClientes, NaoAutorizado, POR_PAGINA, paginaSegura } from "@/lib/supabase";
+import { listarClientes, NaoAutorizado, POR_PAGINA, paginaSegura, validarAcessoSupabase } from "@/lib/supabase";
 
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 type SP = Promise<Record<string, string | string[] | undefined>>;
@@ -17,6 +17,7 @@ async function Lista({ searchParams }: { searchParams: SP }) {
 
   let d;
   try {
+    await validarAcessoSupabase(token);
     d = await listarClientes(token, busca, pagina);
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
