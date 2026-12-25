@@ -236,3 +236,29 @@ A estrutura abaixo é uma proposta de domínio, não uma declaração de tabelas
 - [ ] Testes de equivalência aprovados.
 
 **Nenhuma alteração de banco, dado de produção ou deploy foi executada nesta etapa.**
+
+
+## 9. Complemento da auditoria — ficha RH completa
+
+A leitura de `salvarRh` confirma que a ficha não é apenas cadastral. O objeto persistido contém os seguintes grupos e campos:
+
+- Pessoais: `nome`, `sexo`, `dataNasc`, `nacionalidade`, `naturalidade`, `estadoCivil`, `nomeMae`, `nomePai`.
+- Identificação: `rg`, `rgOrgao`, `cpf`, `tituloEleitor`, `zonaSecao`, `cartaoSus`, `ctps`, `ctpsSerie`, `ctpsUf`, `pis`, `cnh`, `cnhCategoria`, `reservista`.
+- Endereço e contato: `endereco`, `numero`, `complemento`, `bairro`, `cep`, `cidade`, `uf`, `telefone`, `celular`, `email`.
+- Vínculo laboral: `cargo`, `matricula`, `departamento`, `centroCusto`, `admissao`, `demissao`, `tipoContrato`, `jornada`, `horario`, `escala`, `situacao`, `sindicato`.
+- Remuneração e benefícios: `salario`, `salarioVariavel`, `valeTransporte`, `qtdeVt`, `vr`, `valorVr`, `planoSaude`, `escolaridade`, `pcd`.
+- Dados bancários: `bancoTitular`, `bancoNome`, `bancoAgencia`, `bancoConta`, `bancoTipo`, `pix`.
+- Família e emergência: `dependentes`, `dependentesLista`, `qtdeDepIr`, `qtdeDepSf`, `emergenciaNome`, `emergenciaTel`, `emergenciaParentesco`.
+- Complemento: `obs`.
+
+O campo `dependentesLista` é coletado por função própria e deve ser preservado como estrutura, não achatado em texto. A edição mantém o ID original, mas o salvamento reconstrói o objeto a partir do formulário; portanto, testes precisam incluir edição parcial e campos não exibidos/legados para garantir que nada seja perdido.
+
+## 10. Próxima trilha de implementação
+
+1. Fechar inventário de todos os IDs de formulários e funções de leitura/edição/exclusão.
+2. Executar somente leitura no Supabase para confrontar o contrato acima com o schema implantado.
+3. Criar mapa de transformação versionado por entidade, com conversão reversível e relatório de campos não mapeados.
+4. Criar ambiente isolado de homologação e fixtures mascaradas.
+5. Implementar migração idempotente em lotes com checkpoint, log e relatório de reconciliação.
+6. Implementar uma entidade por vez na nova interface, começando pelos cadastros de referência; manter o legado disponível.
+7. Só depois de aceite formal de cada domínio, planejar o corte gradual de leitura/escrita.
