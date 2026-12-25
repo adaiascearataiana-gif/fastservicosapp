@@ -475,3 +475,41 @@ Não há FK física entre `sequencias_itens.rota_id` e `rotas.id`, nem entre `se
 ### Consequência para a migração
 
 O banco atual é parcialmente normalizado: parte dos domínios está em colunas e parte em JSONB, enquanto vários relacionamentos operacionais são lógicos e não garantidos por constraints. A nova arquitetura deve introduzir integridade referencial gradualmente, primeiro medindo órfãos e duplicidades e depois validando constraints em homologação.
+
+
+## 14. Auditoria ampliada de privilégios e funções RPC
+
+### Grants amplos
+
+A consulta a `information_schema.role_table_grants` encontrou privilégios extensos para `anon` e `authenticated` em praticamente todas as tabelas públicas: em diversos casos `DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE`. Isso amplia o impacto potencial de uma policy permissiva e exige revisar também grants de schema, sequências, funções e Storage. RLS não é substituto para privilégio mínimo.
+
+### Funções SECURITY DEFINER
+
+Foram identificadas funções `SECURITY DEFINER` com execução permitida a `anon`, entre elas:
+- `cliente_atualizar_dados`: verifica `auth.uid()` e e-mail antes de atualizar cadastro próprio; o guard deve ser mantido e testado.
+- `fast_eh_admin`: retorna booleano com base no e-mail do JWT e na tabela `suporte_admins`; não retorna a lista de administradores, mas precisa ser usada somente como verificação auxiliar.
+- `fast_registrar_apagado`: trigger que registra exclusões em `fast_apagados` e remove tombstones com mais de 45 dias. A retenção de 45 dias precisa ser revista, pois pode ser curta para reconciliação de migração e recuperação.
+- `rastrear`: expõe estado de rota/entrega por código de rastreio. A consulta pública pode ser uma funcionalidade desejada, mas a resposta deve revelar apenas os dados mínimos e o código deve ter entropia suficiente.
+- `suporte_abrir`, `suporte_enviar`, `suporte_lidas`, `suporte_meus`: RPCs públicas de suporte baseadas em chave de chamado.
+
+**Risco específico no suporte:** `suporte_enviar` e `suporte_lidas` localizam o chamado somente pela chave recebida; não verificam identidade do autor. `suporte_meus` aceita uma lista de chaves fornecida pelo cliente. A chave precisa ser tratada como segredo de capacidade, gerada com entropia criptográfica, armazenada com proteção e nunca exposta em logs/URLs. A revisão deve incluir rate limiting, expiração/rotação, comparação em tempo constante quando aplicável, limites de tentativas e autorização do canal. Não mudar a experiência do suporte antes de testar os aplicativos Cliente e Motorista.
+
+### Storage
+
+Políticas confirmadas:
+- `rotas-fotos`: SELECT público; INSERT, UPDATE e DELETE para `anon,authenticated`.
+- `suporte`: SELECT e INSERT para `anon,authenticated`.
+
+Ambos os buckets estão com `public=true`. Para fotos operacionais, a proposta é bucket privado com URLs assinadas e políticas por usuário/empresa/rota. Para anexos de suporte, leitura deve ser autorizada pela chave do chamado ou identidade autenticada, sem listagem ampla. A migração deve manter os objetos e URLs antigos até validar todos os consumidores.
+
+### Plano de correção de segurança — sem execução em produção
+
+1. Congelar a ampliação de grants e políticas abertas; não adicionar novas tabelas com escrita para `anon`.
+2. Inventariar todas as operações de cada app (FAST, Rotas, Despesas, Cliente e Motorista), inclusive telas públicas de solicitação, rastreio e suporte.
+3. Definir identidades: usuário interno autenticado, motorista, cliente, visitante público e integração de serviço.
+4. Criar políticas substitutas em homologação, com testes negativos por papel e por tabela.
+5. Migrar fotos para acesso privado por etapas, com URL assinada e fallback temporário controlado.
+6. Retirar grants e policies abertas somente depois que todas as versões suportadas dos apps estiverem usando autenticação e autorização compatíveis.
+7. Monitorar falhas 401/403, uploads, solicitações e suporte; manter rollback testado.
+
+Não executar revogação global de privilégios, remoção de políticas ou mudança de bucket diretamente em produção sem essa sequência.
