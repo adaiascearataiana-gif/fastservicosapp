@@ -6,6 +6,7 @@ import {
   NaoAutorizado,
   FalhaValidacaoAcesso,
   validarAcessoSupabase,
+  filtroQuery,
 } from "../src/lib/supabase.ts";
 
 test("paginaSegura normaliza entradas ausentes ou inválidas", () => {
@@ -173,3 +174,16 @@ test("validarAcessoSupabase usa GET sem cache no Auth e POST sem cache no RPC", 
   }
 });
 
+
+test("filtroQuery ignora datas impossíveis e mantém datas válidas", () => {
+  const filtros = {
+    cliente: "",
+    status: "",
+    exec: "",
+    ini: "2026-02-30",
+    fim: "2026-12-25",
+  };
+  const query = filtroQuery(filtros).join("&");
+  assert.equal(query.includes("data=gte."), false);
+  assert.equal(query.includes("data=lte.2026-12-25"), true);
+});
