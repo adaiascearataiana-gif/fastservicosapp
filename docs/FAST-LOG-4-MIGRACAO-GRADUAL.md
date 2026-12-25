@@ -513,3 +513,34 @@ Ambos os buckets estão com `public=true`. Para fotos operacionais, a proposta �
 7. Monitorar falhas 401/403, uploads, solicitações e suporte; manter rollback testado.
 
 Não executar revogação global de privilégios, remoção de políticas ou mudança de bucket diretamente em produção sem essa sequência.
+
+
+## 15. Triggers, índices e geração de IDs
+
+### Triggers encontrados
+
+- `clientes`: carimbo manual em UPDATE; grava tombstone após DELETE; bloqueio adicional de exclusão em massa.
+- `destinos`: carimbo manual em UPDATE; normalização/compatibilidade de nome em INSERT/UPDATE; política de “mais novo vence” em UPDATE; grava tombstone após DELETE; bloqueio de exclusão em massa.
+- `rotas`: atualiza `updated_at` em INSERT/UPDATE; protege alteração de pagamento em UPDATE; bloqueio de exclusão em massa.
+- `sequencias_itens`: atualiza `updated_at` em INSERT/UPDATE; bloqueio de exclusão em massa.
+- `despesas`: atualiza carimbo de data em INSERT/UPDATE.
+
+Os triggers de proteção são parte do comportamento de produção e precisam ser reproduzidos ou substituídos por regras explícitas e testadas. Não removê-los na migração inicial.
+
+### Tombstones e retenção
+
+A função `fast_registrar_apagado` grava `tabela`, `registro_id`, `nome` e `apagado_em` em `fast_apagados`, mas elimina automaticamente registros com mais de 45 dias. Como há 1.581 tombstones atualmente, é necessário exportar e reconciliar esse histórico antes de qualquer mudança. Para o novo sistema, a retenção deve ser longa o suficiente para cobrir dispositivos offline, restauração de backup e janela de rollback; definir prazo com operação e política de dados.
+
+### Índices observados
+
+Os índices operacionais específicos identificados incluem:
+- `rotas_codigo_rastreio_uk`: único em `upper(codigo_rastreio)` quando não nulo.
+- `seq_codigo_rastreio_ix`: índice em `upper(codigo_rastreio)` de `sequencias_itens`.
+- Índices por `updated_at` em `rotas`, `sequencias_itens`, `despesas` e `destinos`.
+- `fast_apagados_em_idx`: índice por data de exclusão.
+
+Não criar índices únicos em cliente/destino por nome antes de classificar duplicidades reais, homônimos e variações legítimas.
+
+### Sequências e IDs
+
+O catálogo de sequências públicas mostrou somente `fast_apagados_id_seq`, `suporte_chamados_id_seq` e `suporte_mensagens_id_seq`. As tabelas principais de rotas, clientes, destinos, despesas, motoristas e RH têm PK bigint sem default de sequência no schema consultado. Portanto, os IDs são fornecidos pela aplicação ou por mecanismo externo; a migração não pode assumir que são IDs SERIAL/IDENTITY convencionais. Preservar os IDs existentes e identificar o algoritmo gerador no código antes de criar novos registros ou alterar PKs.
