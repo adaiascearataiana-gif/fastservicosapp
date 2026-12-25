@@ -54,6 +54,7 @@ export async function entrarSupabase(
       headers: { apikey: KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ email, password: senha }),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
       signal: AbortSignal.timeout(10000),
     });
     if (r.ok) {
@@ -66,6 +67,7 @@ export async function entrarSupabase(
         headers: headers(j.access_token, { "Content-Type": "application/json" }),
         body: "{}",
         cache: "no-store",
+      signal: AbortSignal.timeout(15000),
         signal: AbortSignal.timeout(10000),
       });
       if (!autorizacao.ok) return { erro: "servidor", status: autorizacao.status };
@@ -95,6 +97,7 @@ function filtroQuery(f: Filtros) {
 }
 
 export async function listarRotas(token: string, f: Filtros, pagina: number) {
+  pagina = paginaSegura(String(pagina));
   const q = [
     "select=id,data,cliente,origem,destino,pagamento,status,statusexecucao,valor",
     ...filtroQuery(f),
@@ -126,6 +129,7 @@ export async function totais(token: string, f: Filtros) {
     const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
       headers: headers(token),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
     if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
@@ -158,6 +162,7 @@ export async function listarPendentes(token: string) {
     const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
       headers: headers(token),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
     });
     if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
     if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
@@ -191,13 +196,21 @@ async function get<T>(token: string, caminho: string, extra?: Record<string, str
   return r;
 }
 
-const dataOk = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+const dataOk = (d: string) => {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(d)) return false;
+  const [ano, mes, dia] = d.split("-").map(Number);
+  const data = new Date(Date.UTC(ano, mes - 1, dia));
+  return data.getUTCFullYear() === ano &&
+    data.getUTCMonth() === mes - 1 &&
+    data.getUTCDate() === dia;
+};
 
 export async function listarDespesas(
   token: string,
   f: { ini: string; fim: string; busca: string },
   pagina: number,
 ) {
+  pagina = paginaSegura(String(pagina));
   const q = ["select=id,descricao,local,categoria,data,valor"];
   const b = f.busca.trim().replace(/[*,()]/g, " ");
   if (b)
@@ -228,6 +241,7 @@ export async function listarDespesas(
 }
 
 export async function listarClientes(token: string, busca: string, pagina: number) {
+  pagina = paginaSegura(String(pagina));
   const q = ["select=id,nome,telefone"];
   const b = busca.trim().replace(/[*,()]/g, " ");
   if (b) q.push(`nome=ilike.*${encodeURIComponent(b)}*`);
@@ -246,6 +260,7 @@ export async function revogarSessaoSupabase(token: string): Promise<boolean> {
       method: "POST",
       headers: headers(token),
       cache: "no-store",
+      signal: AbortSignal.timeout(15000),
       signal: AbortSignal.timeout(5000),
     });
     return r.ok || r.status === 204;
