@@ -399,3 +399,23 @@ A interface de login não exibe mais o código HTTP retornado pelo Supabase na U
 - [ ] Executar TypeScript, lint e build no CI.
 
 Validação realizada por leitura estática dos arquivos no GitHub. Nenhum login real foi realizado e não há CI/build aprovado por esta alteração. Nenhuma configuração ou dado de produção foi alterado.
+
+
+## 19. Correção do logout legado e limites de paginação (25/12/2026)
+
+A revisão das páginas encontrou um link antigo de logout por GET dentro do formulário de filtros do relatório. Como o endpoint passou a aceitar somente POST, esse link poderia responder com método não permitido. O link obsoleto foi removido; o botão POST do menu permanece como ponto único de saída.
+
+Também foi centralizada a normalização dos parâmetros de paginação usados em relatório, despesas e clientes:
+
+- valores não numéricos ou infinitos retornam à página 1;
+- valores fracionários são truncados;
+- páginas menores que 1 são normalizadas para 1;
+- o número da página é limitado a 100.000, evitando offsets arbitrariamente grandes derivados de parâmetros manipulados na URL.
+
+- [x] Remover o link GET obsoleto do relatório.
+- [x] Centralizar a validação de página.
+- [x] Aplicar a validação nas três telas paginadas.
+- [ ] Executar testes de URL com valores ausentes, negativos, fracionários, não numéricos e extremos.
+- [ ] Executar TypeScript, lint e build no CI.
+
+Validação estática por leitura dos arquivos no GitHub; não houve execução local nem CI verde confirmada. Nenhum dado, banco ou deployment foi alterado.
