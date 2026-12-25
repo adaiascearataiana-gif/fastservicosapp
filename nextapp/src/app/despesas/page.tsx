@@ -3,7 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Menu from "@/components/Menu";
-import { listarDespesas, NaoAutorizado, POR_PAGINA } from "@/lib/supabase";
+import { listarDespesas, NaoAutorizado, POR_PAGINA, paginaSegura } from "@/lib/supabase";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataBR = (d: string) => (d ? d.split("-").reverse().join("/") : "-");
@@ -13,7 +13,7 @@ type SP = Promise<Record<string, string | string[] | undefined>>;
 async function Lista({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const f = { ini: um(sp.ini), fim: um(sp.fim), busca: um(sp.busca) };
-  const pagina = Math.max(1, Number(um(sp.p)) || 1);
+  const pagina = paginaSegura(um(sp.p));
   const token = (await cookies()).get("fast_token")?.value;
   if (!token) redirect("/login");
 
