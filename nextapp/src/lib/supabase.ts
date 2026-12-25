@@ -226,3 +226,20 @@ export async function listarClientes(token: string, busca: string, pagina: numbe
   const total = Number((r.headers.get("content-range") ?? "").split("/")[1]) || 0;
   return { linhas: (await r.json()) as Cliente[], total };
 }
+
+
+// Revoga a sessão Supabase antes de remover o cookie local. A limpeza local
+// sempre acontece no handler de saída, mesmo se a API de Auth estiver indisponível.
+export async function revogarSessaoSupabase(token: string): Promise<boolean> {
+  try {
+    const r = await fetch(`${RAIZ}/auth/v1/logout`, {
+      method: "POST",
+      headers: headers(token),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    return r.ok || r.status === 204;
+  } catch {
+    return false;
+  }
+}
