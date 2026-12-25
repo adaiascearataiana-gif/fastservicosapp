@@ -553,10 +553,21 @@ Foram adicionados mais dois testes automatizados para garantir essa distinção.
 
 ## 25. Resposta 403 na autorização e CI do head atual
 
-- A validação de acesso agora classifica respostas HTTP 401 **e 403** do RPC `fast_autorizado()` como sessão/acesso não autorizado; erros 5xx continuam sendo tratados como falha temporária do serviço, sem expulsar indevidamente o usuário.
+- A primeira versão da correção também classificou RPC 403 como não autorizado; essa decisão foi revisada e substituída na seção 26 após conferir a semântica oficial do Supabase.
 - Foi adicionado teste automatizado específico para RPC 403.
-- Commit validado: `aab8a237e8cf18f554751940634677ddcce79cfb`.
-- GitHub Actions run #54: TypeScript, testes, ESLint e build concluídos com sucesso.
-- A suíte contém 16 testes; a etapa de testes passou na execução #54.
+- O commit `aab8a237e8cf18f554751940634677ddcce79cfb` e a execução #54 validaram a versão intermediária; não validam a revisão posterior da seção 26.
 - Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51862683250
 - A aprovação vale para o código isolado desta branch. Não representa homologação de credenciais reais, RLS, gravações, integrações externas ou migração de dados.
+
+
+## 26. Tratamento correto de HTTP 403 no Supabase
+
+A semântica oficial diferencia credencial inválida de privilégio insuficiente:
+
+- Auth documenta 403 como resposta rara quando um recurso/funcionalidade não está disponível ou uma pré-condição não foi atendida; não deve ser automaticamente tratado como sessão expirada.
+- PostgREST pode responder 403 por privilégio insuficiente (por exemplo, SQLSTATE 42501 para um usuário autenticado). Isso pode indicar GRANT, policy ou configuração incorreta, e não necessariamente uma sessão revogada.
+- A aplicação agora converte **401** em `NaoAutorizado`. Respostas **403** de Auth ou do RPC `fast_autorizado()` permanecem como `FalhaValidacaoAcesso`, preservando a sessão e mostrando falha de validação, sem redirecionar automaticamente ao login.
+- Testes adicionados para confirmar que 403 no Auth e no RPC não são confundidos com sessão revogada. A suíte agora contém 17 testes.
+- Referências oficiais: https://supabase.com/docs/guides/auth/debugging/error-codes e https://supabase.com/docs/guides/api/rest/postgrest-error-codes
+- A execução #54 é histórica e não valida esta revisão. Aguardar uma nova execução CI no commit atual antes de declarar o código novamente aprovado.
+- Nenhuma configuração, policy ou dado do Supabase foi alterado.
