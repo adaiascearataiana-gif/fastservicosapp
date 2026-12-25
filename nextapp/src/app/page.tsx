@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 async function RedirecionarInicio() {
   const token = (await cookies()).get("fast_token")?.value;
   redirect(token ? "/relatorio" : "/login");
+  return null;
 }
 
 export default function Home() {
