@@ -505,3 +505,24 @@ A verificação é adicional à proteção de dados do próprio Supabase/RLS; n�
 - [ ] Implementar matriz de permissões por aplicativo/módulo após validar o modelo real de usuários e vínculos.
 
 As alterações foram feitas somente na branch `fast-log-4/migration-foundation`. Nenhuma política RLS, tabela, registro, segredo, produção ou deployment foi alterado. A consulta ao histórico de Actions ainda não retornou uma execução associada ao commit mais recente; portanto, esta etapa não está marcada como testada.
+
+
+## 25. Testes automatizados da autorização e reconciliação pendente (25/12/2026)
+
+Foram acrescentados três testes de unidade para a nova validação de acesso:
+
+- sessão válida: confirma chamada ao Supabase Auth e à RPC de autorização, com bearer token;
+- sessão expirada/inválida: rejeita antes de consultar permissões;
+- usuário sem autorização FAST: rejeita mesmo quando o token Auth é válido.
+
+O arquivo de testes agora contém oito casos no total. **Ainda não há resultado de execução para esta revisão**: a consulta de execuções do GitHub Actions não retornou run associado aos commits mais recentes, e o status combinado do último commit mostra somente o check Vercel. A execução CI #39 aprovada anteriormente é de um commit anterior e não valida estas alterações novas.
+
+Também foi confirmado que a branch de migração está 87 commits à frente e 1 atrás de `main`. O commit pendente de `main` altera o rascunho SQL de permissões administrativas e auditoria. A branch de migração mantém a variante mais restritiva (gestão de perfis pelo owner e sem INSERT direto de auditoria), por isso não foi feita sincronização automática nem merge: essa divergência exige revisão explícita antes de reconciliar PR #17.
+
+- [x] Criar testes para os três resultados de autorização.
+- [x] Identificar a origem do único commit de divergência em `main`.
+- [ ] Obter execução CI verde no commit atualizado.
+- [ ] Revisar e reconciliar o SQL de permissões com o modelo operacional aprovado.
+- [ ] Revisar o PR e só então solicitar autorização para merge.
+
+Nenhuma alteração no banco, RLS, dados, produção ou deployment foi realizada nesta etapa.
