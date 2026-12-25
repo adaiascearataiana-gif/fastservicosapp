@@ -470,3 +470,18 @@ A causa da falha de build foi o acesso a `cookies()` diretamente na página inic
 
 
 A segunda execução (#38) isolou mais um detalhe de tipagem no componente assíncrono do redirecionamento: o helper que apenas chamava `redirect()` era inferido como `Promise<void>`, incompatível com o tipo de componente React. Foi acrescentado retorno nulo após o redirecionamento (caminho inalcançável em execução normal), para explicitar o tipo React válido. A terceira execução (#39) está verificando a correção e o build completo.
+
+
+## 23. CI verde após correções (25/12/2026)
+
+A execução #39 do workflow `FAST Log 4 - Next.js CI` concluiu com sucesso no commit `c53369085f9d31f85bfdeb6d5791308ad92d1c6e`.
+
+- [x] `npm ci` — sucesso.
+- [x] `npx tsc --noEmit` — sucesso.
+- [x] `npm test` — 5 testes aprovados, 0 falhas.
+- [x] `npm run lint` — sucesso, sem erros.
+- [x] `npm run build` — sucesso; Next.js compilou e gerou as páginas sem falha de prerender.
+
+Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51858380851
+
+Esta aprovação se refere ao código da branch isolada no commit indicado. Não é aprovação de produção, não valida credenciais reais, RLS, fluxos de escrita, integração com Drive/Brevo/WhatsApp, nem homologação de dados. A branch permanece 79 commits à frente e 1 atrás de `main`, com histórico divergente; PR #17 continua aberto. Não houve merge, alteração de banco ou deployment.
