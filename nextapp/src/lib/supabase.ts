@@ -10,9 +10,11 @@ const SUPABASE_URL_RAW = /^https?:\/\//.test(process.env.SUPABASE_URL ?? "")
 // (ex.: https://x.supabase.co OU https://x.supabase.co/rest/v1).
 const RAIZ = SUPABASE_URL_RAW.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
 const BASE = RAIZ + "/rest/v1";
-// Chave publishable (anon) do projeto Supabase — pública por definição
-// (usada pelo cliente). Usa o valor correto do projeto "fastservicos".
+// Chaves do projeto Supabase "fastservicos" (ambas públicas/anon).
+// Tenta a publishable primeiro; se der 401, usa a legacy anon (JWT).
 const KEY = "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
+const LEGACY_ANON =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InloeHVwbGhvaGhldHpsb3h2Z2t1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NzE5NjEsImV4cCI6MjEwMzM0Nzk2MX0.hDrwukZjj74gPR_tX1dl3nWMj5I1snXQl0_JvIukdRs";
 
 export type Rota = {
   id: number;
@@ -127,18 +129,25 @@ export async function listarPendentes(token: string) {
 // ============================================================
 export async function supabaseGet(table: string, params = "select=*"): Promise<any[]> {
   const url = `${BASE}/${table}?${params}`;
-  const key = KEY;
 
-  const resp = await fetch(url, {
-    method: "GET",
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-      "Prefer": "count=exact",
-    },
-    cache: "no-store",
-  });
+  async function tentar(chave: string) {
+    return fetch(url, {
+      method: "GET",
+      headers: {
+        apikey: chave,
+        Authorization: `Bearer ${chave}`,
+        "Content-Type": "application/json",
+        "Prefer": "count=exact",
+      },
+      cache: "no-store",
+    });
+  }
+
+  // Tenta a chave publishable; se 401, tenta a legacy anon (JWT).
+  let resp = await tentar(KEY);
+  if (resp.status === 401) {
+    resp = await tentar(LEGACY_ANON);
+  }
 
   if (!resp.ok) {
     throw new Error(`Supabase GET ${table}: HTTP ${resp.status}`);
