@@ -239,3 +239,45 @@ O workflow foi criado, mas ainda não há execução confirmada para este commit
 - As somas de rotas e despesas agora usam ordenação estável por ID durante a paginação por offset, reduzindo risco de duplicar/pular linhas entre lotes.
 
 O cookie contém access token HttpOnly, SameSite=Lax e Secure em produção. A sessão não possui renovação automática de refresh token nesta revisão; quando expirar, o usuário deverá entrar novamente. Implementar refresh seguro continua sendo tarefa pendente e exige testar rotação/reutilização de refresh token.
+
+
+## 12. Verificação adicional da branch de migração (25/12/2026)
+
+Arquivos conferidos diretamente na branch `fast-log-4/migration-foundation`:
+- `nextapp/src/app/relatorio/page.tsx`
+- `nextapp/src/app/pendentes/page.tsx`
+- `nextapp/src/app/despesas/page.tsx`
+- `nextapp/src/app/clientes/page.tsx`
+- `nextapp/src/app/login/page.tsx`
+- `nextapp/src/lib/supabase.ts`
+
+### O que está confirmado nesta versão do painel
+
+1. As quatro páginas de leitura consultam o cookie HttpOnly `fast_token` no servidor e redirecionam para `/login` quando ele não existe.
+2. As consultas REST enviam o token do usuário no cabeçalho Bearer; respostas 401/403 geram `NaoAutorizado`, e as páginas redirecionam para o login.
+3. O login autentica por e-mail/senha e exige retorno booleano verdadeiro da RPC `fast_autorizado()` antes de criar o cookie.
+4. O painel consultado é somente leitura: os arquivos verificados não implementam operações de escrita.
+5. Paginação das listas é de 30 registros; somas e pendências percorrem lotes de até 1.000 registros com ordenação estável por ID.
+
+### Limites que permanecem
+
+- A presença do cookie é verificada nas páginas, mas não há validação local explícita de assinatura/claims do JWT. A validade do token é verificada pelo Supabase quando as consultas REST são executadas.
+- Não há renovação de sessão com refresh token nesta versão. O usuário precisará entrar novamente quando o access token expirar.
+- A função de autorização `fast_autorizado()` é uma dependência de configuração do projeto: sua existência, definição, grants e comportamento precisam ser testados em homologação antes da liberação.
+- As verificações das páginas do painel não protegem automaticamente eventuais endpoints da aplicação legada ou outros deployments. Cada superfície deve ser auditada separadamente.
+- A listagem de pendências agrega todos os registros em memória do servidor; monitorar volume e migrar para paginação visual/consulta incremental caso cresça significativamente.
+
+### CI
+
+O workflow `.github/workflows/fastlog-next-ci.yml` está presente na branch e declara etapas de instalação, TypeScript, ESLint e build. A consulta de execuções associadas ao commit anteriormente registrado não retornou runs; portanto, **nenhuma aprovação de CI/build está confirmada**. A validação continua pendente.
+
+### Próximo gate técnico
+
+Antes de ampliar o painel ou iniciar escrita de dados:
+1. obter uma execução real e verde do CI;
+2. testar login autorizado, conta não autorizada, token expirado e RPC indisponível em homologação;
+3. implementar renovação segura de sessão com rotação de refresh token;
+4. documentar a separação entre painel read-only e APIs operacionais legadas;
+5. reconciliar contagens e amostras de dados com o legado antes de qualquer migração de escrita.
+
+Esta seção registra inspeção estática de código e estado do GitHub. Nenhuma consulta de escrita foi feita ao Supabase, nenhum dado foi alterado e nenhum deployment foi promovido.
