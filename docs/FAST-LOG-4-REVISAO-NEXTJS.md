@@ -217,3 +217,15 @@ As alterações abaixo estão na branch isolada e não foram promovidas para pro
 ### Critério antes de liberar
 
 Não marcar esta revisão como pronta para produção até validar build, TypeScript, testes de login autorizado/não autorizado, endpoints, paginação, sessão expirada, e integração real com o Supabase em homologação.
+
+
+## 10. Integridade dos totais e validação contínua
+
+- A função `totais()` deixou de limitar a leitura a 20.000 rotas: agora percorre páginas de 1.000 e soma todos os registros filtrados.
+- A soma de despesas deixou de depender de um único lote de 20.000: agora percorre as páginas completas, mantendo a listagem visual paginada em 30 linhas.
+- A lista de pendências também percorre páginas completas de 1.000 registros.
+- Foi criado `.github/workflows/fastlog-next-ci.yml` para executar TypeScript, ESLint e build do Next.js em pushes da branch FAST Log e pull requests que alterem `nextapp/`.
+
+### Validação ainda pendente
+
+O workflow foi criado, mas ainda não há execução confirmada para este commit. Não declarar build aprovado até que GitHub Actions apresente sucesso nas três etapas. Paginação por offset é uma correção de integridade imediata; para volumes muito maiores ou alterações simultâneas, a arquitetura definitiva deve migrar para cursor/keyset pagination ou agregações SQL/RPC com snapshot consistente.
