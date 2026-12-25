@@ -392,3 +392,18 @@ O arquivo `nextapp/sql/rls-writes.sql` da branch `arena` confirma a origem da co
 Essa decisão não é aceitável como arquitetura final do FAST Log 4.0. A chave anon/publishable é pública por definição; esconder seu uso no servidor Next.js não transforma o papel `anon` em identidade confiável. O modelo correto deve autenticar o usuário final e aplicar autorização por perfil, módulo e registro, com RLS restritiva e validação no servidor. As permissões de banco devem ser mínimas e concedidas tabela a tabela.
 
 **Prioridade de correção:** preparar uma matriz de acesso e uma migração de políticas substitutas em homologação, testar os cinco aplicativos e os fluxos de clientes/solicitações antes de retirar as políticas abertas de produção. A mudança deve ser coordenada para não quebrar o app legado nem deixar janela de acesso indevido.
+
+
+### Confirmação de buckets públicos e estado de autorização
+
+A consulta somente leitura a `storage.buckets` confirmou que os buckets `rotas-fotos` e `suporte` estão marcados como `public=true`. Somado às políticas abertas de Storage já registradas, isso confirma que os arquivos desses buckets devem ser tratados como publicamente acessíveis até que uma revisão de classificação e acesso seja concluída.
+
+Contagens adicionais, sem leitura de conteúdo:
+- `fast_usuarios_autorizados`: 1 registro.
+- `suporte_admins`: 1 registro.
+- `usuarios_permissoes`: 0 registros.
+- `funcionarios`: 0 registros.
+- `motorista_acessos`: 0 registros.
+- `dispositivos`: 17 registros.
+
+O sistema atual, portanto, depende de uma lista pequena de usuários autorizados e não apresenta ainda uma matriz populada de permissões por funcionário/módulo nas tabelas consultadas. A nova matriz de autorização deve ser desenhada sem assumir que esses cadastros vazios representam ausência de usuários ou de acessos locais.
