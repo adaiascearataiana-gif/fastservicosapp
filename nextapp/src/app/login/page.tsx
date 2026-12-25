@@ -44,8 +44,8 @@ export default function Login({
 }) {
   return (
     <main className="rel">
-      <h1>Entrar <small>FAST Serviços</small></h1>
-      <p>Use o mesmo e-mail e senha do app FAST.</p>
+      <h1>Entrar <small>FAST Log</small></h1>
+      <p>Acesse com seu e-mail e senha autorizados do FAST Log.</p>
       <form action={entrar} className="filtros">
         <input name="email" type="email" placeholder="E-mail" autoComplete="username" required />
         <input name="senha" type="password" placeholder="Senha" autoComplete="current-password" required />
