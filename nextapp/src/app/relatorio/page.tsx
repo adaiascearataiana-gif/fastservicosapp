@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import Menu from "@/components/Menu";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -112,6 +113,7 @@ export default function Page({ searchParams }: { searchParams: SP }) {
   return (
     <main className="rel">
       <h1>Relatório de rotas <small>somente leitura</small></h1>
+      <Menu />
       <form method="get" action="/relatorio" className="filtros">
         <input name="cliente" placeholder="Cliente" />
         <select name="status" defaultValue="">

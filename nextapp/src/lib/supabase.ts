@@ -111,3 +111,61 @@ export async function listarPendentes(token: string) {
   if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
   return (await r.json()) as Rota[];
 }
+
+// ---------- Despesas e clientes (somente leitura) ----------
+export type Despesa = {
+  id: number;
+  descricao: string;
+  local: string;
+  categoria: string;
+  data: string;
+  valor: number;
+};
+
+export type Cliente = { id: number | string; nome: string; telefone: string };
+
+async function get<T>(token: string, caminho: string, extra?: Record<string, string>) {
+  const r = await fetch(`${BASE}/${caminho}`, {
+    headers: headers(token, extra),
+    cache: "no-store",
+  });
+  if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
+  if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
+  return r;
+}
+
+const dataOk = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+export async function listarDespesas(
+  token: string,
+  f: { ini: string; fim: string; busca: string },
+  pagina: number,
+) {
+  const q = ["select=id,descricao,local,categoria,data,valor"];
+  const b = f.busca.trim().replace(/[*,()]/g, " ");
+  if (b)
+    q.push(
+      `or=(descricao.ilike.*${encodeURIComponent(b)}*,categoria.ilike.*${encodeURIComponent(b)}*,local.ilike.*${encodeURIComponent(b)}*)`,
+    );
+  if (dataOk(f.ini)) q.push(`data=gte.${f.ini}`);
+  if (dataOk(f.fim)) q.push(`data=lte.${f.fim}`);
+  const filtro = q.join("&");
+  const [lista, soma] = await Promise.all([
+    get(token, `despesas?${filtro}&order=data.desc,id.desc&limit=${POR_PAGINA}&offset=${(pagina - 1) * POR_PAGINA}`, { Prefer: "count=exact" }),
+    get(token, `despesas?${filtro.replace("select=id,descricao,local,categoria,data,valor", "select=valor")}&limit=20000`),
+  ]);
+  const total = Number((lista.headers.get("content-range") ?? "").split("/")[1]) || 0;
+  const linhas = (await lista.json()) as Despesa[];
+  const valores = (await soma.json()) as { valor: number }[];
+  return { linhas, total, soma: valores.reduce((s, x) => s + (Number(x.valor) || 0), 0) };
+}
+
+export async function listarClientes(token: string, busca: string, pagina: number) {
+  const q = ["select=id,nome,telefone"];
+  const b = busca.trim().replace(/[*,()]/g, " ");
+  if (b) q.push(`nome=ilike.*${encodeURIComponent(b)}*`);
+  q.push("order=nome.asc", `limit=${POR_PAGINA}`, `offset=${(pagina - 1) * POR_PAGINA}`);
+  const r = await get(token, `clientes?${q.join("&")}`, { Prefer: "count=exact" });
+  const total = Number((r.headers.get("content-range") ?? "").split("/")[1]) || 0;
+  return { linhas: (await r.json()) as Cliente[], total };
+}

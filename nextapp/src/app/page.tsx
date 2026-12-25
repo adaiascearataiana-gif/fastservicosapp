@@ -7,6 +7,8 @@ export default function Home() {
       <p>Painel em Next.js, ligado ao mesmo Supabase do app. Só leitura.</p>
       <p><Link href="/relatorio">Relatório de rotas →</Link></p>
       <p><Link href="/pendentes">Rotas pendentes →</Link></p>
+      <p><Link href="/despesas">Despesas →</Link></p>
+      <p><Link href="/clientes">Clientes →</Link></p>
     </main>
   );
 }

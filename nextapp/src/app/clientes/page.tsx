@@ -1,0 +1,71 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import Menu from "@/components/Menu";
+import { listarClientes, NaoAutorizado, POR_PAGINA } from "@/lib/supabase";
+
+const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+type SP = Promise<Record<string, string | string[] | undefined>>;
+
+async function Lista({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
+  const busca = um(sp.busca);
+  const pagina = Math.max(1, Number(um(sp.p)) || 1);
+  const token = (await cookies()).get("fast_token")?.value;
+  if (!token) redirect("/login");
+
+  let d;
+  try {
+    d = await listarClientes(token, busca, pagina);
+  } catch (e) {
+    if (e instanceof NaoAutorizado) redirect("/login");
+    return <p className="erro">Não foi possível carregar: {(e as Error).message}</p>;
+  }
+  const paginas = Math.max(1, Math.ceil(d.total / POR_PAGINA));
+  const link = (p: number) =>
+    `/clientes?${new URLSearchParams({ ...(busca ? { busca } : {}), p: String(p) }).toString()}`;
+  return (
+    <>
+      <div className="kpis">
+        <div><span>Clientes</span><b>{d.total}</b></div>
+      </div>
+      <div className="tabela">
+        <table>
+          <thead><tr><th>Nome</th><th>Telefone</th></tr></thead>
+          <tbody>
+            {d.linhas.length === 0 && <tr><td colSpan={2} className="vazio">Nenhum cliente encontrado.</td></tr>}
+            {d.linhas.map((c) => (
+              <tr key={String(c.id)}>
+                <td><b>{c.nome || "-"}</b></td>
+                <td>{c.telefone || "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <nav className="pag">
+        {pagina > 1 ? <Link href={link(pagina - 1)}>← Anterior</Link> : <span />}
+        <span>Página {pagina} de {paginas}</span>
+        {pagina < paginas ? <Link href={link(pagina + 1)}>Próxima →</Link> : <span />}
+      </nav>
+    </>
+  );
+}
+
+export default function Page({ searchParams }: { searchParams: SP }) {
+  return (
+    <main className="rel">
+      <h1>Clientes <small>somente leitura</small></h1>
+      <Menu />
+      <form method="get" action="/clientes" className="filtros">
+        <input name="busca" placeholder="Nome do cliente" />
+        <button type="submit">Buscar</button>
+        <Link href="/clientes">Limpar</Link>
+      </form>
+      <Suspense fallback={<p className="carregando">Carregando…</p>}>
+        <Lista searchParams={searchParams} />
+      </Suspense>
+    </main>
+  );
+}
