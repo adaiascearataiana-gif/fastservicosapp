@@ -124,19 +124,30 @@ export async function totais(token: string, f: Filtros) {
 
 // Rotas ainda não concluídas (statusexecucao vazio ou diferente de CONCLUÍDA).
 export async function listarPendentes(token: string) {
-  const q = [
+  const base = [
     "select=id,data,cliente,origem,destino,pagamento,status,statusexecucao,valor",
     `or=(statusexecucao.is.null,statusexecucao.neq.${encodeURIComponent("CONCLUÍDA")})`,
     "order=data.asc,id.asc",
-    "limit=1000",
   ];
-  const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
-    headers: headers(token),
-    cache: "no-store",
-  });
-  if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
-  if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
-  return (await r.json()) as Rota[];
+  const todas: Rota[] = [];
+  const limite = 1000;
+  let offset = 0;
+
+  // Percorre todas as páginas; não presume que 1.000 registros representam o total.
+  while (true) {
+    const q = [...base, `limit=${limite}`, `offset=${offset}`];
+    const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
+      headers: headers(token),
+      cache: "no-store",
+    });
+    if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
+    if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
+    const pagina = (await r.json()) as Rota[];
+    todas.push(...pagina);
+    if (pagina.length < limite) break;
+    offset += pagina.length;
+  }
+  return todas;
 }
 
 // ---------- Despesas e clientes (somente leitura) ----------
