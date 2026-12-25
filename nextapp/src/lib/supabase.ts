@@ -30,7 +30,9 @@ export const POR_PAGINA = 30;
 // Normaliza parâmetros de paginação vindos da URL, evitando Infinity,
 // valores fracionários e offsets excessivamente grandes.
 export function paginaSegura(valor: string): number {
-  const numero = Number(valor);
+  const texto = valor.trim();
+  if (!/^\\d+$/.test(texto)) return 1;
+  const numero = Number(texto);
   if (!Number.isFinite(numero)) return 1;
   return Math.min(100_000, Math.max(1, Math.trunc(numero)));
 }
@@ -196,7 +198,7 @@ async function get<T>(token: string, caminho: string, extra?: Record<string, str
   return r;
 }
 
-const dataOk = (d: string) => {
+export const dataOk = (d: string) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
   const [ano, mes, dia] = d.split("-").map(Number);
   const data = new Date(Date.UTC(ano, mes - 1, dia));
