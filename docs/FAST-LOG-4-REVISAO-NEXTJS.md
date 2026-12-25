@@ -195,3 +195,25 @@ Os GETs de dashboard, destinos, empresa, PIX, rastreamento, recibos e relatório
 **Risco:** dados internos e financeiros podem ser retornados por endpoints sem autenticação de usuário na camada Next.js. O endpoint `/api/rastreamento` não deve retornar a coleção completa de posições a qualquer visitante; o acesso público deve usar somente a função de rastreio por código, com resposta mínima.
 
 A correção deve ser transversal: classificar cada endpoint como interno ou público; proteger todos os internos por sessão/permissão; transformar endpoints públicos em operações de escopo mínimo e rate-limited. Não basta proteger somente páginas ou o menu visual.
+
+
+## 9. Correções preventivas já feitas na branch de migração
+
+As alterações abaixo estão na branch isolada e não foram promovidas para produção:
+
+1. O login do painel agora consulta a RPC `fast_autorizado()` com o token recém-autenticado. Se o Supabase não confirmar autorização, o cookie de sessão não é criado; a tela apresenta mensagem específica para conta não autorizada.
+2. A listagem de pendências agora percorre páginas de até 1.000 registros, em vez de parar silenciosamente no primeiro lote.
+3. Foi criado um rascunho aditivo de fundação de perfis/permissões/auditoria, com gestão de perfil reservada ao owner e sem INSERT de auditoria direto pelo usuário autenticado.
+4. Foi adicionada a matriz preliminar de acesso por papel e módulo.
+
+### Limitações que continuam abertas
+
+- Os endpoints da versão completa da branch arena ainda precisam de validação de sessão e autorização individual por handler; a correção do login, sozinha, não protege endpoints que não validam o cookie.
+- A camada de leitura deste painel ainda possui agregações com limite de 20.000; substituir por agregação no banco ou paginação integral antes de tratar os totais como definitivos.
+- Renovação de sessão por refresh token ainda não está implementada.
+- A fundação SQL continua sendo rascunho não aplicado.
+- A tentativa de preview Vercel para esta branch foi cancelada pelo mecanismo de Ignored Build Step do projeto; não há build validado desta revisão. Nenhum deployment de produção foi criado.
+
+### Critério antes de liberar
+
+Não marcar esta revisão como pronta para produção até validar build, TypeScript, testes de login autorizado/não autorizado, endpoints, paginação, sessão expirada, e integração real com o Supabase em homologação.
