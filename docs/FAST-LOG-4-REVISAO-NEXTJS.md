@@ -485,3 +485,23 @@ A execução #39 do workflow `FAST Log 4 - Next.js CI` concluiu com sucesso no c
 Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51858380851
 
 Esta aprovação se refere ao código da branch isolada no commit indicado. Não é aprovação de produção, não valida credenciais reais, RLS, fluxos de escrita, integração com Drive/Brevo/WhatsApp, nem homologação de dados. A branch permanece 79 commits à frente e 1 atrás de `main`, com histórico divergente; PR #17 continua aberto. Não houve merge, alteração de banco ou deployment.
+
+
+## 24. Revalidação de identidade e autorização nas páginas protegidas (25/12/2026)
+
+Foi adicionada a função `validarAcessoSupabase(token)` em `nextapp/src/lib/supabase.ts`. Em cada acesso às páginas de Relatório, Pendentes, Despesas e Clientes, o servidor agora:
+
+1. Consulta `/auth/v1/user` para confirmar que o access token ainda representa uma sessão válida.
+2. Executa novamente `/rest/v1/rpc/fast_autorizado` com o token do usuário.
+3. Redireciona para o login quando a sessão expirou, a conta perdeu autorização ou o serviço não permite validar a identidade.
+4. Usa timeout de 10 segundos e não expõe mensagens internas do Supabase ao usuário.
+
+A verificação é adicional à proteção de dados do próprio Supabase/RLS; não substitui políticas por tabela, validação de permissões por módulo ou proteção das APIs legadas. O fluxo ainda depende da RPC `fast_autorizado()` estar corretamente implantada e homologada no projeto conectado.
+
+- [x] Revalidar usuário no Supabase Auth nas quatro páginas protegidas.
+- [x] Revalidar autorização FAST antes de carregar os dados.
+- [ ] Confirmar TypeScript, testes, lint e build no GitHub Actions após estes commits.
+- [ ] Homologar sessão expirada, usuário removido da lista FAST e RPC indisponível com contas de teste.
+- [ ] Implementar matriz de permissões por aplicativo/módulo após validar o modelo real de usuários e vínculos.
+
+As alterações foram feitas somente na branch `fast-log-4/migration-foundation`. Nenhuma política RLS, tabela, registro, segredo, produção ou deployment foi alterado. A consulta ao histórico de Actions ainda não retornou uma execução associada ao commit mais recente; portanto, esta etapa não está marcada como testada.
