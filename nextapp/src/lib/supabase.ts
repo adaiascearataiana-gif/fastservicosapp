@@ -56,7 +56,6 @@ export async function entrarSupabase(
       headers: { apikey: KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ email, password: senha }),
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
       signal: AbortSignal.timeout(10000),
     });
     if (r.ok) {
@@ -69,7 +68,6 @@ export async function entrarSupabase(
         headers: headers(j.access_token, { "Content-Type": "application/json" }),
         body: "{}",
         cache: "no-store",
-      signal: AbortSignal.timeout(15000),
         signal: AbortSignal.timeout(10000),
       });
       if (!autorizacao.ok) return { erro: "servidor", status: autorizacao.status };
@@ -110,6 +108,7 @@ export async function listarRotas(token: string, f: Filtros, pagina: number) {
   const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
     headers: headers(token, { Prefer: "count=exact" }),
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
   if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
   if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
@@ -192,6 +191,7 @@ async function get<T>(token: string, caminho: string, extra?: Record<string, str
   const r = await fetch(`${BASE}/${caminho}`, {
     headers: headers(token, extra),
     cache: "no-store",
+    signal: AbortSignal.timeout(15000),
   });
   if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
   if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
@@ -262,7 +262,6 @@ export async function revogarSessaoSupabase(token: string): Promise<boolean> {
       method: "POST",
       headers: headers(token),
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
       signal: AbortSignal.timeout(5000),
     });
     return r.ok || r.status === 204;
