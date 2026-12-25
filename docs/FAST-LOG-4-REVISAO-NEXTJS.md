@@ -384,3 +384,18 @@ O encerramento da sessão deixou de usar navegação GET:
 - [ ] Validar os cenários em homologação, inclusive atrás do proxy.
 
 Alterações limitadas à branch de migração. Nenhuma sessão real, dado, configuração Supabase ou deployment foi alterado.
+
+
+## 18. Limites de tempo e mensagens de autenticação (25/12/2026)
+
+As duas chamadas de rede do login passaram a ter timeout de dez segundos: autenticação por e-mail/senha e verificação de autorização pela RPC `fast_autorizado`. Isso evita manter a requisição do formulário aberta indefinidamente quando o serviço não responde.
+
+A interface de login não exibe mais o código HTTP retornado pelo Supabase na URL ou na mensagem de erro. Falhas de serviço apresentam orientação genérica, sem expor detalhes internos da infraestrutura. O cookie de acesso também passou a usar o tempo restante informado pelo provedor, descontando a margem de segurança de 60 segundos sem impor um mínimo que possa ultrapassar a expiração real do JWT.
+
+- [x] Definir timeout de 10 segundos nas duas chamadas de autenticação.
+- [x] Remover o código HTTP dos parâmetros de erro e da mensagem exibida.
+- [x] Ajustar a duração máxima do cookie ao tempo de expiração do access token.
+- [ ] Testar timeout, credenciais inválidas, conta não autorizada e indisponibilidade da RPC.
+- [ ] Executar TypeScript, lint e build no CI.
+
+Validação realizada por leitura estática dos arquivos no GitHub. Nenhum login real foi realizado e não há CI/build aprovado por esta alteração. Nenhuma configuração ou dado de produção foi alterado.
