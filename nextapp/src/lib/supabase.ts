@@ -150,7 +150,10 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<a
   }
 
   if (!resp.ok) {
-    throw new Error(`Supabase GET ${table}: HTTP ${resp.status}`);
+    const corpo = await resp.text().catch(() => "");
+    throw new Error(
+      `Supabase GET ${table}: HTTP ${resp.status} — ${corpo.slice(0, 300)}`,
+    );
   }
   return (await resp.json()) as any[];
 }
