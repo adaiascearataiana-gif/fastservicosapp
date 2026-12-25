@@ -113,3 +113,63 @@ test("validarAcessoSupabase não transforma erro do RPC em logout", async () => 
     globalThis.fetch = originalFetch;
   }
 });
+
+test("validarAcessoSupabase trata RPC 401 como sessão não autorizada", async () => {
+  const originalFetch = globalThis.fetch;
+  let chamadas = 0;
+  globalThis.fetch = async () => {
+    chamadas += 1;
+    return new Response(chamadas === 1 ? "{}" : "{}", { status: chamadas === 1 ? 200 : 401 });
+  };
+  try {
+    await assert.rejects(validarAcessoSupabase("token-revogado"), NaoAutorizado);
+    assert.equal(chamadas, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarAcessoSupabase trata resposta malformada do RPC como falha temporária", async () => {
+  const originalFetch = globalThis.fetch;
+  let chamadas = 0;
+  globalThis.fetch = async () => {
+    chamadas += 1;
+    return new Response(chamadas === 1 ? "{}" : "not-json", { status: 200 });
+  };
+  try {
+    await assert.rejects(validarAcessoSupabase("token-teste"), FalhaValidacaoAcesso);
+    assert.equal(chamadas, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarAcessoSupabase não confunde erro 5xx do Auth com sessão revogada", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{}", { status: 503 });
+  try {
+    await assert.rejects(validarAcessoSupabase("token-teste"), FalhaValidacaoAcesso);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarAcessoSupabase usa GET sem cache no Auth e POST sem cache no RPC", async () => {
+  const originalFetch = globalThis.fetch;
+  const chamadas = [];
+  globalThis.fetch = async (url, init) => {
+    chamadas.push({ url: String(url), init });
+    return new Response(chamadas.length === 1 ? "{}" : "true", { status: 200 });
+  };
+  try {
+    await validarAcessoSupabase("token-teste");
+    assert.equal(chamadas[0].init.method, "GET");
+    assert.equal(chamadas[0].init.cache, "no-store");
+    assert.equal(chamadas[1].init.method, "POST");
+    assert.equal(chamadas[1].init.cache, "no-store");
+    assert.equal(chamadas[1].init.body, "{}");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
