@@ -49,3 +49,47 @@
 Para cada papel, testar acesso permitido e negado, URL direta, API direta, alteração de ID, consulta de outro usuário, sessão expirada, usuário desativado, operação offline e repetição de requisição.
 
 **Não aplicar esta matriz diretamente em produção.** Ajustar com o fluxo real e testar com contas dedicadas antes do corte.
+
+
+## Compatibilidade com o modelo legado identificado no `index.html`
+
+A revisão do código atual confirmou que as permissões de funcionários não são apenas os papéis abstratos desta proposta. O app legado mantém o cadastro de acessos em `localStorage` sob `fast_usuarios_funcionarios_v1` e a sessão em `fast_sessao_funcionario_v1`. O objeto de usuário inclui `id`, `employeeId`, `employeeName`, `username`, `role`, `salt`, `hash`, `active` e `sessionVersion`.
+
+### Papéis legados e permissões padrão
+
+| Papel legado | Áreas padrão |
+|---|---|
+| `administrador` | Todas as áreas |
+| `financeiro` | Página Principal, Financeiro, Dashboard e Análises |
+| `atendimento` | Página Principal, Logística, Clientes e Destinos |
+| `entregador` | Página Principal, Logística |
+| `motorista` | Página Principal, Logística |
+
+Áreas e abas vinculadas no legado:
+
+- `inicio`: `central`.
+- `logistica`: `rotas`, `rotasDia`, `rastreamento`.
+- `financeiro`: `despesas`, `despesasEmpresa`, `dre`.
+- `cadastros`: `clientes`, `lugares`.
+- `equipe`: `motoristas`.
+- `rh`: `rh`.
+- `analises`: `dashboard`.
+
+O administrador pode ajustar as áreas por usuário; a lista efetiva é armazenada em `permissions`. Bloqueio e revogação incrementam `sessionVersion`. Isso é um mecanismo do cliente legado e **não** substitui revogação server-side: a própria interface informa que a revogação entre aparelhos depende do backend.
+
+### Credenciais legadas
+
+O código de criação de usuário deriva o hash da senha com PBKDF2, SHA-256, 600.000 iterações e 256 bits, com salt individual. Não migrar senhas em texto puro (não há indicação de que sejam armazenadas assim), nem presumir compatibilidade automática do hash com Supabase Auth. A migração deve exigir redefinição de senha ou um fluxo de importação criptográfica formalmente validado; não copiar `salt/hash` para `fast_profiles`.
+
+### Decisões obrigatórias antes da migração
+
+1. Preservar os cinco valores de papel legados e a lista de áreas efetivas, com mapeamento explícito para permissões normalizadas por módulo/ação.
+2. Não converter automaticamente `entregador` e `motorista` no mesmo perfil final: apesar de ambos iniciarem com a área Logística, são identidades funcionais distintas.
+3. Preservar o vínculo `employeeId` com o cadastro de RH e validar que o funcionário continua ativo.
+4. Migrar `active=false` como conta desativada e invalidar sessões legadas; `sessionVersion` não deve ser tratado como prova de sessão válida no servidor.
+5. O ocultamento de abas e interceptação de navegação do legado são UX, não autorização de API/RLS.
+6. A árvore de papéis proposta em `fast_profiles.role` ainda não representa diretamente os cinco valores legados; definir tabela de mapeamento/atributo legado antes de criar usuários.
+
+### Risco observado no SQL legado embutido
+
+O `index.html` contém um bloco SQL de referência para `usuarios_permissoes` que concede operações a qualquer papel `authenticated`. Isso não comprova sozinho a política atualmente aplicada no projeto Supabase, mas impede usar esse bloco como modelo de autorização segura. A migração deve validar as policies reais do banco e substituí-las apenas após homologação isolada.
