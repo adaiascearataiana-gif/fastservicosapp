@@ -1,6 +1,7 @@
 name: FAST Log 4 - Next.js CI
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "nextapp/**"
