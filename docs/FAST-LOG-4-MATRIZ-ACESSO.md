@@ -135,3 +135,12 @@ Para cada tabela, endpoint, RPC e bucket:
 - Definir a política de retenção de fotos, documentos, biometria, logs e tombstones.
 
 **Nenhuma policy, grant, usuário, bucket ou dado de produção foi alterado ao criar esta matriz.**
+
+
+## 9. Exposição da Data API para novas tabelas
+
+A partir da mudança de plataforma anunciada pelo Supabase para 30/10/2026, novas tabelas no schema `public` deixam de ser expostas automaticamente à Data API por padrão. Portanto, antes de homologar `fast_profiles`, `fast_permissions` e `fast_audit_logs`, verificar explicitamente a configuração de exposição da Data API do projeto e os privilégios SQL necessários. Exposição do schema, GRANT e RLS são controles distintos: habilitar a exposição não substitui GRANT mínimo nem policy restritiva.
+
+**Não ampliar a exposição de schemas ou conceder privilégios em produção como parte desta etapa documental.** Confirmar primeiro em projeto de homologação e aplicar apenas o conjunto mínimo necessário.
+
+Referência oficial: https://supabase.com/changelog?types=breaking-change
