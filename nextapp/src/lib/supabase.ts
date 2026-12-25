@@ -1,7 +1,11 @@
 // Leitura (somente GET) das rotas do FAST no Supabase.
 // A chave "publishable" já é pública no app atual; pode ser trocada por variáveis de ambiente na Vercel.
-const SUPABASE_URL_RAW =
-  process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co";
+// URL base do projeto Supabase "fastservicos" (pública, não secreta).
+// A variável SUPABASE_URL só é usada se for uma URL válida (http/https);
+// senão, usa o valor correto do projeto diretamente.
+const SUPABASE_URL_RAW = /^https?:\/\//.test(process.env.SUPABASE_URL ?? "")
+  ? process.env.SUPABASE_URL!
+  : "https://yhxuplhohhetzloxvgku.supabase.co";
 // Normaliza: aceita SUPABASE_URL com ou sem "/rest/v1" no final
 // (ex.: https://x.supabase.co OU https://x.supabase.co/rest/v1).
 const RAIZ = SUPABASE_URL_RAW.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
