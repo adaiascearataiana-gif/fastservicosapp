@@ -136,8 +136,8 @@ function filtroQuery(f: Filtros) {
   if (limpo) q.push(`cliente=ilike.*${encodeURIComponent(limpo)}*`);
   if (f.status) q.push(`status=eq.${encodeURIComponent(f.status)}`);
   if (f.exec) q.push(`statusexecucao=eq.${encodeURIComponent(f.exec)}`);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(f.ini)) q.push(`data=gte.${f.ini}`);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(f.fim)) q.push(`data=lte.${f.fim}`);
+  if (dataOk(f.ini)) q.push(`data=gte.${f.ini}`);
+  if (dataOk(f.fim)) q.push(`data=lte.${f.fim}`);
   return q;
 }
 
