@@ -71,7 +71,7 @@ export async function validarAcessoSupabase(token: string): Promise<void> {
     throw new FalhaValidacaoAcesso("Não foi possível validar a autorização FAST.");
   }
   if (!autorizacao.ok) {
-    if (autorizacao.status === 401 || autorizacao.status === 403) throw new NaoAutorizado();
+    if (autorizacao.status === 401) throw new NaoAutorizado();
     throw new FalhaValidacaoAcesso("Falha ao consultar a autorização FAST.");
   }
 
