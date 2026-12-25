@@ -31,3 +31,8 @@ body{margin:0;background:#fff;color:#171717}
 .dia h2 small{font-weight:600;color:#64748b;margin-left:6px}
 .menu{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 14px;font-size:14px}
 .menu a{color:#6366f1;font-weight:700}
+
+.menu form{margin:0;display:inline-flex;align-items:center}
+.menu button{border:0;padding:0;background:transparent;color:#6366f1;font:inherit;font-weight:700;cursor:pointer}
+.menu button:hover{text-decoration:underline}
+.menu button:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:3px}
