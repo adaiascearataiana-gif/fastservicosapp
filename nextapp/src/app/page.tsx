@@ -1,7 +1,16 @@
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-export default async function Home() {
+async function RedirecionarInicio() {
   const token = (await cookies()).get("fast_token")?.value;
   redirect(token ? "/relatorio" : "/login");
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<main className="rel"><p className="carregando">Abrindo FAST Log…</p></main>}>
+      <RedirecionarInicio />
+    </Suspense>
+  );
 }
