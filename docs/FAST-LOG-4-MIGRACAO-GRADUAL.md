@@ -407,3 +407,71 @@ Contagens adicionais, sem leitura de conteúdo:
 - `dispositivos`: 17 registros.
 
 O sistema atual, portanto, depende de uma lista pequena de usuários autorizados e não apresenta ainda uma matriz populada de permissões por funcionário/módulo nas tabelas consultadas. A nova matriz de autorização deve ser desenhada sem assumir que esses cadastros vazios representam ausência de usuários ou de acessos locais.
+
+
+## 13. Schema físico conferido no Supabase (consulta somente leitura)
+
+### Tabelas públicas encontradas
+
+O schema `public` do projeto FAST contém 32 tabelas:
+
+`rotas`, `despesas`, `sequencias_itens`, `dados_empresa`, `destinos`, `clientes`, `motoristas`, `rh`, `despesas_empresa`, `funcionarios`, `usuarios_permissoes`, `biometria`, `google_drive_tokens`, `fast_usuarios_autorizados`, `fotos_drive`, `fast_config`, `suporte_admins`, `suporte_conteudo`, `suporte_chamados`, `suporte_mensagens`, `motorista_fotos`, `rastreamento`, `motorista_acessos`, `solicitacoes`, `cadastros_clientes`, `pagamento_config`, `pagamentos_clientes`, `precos_publicos`, `dispositivos`, `fast_eventos`, `pix_cobrancas`, `fast_apagados`.
+
+**Não existe atualmente uma tabela pública chamada `FAST SERVICOS`** no projeto consultado. O código legado contém fallback/bridge com esse nome lógico; a migração precisa localizar de onde os dados dessa bridge ainda podem vir (backup, dispositivo, exportação ou versão antiga) antes de assumir que as coleções vazias estão perdidas. As tabelas `fast_config` e `fast_eventos` existem, mas não devem ser tratadas como substitutas sem verificar o contrato e os registros.
+
+### Contagens exatas repetidas
+
+Consulta `COUNT(*)` repetida no banco:
+
+| Tabela | Total |
+|---|---:|
+| `rotas` | 1.517 |
+| `sequencias_itens` | 1.228 |
+| `clientes` | 201 |
+| `destinos` | 691 |
+| `despesas` | 255 |
+| `fotos_drive` | 2.834 |
+| `fast_apagados` | 1.581 |
+| `dados_empresa` | 1 |
+| `solicitacoes` | 8 |
+| `cadastros_clientes` | 1 |
+| `motoristas` | 0 |
+| `rh` | 0 |
+| `despesas_empresa` | 0 |
+| `funcionarios` | 0 |
+| `usuarios_permissoes` | 0 |
+| `biometria` | 0 |
+| `motorista_acessos` | 0 |
+| `motorista_fotos` | 0 |
+| `rastreamento` | 0 |
+| `pagamentos_clientes` | 0 |
+| `pix_cobrancas` | 0 |
+
+A contagem estimada retornada pelo catálogo em `sequencias_itens` difere da contagem exata; para reconciliação e aceite, usar sempre `COUNT(*)` ou contagem por lotes com snapshot consistente, nunca a estimativa do catálogo.
+
+### Colunas físicas que precisam entrar no mapa de transformação
+
+- `rotas`: `id`, `cliente`, `origem`, `destino`, `data`, `tipovolume`, `qtdmercadorias`, `pagamento`, `status`, `statusexecucao`, `valor`, `descricao`, `whatsapp_message_id`, `origem_importacao`, `updated_at`, `fotos_refs`, `codigo_rastreio`, `tipo`, `destinofinal`, `solicitado_em`, `canal_solicitacao`, `pagamento_em`, `origem_endereco`, `servico`, `coleta_ordem`.
+- `sequencias_itens`: `id`, `data_seq`, `rota_id`, `cliente`, `origem`, `destino`, `status`, `obs`, `foto`, `fotos` JSONB, `extras` JSONB, `updated_at`, `valor`, `motorista`, `motorista_id`, `chegada_em`, `data_conclusao`, `codigo_rastreio`, `tipo`, `destinofinal`, `origem_endereco`, `servico`, `coleta_ordem`.
+- `clientes`: `id`, `dados` JSONB, `updated_at`, `nome` e `telefone` gerados a partir do JSON.
+- `motoristas`, `rh`, `despesas_empresa`: `id`, `dados` JSONB, `updated_at`.
+- `destinos`: `id`, `destino`, `endereco`, `bairro`, `telefone`, `endereco_obj` JSONB, `usado_em`, `ultima_uso`, `updated_at`, `nome`, `local`.
+- `despesas`: `id`, `descricao`, `local`, `categoria`, `data`, `valor`, `updated_at`, `forma_pgto`, `nome_cartao`.
+- `dados_empresa`: `id`, dados cadastrais/fiscais e contatos em colunas `emp_*`, `emp_logourl`, `updated_at`.
+- `fotos_drive`: `ref` (PK), `drive_id`, `item_id`, `nome`, `created_at`.
+- `fast_apagados`: `id`, `tabela`, `registro_id`, `nome`, `apagado_em`.
+
+A tabela `despesas` tem também `forma_pgto` e `nome_cartao`, que precisam ser preservados mesmo que o conversor antigo não os inclua em todas as rotas de escrita. A tabela `rotas` contém campos adicionais de rastreio, solicitação, pagamento e ordem de coleta; o conversor deve ser confrontado com a tabela física para evitar perda de colunas que não aparecem no objeto básico.
+
+### Relacionamentos físicos
+
+A consulta de chaves estrangeiras encontrou somente três vínculos no schema público:
+- `biometria.funcionario_id → funcionarios.id`
+- `usuarios_permissoes.funcionario_id → funcionarios.id`
+- `suporte_mensagens.chamado_id → suporte_chamados.id`
+
+Não há FK física entre `sequencias_itens.rota_id` e `rotas.id`, nem entre `sequencias_itens.motorista_id` e `motoristas.id`. Esses vínculos são mantidos pela aplicação e precisam de reconciliação por ID antes de criar constraints no novo modelo. Não adicionar FKs em produção sem relatório de órfãos e plano de reparo.
+
+### Consequência para a migração
+
+O banco atual é parcialmente normalizado: parte dos domínios está em colunas e parte em JSONB, enquanto vários relacionamentos operacionais são lógicos e não garantidos por constraints. A nova arquitetura deve introduzir integridade referencial gradualmente, primeiro medindo órfãos e duplicidades e depois validando constraints em homologação.
