@@ -438,3 +438,17 @@ Foi criada uma suíte pequena com o test runner nativo do Node para os validador
 - [ ] Executar o workflow e corrigir eventuais falhas de TypeScript, testes, lint ou build.
 
 Validação por leitura estática no GitHub. O ambiente desta execução não rodou `npm ci`, `npm test`, TypeScript, lint ou build; portanto, os testes estão escritos, mas ainda não há resultado de execução. Nenhum dado, banco, segredo ou deployment foi alterado.
+
+
+## 21. Correção do primeiro bloqueio de TypeScript (25/12/2026)
+
+A primeira execução do workflow com testes automatizados instalou as dependências corretamente, mas parou na verificação TypeScript antes de executar testes, lint e build. O erro identificado foi `TS2304: Cannot find name 'LayoutProps'` em `src/app/layout.tsx`.
+
+O layout raiz usava `LayoutProps<"/">` sem que esse tipo global estivesse disponível no ambiente de compilação. A tipagem foi substituída por `ReactNode` importado explicitamente de React, mantendo o contrato normal do layout Next.js.
+
+- [x] Identificar erro real nos logs do GitHub Actions.
+- [x] Corrigir tipagem do layout raiz sem alterar sua estrutura.
+- [ ] Confirmar novo resultado do TypeScript.
+- [ ] Executar e validar testes, lint e build após a correção.
+
+A correção foi enviada à branch isolada; nenhuma alteração em produção, deployment ou banco.
