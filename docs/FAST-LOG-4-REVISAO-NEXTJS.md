@@ -570,5 +570,5 @@ A semântica oficial diferencia credencial inválida de privilégio insuficiente
 - Testes adicionados para confirmar que 403 no Auth e no RPC não são confundidos com sessão revogada. A suíte agora contém 17 testes.
 - Referências oficiais: https://supabase.com/docs/guides/auth/debugging/error-codes e https://supabase.com/docs/guides/api/rest/postgrest-error-codes
 - GitHub Actions #65 validou o commit de código `665f30dd7501f92651456bfc58ab7fadc1fde1a2`: TypeScript, 17 testes, ESLint e build concluídos com sucesso. Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51863165410
-- A execução #61 falhou no teste que identificou o caminho Auth 403 restante; a correção foi aplicada e validada com sucesso em #65. A execução #66, disparada pela atualização documental, também já passou por TypeScript e testes e está finalizando ESLint/build.
+- A execução #61 falhou no teste que identificou o caminho Auth 403 restante; a correção foi aplicada e validada com sucesso em #65. A execução #66, disparada pela atualização documental, também concluiu TypeScript, 17 testes, ESLint e build com sucesso. Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51863170097.
 - Nenhuma configuração, policy ou dado do Supabase foi alterado.
