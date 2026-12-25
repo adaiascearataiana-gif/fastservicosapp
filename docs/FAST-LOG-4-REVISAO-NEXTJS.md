@@ -526,3 +526,14 @@ Também foi confirmado que a branch de migração está 87 commits à frente e 1
 - [ ] Revisar o PR e só então solicitar autorização para merge.
 
 Nenhuma alteração no banco, RLS, dados, produção ou deployment foi realizada nesta etapa.
+
+
+## 26. Tratamento correto de falhas transitórias na validação (25/12/2026)
+
+A validação de sessão foi refinada para não transformar indisponibilidade de rede ou erro 5xx da RPC em logout indevido. Agora:
+
+- token rejeitado pelo Supabase Auth (401/403): sessão não autorizada;
+- RPC FAST retornando `false`: conta sem autorização;
+- timeout, falha de rede, resposta inválida ou erro de serviço: erro temporário de validação, mantendo o usuário fora dos dados e exibindo a mensagem genérica de falha da página, sem tratar a conta como revogada.
+
+Foram adicionados mais dois testes automatizados para garantir essa distinção. O arquivo agora contém dez casos, mas continuam pendentes de execução no GitHub Actions; não há aprovação CI para os commits atuais.
