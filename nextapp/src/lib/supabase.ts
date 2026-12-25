@@ -197,7 +197,7 @@ async function get<T>(token: string, caminho: string, extra?: Record<string, str
 }
 
 const dataOk = (d: string) => {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(d)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
   const [ano, mes, dia] = d.split("-").map(Number);
   const data = new Date(Date.UTC(ano, mes - 1, dia));
   return data.getUTCFullYear() === ano &&
