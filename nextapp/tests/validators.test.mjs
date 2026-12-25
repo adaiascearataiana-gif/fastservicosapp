@@ -28,3 +28,56 @@ test("dataOk rejeita datas impossíveis e formatos inválidos", () => {
     assert.equal(dataOk(valor), false, `data: ${JSON.stringify(valor)}`);
   }
 });
+
+import { NaoAutorizado, validarAcessoSupabase } from "../src/lib/supabase.ts";
+
+test("validarAcessoSupabase confirma usuário e autorização FAST", async () => {
+  const originalFetch = globalThis.fetch;
+  const chamadas = [];
+  globalThis.fetch = async (url, init) => {
+    chamadas.push({ url: String(url), init });
+    return new Response(chamadas.length === 1 ? JSON.stringify({ id: "usuario-teste" }) : "true", {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+  try {
+    await validarAcessoSupabase("token-de-teste");
+    assert.equal(chamadas.length, 2);
+    assert.match(chamadas[0].url, /\/auth\/v1\/user$/);
+    assert.match(chamadas[1].url, /\/rpc\/fast_autorizado$/);
+    assert.equal(new Headers(chamadas[0].init.headers).get("Authorization"), "Bearer token-de-teste");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarAcessoSupabase rejeita sessão inválida sem consultar permissões", async () => {
+  const originalFetch = globalThis.fetch;
+  let chamadas = 0;
+  globalThis.fetch = async () => {
+    chamadas += 1;
+    return new Response("{}", { status: 401 });
+  };
+  try {
+    await assert.rejects(validarAcessoSupabase("token-expirado"), NaoAutorizado);
+    assert.equal(chamadas, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarAcessoSupabase rejeita usuário sem autorização FAST", async () => {
+  const originalFetch = globalThis.fetch;
+  let chamadas = 0;
+  globalThis.fetch = async () => {
+    chamadas += 1;
+    return new Response(chamadas === 1 ? "{}" : "false", { status: 200 });
+  };
+  try {
+    await assert.rejects(validarAcessoSupabase("token-sem-acesso"), NaoAutorizado);
+    assert.equal(chamadas, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
