@@ -467,3 +467,6 @@ A causa da falha de build foi o acesso a `cookies()` diretamente na página inic
 - [x] Corrigir acesso dinâmico na rota inicial com Suspense.
 - [x] Remover aviso de tipo genérico não utilizado.
 - [ ] Reexecutar TypeScript, testes, lint e build após as duas correções.
+
+
+A segunda execução (#38) isolou mais um detalhe de tipagem no componente assíncrono do redirecionamento: o helper que apenas chamava `redirect()` era inferido como `Promise<void>`, incompatível com o tipo de componente React. Foi acrescentado retorno nulo após o redirecionamento (caminho inalcançável em execução normal), para explicitar o tipo React válido. A terceira execução (#39) está verificando a correção e o build completo.
