@@ -608,3 +608,16 @@ Verificações:
 A diferença entre 2.834 referências Drive e 2.632 objetos Storage não prova perda: são sistemas e chaves diferentes. Os 105 IDs repetidos podem ser reutilização legítima do mesmo arquivo ou duplicidade de cadastro. A migração deve produzir uma tabela de reconciliação por referência/arquivo e nunca remover arquivos com base apenas nessa diferença.
 
 O tamanho aproximado de 0,91 GB precisa ser considerado em backup, custo, tempo de migração e janela de sincronização. O plano de arquivos deve usar lotes, checksums, retomada, registro de origem/destino e validação de download após cópia. Não tornar buckets privados nem mover objetos antes de atualizar os consumidores e testar URLs assinadas em homologação.
+
+
+## 18. Verificação complementar de Vercel — 25/12/2026
+
+Correção e refinamento do diagnóstico de deploy:
+
+- O projeto Vercel `fastlog` continua retornando `live=false` no campo do projeto, e seu deployment mais recente da branch documental foi cancelado pelo Ignored Build Step (exit code 0). Isso é esperado para uma alteração somente de documentação e não representa falha de build da aplicação.
+- Existe, porém, um deployment de produção READY associado ao projeto: nome `fast-next`, alias `fast-next-eight.vercel.app`, branch `arena/55ce0da7-fastservicosapp`, commit `28bd93a680ccf52295217d41a754359cd9d781f6`. Portanto, não se deve afirmar que não existe deployment de produção; há uma publicação de produção anterior/atual com nome `fast-next`.
+- A configuração do projeto informa SSO Protection habilitada para todos os deployments exceto domínios customizados. O domínio alias listado deve ser testado em navegador real e em sessão anônima antes de concluir como clientes e motoristas acessam o aplicativo.
+- O deployment documental `fast-log-4/migration-foundation` ficou CANCELED porque o comando de Ignored Build Step retornou 0; nenhuma compilação do novo código foi iniciada.
+- O Vercel Runtime Errors não retornou clusters de erros nos últimos 7 dias. A consulta de logs individuais para 30 minutos também não retornou warnings/errors. No plano atual, logs individuais têm retenção curta; ausência de logs não comprova ausência de falhas em todo o período.
+
+**Ação pendente:** auditar o deployment `fast-next` em produção (login, API, permissões, módulos e navegação) sem realizar operações de escrita. O deployment não foi alterado nem promovido nesta etapa.
