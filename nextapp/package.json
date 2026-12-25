@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test"
+    "test": "node --experimental-strip-types --experimental-default-type=module --test"
   },
   "dependencies": {
     "next": "16.4.6",
