@@ -130,7 +130,7 @@ export async function entrarSupabase(
   }
 }
 
-function filtroQuery(f: Filtros) {
+export function filtroQuery(f: Filtros) {
   const q: string[] = [];
   const limpo = f.cliente.trim().replace(/[*,()]/g, " ");
   if (limpo) q.push(`cliente=ilike.*${encodeURIComponent(limpo)}*`);
