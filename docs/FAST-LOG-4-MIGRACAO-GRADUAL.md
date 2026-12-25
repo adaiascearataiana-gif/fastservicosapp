@@ -588,3 +588,23 @@ Somente classificar, reconciliar e gerar relatórios. Não:
 - alterar estados de execução.
 
 A integridade do legado deve ser preservada exatamente antes de normalizar as relações no modelo novo.
+
+
+## 17. Inventário de arquivos no Supabase Storage
+
+Consulta somente metadados de `storage.objects`, sem abrir ou baixar arquivos:
+
+| Bucket | Arquivos | Tamanho total |
+|---|---:|---:|
+| `rotas-fotos` | 2.632 imagens | 909.817.253 bytes (aprox. 0,91 GB) |
+| `suporte` | 2 imagens | 270.534 bytes |
+
+Verificações:
+- Nenhum objeto sem metadado de tamanho.
+- Nenhum objeto com tamanho zero.
+- Nenhum nome repetido dentro do mesmo bucket.
+- `fotos_drive` contém 2.834 referências; 105 valores de `drive_id` aparecem em mais de uma referência.
+
+A diferença entre 2.834 referências Drive e 2.632 objetos Storage não prova perda: são sistemas e chaves diferentes. Os 105 IDs repetidos podem ser reutilização legítima do mesmo arquivo ou duplicidade de cadastro. A migração deve produzir uma tabela de reconciliação por referência/arquivo e nunca remover arquivos com base apenas nessa diferença.
+
+O tamanho aproximado de 0,91 GB precisa ser considerado em backup, custo, tempo de migração e janela de sincronização. O plano de arquivos deve usar lotes, checksums, retomada, registro de origem/destino e validação de download após cópia. Não tornar buckets privados nem mover objetos antes de atualizar os consumidores e testar URLs assinadas em homologação.
