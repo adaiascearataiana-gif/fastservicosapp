@@ -544,3 +544,47 @@ Não criar índices únicos em cliente/destino por nome antes de classificar dup
 ### Sequências e IDs
 
 O catálogo de sequências públicas mostrou somente `fast_apagados_id_seq`, `suporte_chamados_id_seq` e `suporte_mensagens_id_seq`. As tabelas principais de rotas, clientes, destinos, despesas, motoristas e RH têm PK bigint sem default de sequência no schema consultado. Portanto, os IDs são fornecidos pela aplicação ou por mecanismo externo; a migração não pode assumir que são IDs SERIAL/IDENTITY convencionais. Preservar os IDs existentes e identificar o algoritmo gerador no código antes de criar novos registros ou alterar PKs.
+
+
+## 16. Primeira validação de integridade referencial e cadastros (somente leitura)
+
+Foram executadas consultas de diagnóstico sem alterar registros:
+
+| Verificação | Resultado |
+|---|---:|
+| Itens de Rotas do Dia sem `rota_id` | 13 |
+| Itens com `rota_id` sem rota correspondente | 44 |
+| Total de itens sem rota correspondente | 57 |
+| Itens órfãos com status concluído/concluída | 53 |
+| Itens órfãos com status `EM ROTA` | 4 |
+| Rotas sem código de rastreio | 5 |
+| Clientes sem nome nos campos JSON conhecidos | 0 |
+| Destinos sem nome nos campos conhecidos | 0 |
+| Referências Drive sem `drive_id` | 0 |
+| Tombstones sem `registro_id` | 0 |
+
+Os 57 itens sem rota correspondente apresentam `updated_at` entre 24/11/2026 e 24/12/2026. A distribuição de status é: 47 `CONCLUÍDA`, 6 `Concluído` e 4 `EM ROTA`. Nenhum dos 44 itens com `rota_id` ausente da tabela `rotas` encontrou tombstone de rota correspondente ainda retido em `fast_apagados`.
+
+**Interpretação:** não é possível concluir que sejam registros descartáveis. A retenção automática de tombstones por 45 dias pode explicar parte da ausência de correspondência; os 4 itens `EM ROTA` merecem conciliação prioritária com o histórico operacional e dispositivos antes de qualquer ação. Os 13 itens sem `rota_id` podem representar fluxos válidos do legado, registros importados ou inconsistência; precisam ser classificados individualmente.
+
+### Duplicidades por nome
+
+- `destinos`: nenhum grupo repetido pelo nome normalizado nos campos `destino/nome/local` nessa consulta.
+- `clientes`: 6 grupos com nome normalizado repetido, totalizando 6 registros excedentes em relação a um por nome.
+
+Nome igual não prova duplicidade: clientes podem ser homônimos, filiais ou cadastros distintos. Não mesclar nem excluir. Próxima etapa é comparar documento, telefone, e-mail, endereço e vínculos de rota, com os valores mascarados no relatório.
+
+### Registros adicionais de autoatendimento
+
+O banco contém 8 `solicitacoes` e 1 `cadastros_clientes`. Esses registros devem ser incluídos na migração e associados aos respectivos usuários por `user_id`; não misturar automaticamente `cadastros_clientes` com a coleção operacional `clientes` sem regra de reconciliação.
+
+### Ações de correção permitidas nesta fase
+
+Somente classificar, reconciliar e gerar relatórios. Não:
+- apagar os 57 itens órfãos;
+- criar rotas artificiais para satisfazer FK;
+- mesclar clientes com nomes repetidos;
+- remover códigos de rastreio vazios;
+- alterar estados de execução.
+
+A integridade do legado deve ser preservada exatamente antes de normalizar as relações no modelo novo.
