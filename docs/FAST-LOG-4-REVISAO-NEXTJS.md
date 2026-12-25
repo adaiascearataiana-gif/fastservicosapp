@@ -229,3 +229,13 @@ Não marcar esta revisão como pronta para produção até validar build, TypeSc
 ### Validação ainda pendente
 
 O workflow foi criado, mas ainda não há execução confirmada para este commit. Não declarar build aprovado até que GitHub Actions apresente sucesso nas três etapas. Paginação por offset é uma correção de integridade imediata; para volumes muito maiores ou alterações simultâneas, a arquitetura definitiva deve migrar para cursor/keyset pagination ou agregações SQL/RPC com snapshot consistente.
+
+
+## 11. Fluxo de entrada e consistência de paginação
+
+- A rota raiz `/` agora encaminha para `/login` sem sessão e para `/relatorio` quando há cookie de sessão.
+- Metadados e tela de entrada passam a exibir a marca FAST Log.
+- A rota `/sair` já existia e remove o cookie HttpOnly antes de retornar ao login.
+- As somas de rotas e despesas agora usam ordenação estável por ID durante a paginação por offset, reduzindo risco de duplicar/pular linhas entre lotes.
+
+O cookie contém access token HttpOnly, SameSite=Lax e Secure em produção. A sessão não possui renovação automática de refresh token nesta revisão; quando expirar, o usuário deverá entrar novamente. Implementar refresh seguro continua sendo tarefa pendente e exige testar rotação/reutilização de refresh token.
