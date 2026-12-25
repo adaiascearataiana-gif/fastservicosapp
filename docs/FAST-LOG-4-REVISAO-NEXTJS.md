@@ -345,3 +345,17 @@ O fluxo de saída foi reforçado na branch de migração:
 - [ ] Executar CI, TypeScript, lint e build.
 
 Nenhuma sessão real foi revogada nesta alteração; trata-se apenas de código na branch isolada. Nenhum dado ou configuração de produção foi alterado.
+
+
+## 16. Execução manual do pipeline de validação (25/12/2026)
+
+O workflow `.github/workflows/fastlog-next-ci.yml` recebeu o gatilho `workflow_dispatch`, mantendo os gatilhos automáticos de push na branch FAST Log e pull requests com alterações em `nextapp/`.
+
+Isso permite solicitar manualmente TypeScript, ESLint e build pela aba Actions do GitHub, caso o evento automático não gere execução. A alteração não executa o workflow por si só e não representa aprovação de build.
+
+- [x] Adicionar gatilho manual sem remover os gatilhos existentes.
+- [ ] Executar manualmente no GitHub Actions.
+- [ ] Confirmar sucesso de TypeScript, lint e build.
+- [ ] Corrigir eventuais falhas antes de homologar.
+
+A consulta de execuções do commit anterior continuou sem retornar runs. A validação permanece pendente.
