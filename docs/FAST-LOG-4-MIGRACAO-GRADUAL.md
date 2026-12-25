@@ -335,3 +335,20 @@ Referências oficiais atuais:
 - Não foram lidos valores pessoais de clientes, motoristas ou funcionários.
 - Contagens e metadados foram consultados; os backups do schema `copias` precisam de inventário separado.
 - Os Advisors são alertas automatizados e exigem análise contextual antes de aplicar correções.
+
+
+### Confirmação de privilégios efetivos e Storage
+
+A consulta de `information_schema.role_table_grants` confirmou que o papel `anon` possui privilégios de leitura e escrita em várias tabelas FAST, incluindo `SELECT, INSERT, UPDATE, DELETE` em `rotas`, `despesas`, `clientes`, `motoristas`, `destinos`, `sequencias_itens` e outras. Em conjunto com as políticas permissivas `PUBLIC/anon` observadas, isso confirma exposição efetiva pela camada SQL/Data API, não apenas um alerta teórico de RLS.
+
+No Storage, as políticas atuais do bucket `rotas-fotos` permitem:
+- leitura a `PUBLIC`;
+- upload a `anon,authenticated`;
+- atualização a `anon,authenticated`;
+- exclusão a `anon,authenticated`.
+
+O bucket `suporte` também possui leitura e upload para `anon,authenticated`. O impacto deve ser avaliado com urgência, especialmente para fotos de comprovantes e entregas. Não foi baixado nem aberto qualquer arquivo pessoal durante esta auditoria.
+
+### Backups existentes no banco
+
+Foi encontrado o schema `copias` com 12 tabelas de backup de `rotas` e `sequencias_itens`, datadas entre 13/11/2026 e 24/11/2026. Elas têm RLS habilitado sem políticas, segundo o Advisor. A existência dessas cópias é positiva, mas não substitui um backup completo e uma restauração testada; não se deve remover ou modificar essas tabelas durante a migração.
