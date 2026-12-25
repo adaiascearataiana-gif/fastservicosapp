@@ -105,3 +105,15 @@ O `index.html` contém um bloco SQL de referência para `usuarios_permissoes` qu
 - O bloqueio e a revogação local não invalidam por si só sessões em outros dispositivos; o próprio app legado informa que a revogação entre aparelhos depende de backend seguro.
 
 **Decisão de migração:** não reproduzir o login local como autoridade. Supabase Auth deve validar credenciais e sessões no servidor; o perfil de funcionário fornece vínculo e permissões. Exigir redefinição de senha, salvo se um procedimento de importação PBKDF2 for formalmente testado e aprovado.
+
+
+### Biometria e “Manter conectado”: distinção entre bloqueio local e autenticação
+
+A revisão do gate principal confirmou dois mecanismos locais separados da autenticação Supabase:
+
+- A opção “Manter conectado” guarda em `localStorage` o registro `fast_auth_remember`, contendo token aleatório local e expiração de 12 horas; sem essa opção, a sessão fica em `sessionStorage` e expira ao fechar a aba. Esse token é gerado no navegador e não é um token Supabase nem prova de identidade para o servidor.
+- A biometria WebAuthn guarda metadados da credencial em `fast_auth_bio`. O código cria um challenge aleatório no cliente e, no login, chama `navigator.credentials.get()`, mas o trecho legado examinado apenas verifica se recebeu uma assertion; não há validação dessa assertion em um servidor de confiança nesse fluxo.
+- No APK, `window.FASTBiometria` retorna o resultado do prompt biométrico nativo. Isso confirma o usuário no dispositivo, mas não demonstra por si só ao backend qual conta Supabase está autenticada.
+- O gate possui proteção local contra tentativas: cinco falhas acionam bloqueio de 60 segundos. Essa proteção local não substitui rate limit no servidor.
+
+**Requisito para FAST Log 4.0:** manter a experiência biométrica e “Manter conectado” sem transformar valores do navegador em credenciais de servidor. A sessão Supabase deve permanecer em cookie seguro, HttpOnly e validado no servidor; a biometria deve apenas desbloquear uma sessão já vinculada à conta, ou usar um fluxo WebAuthn com challenge e verificação criptográfica no backend. A opção de permanência deve respeitar expiração, rotação e revogação server-side.
