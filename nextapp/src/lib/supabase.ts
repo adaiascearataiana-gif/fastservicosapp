@@ -55,7 +55,7 @@ export async function validarAcessoSupabase(token: string): Promise<void> {
   } catch {
     throw new FalhaValidacaoAcesso("Não foi possível validar a sessão.");
   }
-  if (usuario.status === 401 || usuario.status === 403) throw new NaoAutorizado();
+  if (usuario.status === 401) throw new NaoAutorizado();
   if (!usuario.ok) throw new FalhaValidacaoAcesso("Falha ao validar a sessão.");
 
   let autorizacao: Response;
