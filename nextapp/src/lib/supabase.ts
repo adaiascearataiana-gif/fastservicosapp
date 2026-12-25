@@ -39,6 +39,34 @@ export function paginaSegura(valor: string): number {
 
 export class NaoAutorizado extends Error {}
 
+// Confirma a sessão no Auth e revalida a autorização FAST em cada requisição
+// protegida. O cookie HttpOnly sozinho nunca é tratado como prova de identidade.
+export async function validarAcessoSupabase(token: string): Promise<void> {
+  try {
+    const usuario = await fetch(`${RAIZ}/auth/v1/user`, {
+      method: "GET",
+      headers: headers(token),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!usuario.ok) throw new NaoAutorizado();
+
+    const autorizacao = await fetch(`${BASE}/rpc/fast_autorizado`, {
+      method: "POST",
+      headers: headers(token, { "Content-Type": "application/json" }),
+      body: "{}",
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!autorizacao.ok || (await autorizacao.json()) !== true) {
+      throw new NaoAutorizado();
+    }
+  } catch (erro) {
+    if (erro instanceof NaoAutorizado) throw erro;
+    throw new NaoAutorizado();
+  }
+}
+
 function headers(token: string, extra?: Record<string, string>) {
   return { apikey: KEY, Authorization: `Bearer ${token}`, ...extra };
 }
