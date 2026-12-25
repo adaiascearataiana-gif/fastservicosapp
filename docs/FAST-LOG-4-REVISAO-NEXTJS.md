@@ -572,3 +572,11 @@ A semântica oficial diferencia credencial inválida de privilégio insuficiente
 - GitHub Actions #65 validou o commit de código `665f30dd7501f92651456bfc58ab7fadc1fde1a2`: TypeScript, 17 testes, ESLint e build concluídos com sucesso. Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51863165410
 - A execução #61 falhou no teste que identificou o caminho Auth 403 restante; a correção foi aplicada e validada com sucesso em #65. A execução #66, disparada pela atualização documental, também concluiu TypeScript, 17 testes, ESLint e build com sucesso. Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51863170097.
 - Nenhuma configuração, policy ou dado do Supabase foi alterado.
+
+
+## 27. Situação da prévia Vercel
+
+- O projeto Vercel vinculado ao repositório é `fastlog` (projeto `prj_JMFfYrB7oie4b6IHqxiaNSVlRI0c`).
+- As implantações recentes listadas para a branch `fast-log-4/migration-foundation` aparecem como `CANCELED`; não há URL de prévia READY confirmada para o commit de código `665f30dd7501f92651456bfc58ab7fadc1fde1a2`.
+- Não foi iniciada implantação manual. Nenhum ambiente de produção foi promovido ou alterado.
+- A validação CI verde não substitui a verificação visual/funcional em prévia. Manter a prévia Vercel como pendência até existir uma implantação READY e ser testada com variáveis de Preview apropriadas.
