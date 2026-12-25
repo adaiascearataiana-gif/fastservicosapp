@@ -34,16 +34,30 @@ function headers(token: string, extra?: Record<string, string>) {
 }
 
 // Login com e-mail e senha (mesmo usuário do app FAST). Só roda no servidor.
-export async function entrarSupabase(email: string, senha: string) {
-  const r = await fetch(`${RAIZ}/auth/v1/token?grant_type=password`, {
-    method: "POST",
-    headers: { apikey: KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password: senha }),
-    cache: "no-store",
-  });
-  if (!r.ok) return null;
-  const j = (await r.json()) as { access_token: string; expires_in: number };
-  return { token: j.access_token, expiraEm: j.expires_in };
+// Devolve o token ou um código de erro: "cred" (e-mail/senha), "limite" (muitas
+// tentativas), "servidor" (Supabase fora do ar / cota) ou "rede".
+export async function entrarSupabase(
+  email: string,
+  senha: string,
+): Promise<{ token: string; expiraEm: number } | { erro: string; status?: number }> {
+  try {
+    const r = await fetch(`${RAIZ}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: { apikey: KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: senha }),
+      cache: "no-store",
+    });
+    if (r.ok) {
+      const j = (await r.json()) as { access_token: string; expires_in: number };
+      return { token: j.access_token, expiraEm: j.expires_in };
+    }
+    if (r.status === 400 || r.status === 401 || r.status === 422)
+      return { erro: "cred", status: r.status };
+    if (r.status === 429) return { erro: "limite", status: r.status };
+    return { erro: "servidor", status: r.status };
+  } catch {
+    return { erro: "rede" };
+  }
 }
 
 function filtroQuery(f: Filtros) {

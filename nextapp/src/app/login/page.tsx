@@ -7,8 +7,9 @@ async function entrar(dados: FormData) {
   "use server";
   const email = String(dados.get("email") ?? "").trim();
   const senha = String(dados.get("senha") ?? "");
-  const r = email && senha ? await entrarSupabase(email, senha) : null;
-  if (!r) redirect("/login?erro=1");
+  if (!email || !senha) redirect("/login?erro=cred");
+  const r = await entrarSupabase(email, senha);
+  if ("erro" in r) redirect(`/login?erro=${r.erro}&s=${r.status ?? ""}`);
   (await cookies()).set("fast_token", r.token, {
     httpOnly: true,
     sameSite: "lax",
@@ -22,16 +23,23 @@ async function entrar(dados: FormData) {
 async function Erro({
   searchParams,
 }: {
-  searchParams: Promise<{ erro?: string }>;
+  searchParams: Promise<{ erro?: string; s?: string }>;
 }) {
-  const { erro } = await searchParams;
-  return erro ? <p className="erro">E-mail ou senha incorretos.</p> : null;
+  const { erro, s } = await searchParams;
+  if (!erro) return null;
+  const msg: Record<string, string> = {
+    cred: "E-mail ou senha incorretos.",
+    limite: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
+    servidor: `O Supabase não respondeu direito (código ${s || "?"}). Pode ser a cota do plano gratuito ou instabilidade.`,
+    rede: "Não foi possível falar com o Supabase.",
+  };
+  return <p className="erro">{msg[erro] ?? msg.cred}</p>;
 }
 
 export default function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ erro?: string }>;
+  searchParams: Promise<{ erro?: string; s?: string }>;
 }) {
   return (
     <main className="rel">
