@@ -144,3 +144,28 @@ A função `totais` usa limite fixo de 20.000; listas de pendências usam limite
 - [ ] Produção liberada após aprovação.
 
 **Nenhuma correção de código ou dado foi aplicada neste documento; ele registra defeitos verificáveis no código auditado e a ordem segura para corrigi-los.**
+
+
+## 7. Achados adicionais confirmados ao confrontar os INSERTs com o schema
+
+### P0 — criação de registros sem ID obrigatório
+
+As tabelas físicas `rotas`, `clientes`, `motoristas` e `despesas` têm PK `id bigint NOT NULL` sem `column_default`/identity/sequence associada no schema consultado. Os handlers POST examinados enviam:
+- Rotas: data, cliente, origem, destino, pagamento, status, execução e valor — sem `id`.
+- Clientes: nome, telefone e JSON `dados` — sem `id` no nível da linha.
+- Motoristas: JSON `dados` — sem `id` no nível da linha.
+- Despesas: descrição, local, categoria, data, valor, forma de pagamento, cartão e documentos — sem `id`.
+
+Como o ID dentro de `dados` é apenas conteúdo JSON e não preenche a coluna PK, esses INSERTs são incompatíveis com o schema físico atual e devem falhar por violação de NOT NULL, salvo se houver mecanismo externo não encontrado na tabela/trigger auditada.
+
+**Correção exigida:** reutilizar o gerador de IDs legado comprovado ou projetar uma geração centralizada e segura em homologação. Não alterar PKs nem adicionar defaults em produção sem verificar todos os consumidores, IDs existentes e colisões.
+
+### P1 — sessão sem renovação
+
+A função `entrarSupabase` recebe `access_token` e `expires_in`, mas o tipo de resposta e o cookie armazenam somente o token de acesso; o `refresh_token` não é persistido nem renovado. O cookie expira após o prazo derivado de `expires_in`.
+
+**Correção exigida:** implementar sessão server-side com renovação segura e revogação, guardar refresh token protegido (HttpOnly/servidor), tratar rotação e logout, e nunca expor refresh token ao JavaScript do navegador.
+
+### Confirmação do estado do código
+
+Esses achados decorrem da comparação direta dos handlers POST e da função de escrita com o schema físico consultado. Não foi enviada nenhuma requisição POST/PATCH/DELETE ao Supabase para testar em produção.
