@@ -27,6 +27,14 @@ export type Filtros = {
 
 export const POR_PAGINA = 30;
 
+// Normaliza parâmetros de paginação vindos da URL, evitando Infinity,
+// valores fracionários e offsets excessivamente grandes.
+export function paginaSegura(valor: string): number {
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return 1;
+  return Math.min(100_000, Math.max(1, Math.trunc(numero)));
+}
+
 export class NaoAutorizado extends Error {}
 
 function headers(token: string, extra?: Record<string, string>) {
