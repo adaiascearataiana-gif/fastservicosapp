@@ -1,9 +1,15 @@
 // Leitura (somente GET) das rotas do FAST no Supabase.
 // A chave "publishable" já é pública no app atual; pode ser trocada por variáveis de ambiente na Vercel.
-const RAIZ = process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co";
+const SUPABASE_URL_RAW =
+  process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co";
+// Normaliza: aceita SUPABASE_URL com ou sem "/rest/v1" no final
+// (ex.: https://x.supabase.co OU https://x.supabase.co/rest/v1).
+const RAIZ = SUPABASE_URL_RAW.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
 const BASE = RAIZ + "/rest/v1";
 const KEY =
-  process.env.SUPABASE_KEY ?? "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
+  process.env.SUPABASE_KEY ??
+  process.env.SUPABASE_ANON_KEY ??
+  "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
 
 export type Rota = {
   id: number;
@@ -117,8 +123,8 @@ export async function listarPendentes(token: string) {
 // Função usada pelos API Routes e Server Components do novo app.
 // ============================================================
 export async function supabaseGet(table: string, params = "select=*"): Promise<any[]> {
-  const url = `${process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co/rest/v1"}/${table}?${params}`;
-  const key = process.env.SUPABASE_ANON_KEY ?? "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
+  const url = `${BASE}/${table}?${params}`;
+  const key = KEY;
 
   const resp = await fetch(url, {
     method: "GET",
