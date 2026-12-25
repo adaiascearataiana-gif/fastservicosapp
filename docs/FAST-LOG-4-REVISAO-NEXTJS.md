@@ -1,0 +1,146 @@
+# FAST Log 4.0 — revisão técnica da aplicação Next.js em produção
+
+**Código analisado:** branch `arena/55ce0da7-fastservicosapp`, commit de produção `28bd93a680ccf52295217d41a754359cd9d781f6`.  
+**Banco de referência:** projeto Supabase `yhxuplhohhetzloxvgku`.  
+**Escopo:** leitura de código; nenhum endpoint foi chamado para gravar dados e nenhuma alteração foi feita no deployment.
+
+## 1. Resumo executivo
+
+A aplicação Next.js tem uma tela de login e funcionalidades de CRUD, mas os arquivos auditados não demonstram uma cadeia de autorização de ponta a ponta. O cookie criado no login não é validado pelos endpoints de API examinados, e as funções de escrita chamam o PostgREST com a chave pública/anon. Isso significa que esconder a chave no servidor não protege as operações se os endpoints não exigirem uma sessão válida e autorização por recurso.
+
+A aplicação também mistura dados reais com dados de demonstração em cenários de tabela vazia ou erro de conexão. Essa estratégia é inadequada para produção logística/financeira: falha de conexão deve ser apresentada como falha, não como lista fictícia.
+
+**Classificação:** não aprovar este deployment como substituto operacional integral até corrigir os itens P0/P1 e passar pelos testes de homologação.
+
+## 2. Achados prioritários
+
+### P0 — endpoints sem validação de sessão visível
+
+Arquivos examinados:
+- `nextapp/src/app/api/rotas/route.ts`
+- `nextapp/src/app/api/clientes/route.ts`
+- `nextapp/src/app/api/despesas/route.ts`
+- `nextapp/src/app/api/motoristas/route.ts`
+
+Os handlers GET/POST/PATCH examinados não chamam `cookies()`, não verificam o cookie `fast_token`, não validam o JWT e não verificam permissões do usuário antes de ler/gravar. As operações POST/PATCH encaminham dados ao Supabase por funções que usam a chave `anon`.
+
+O login em `nextapp/src/app/login/page.tsx` grava `fast_token` como HttpOnly, mas a existência do cookie, sozinha, não protege rotas de API. É necessário validar o token em cada endpoint/serviço server-side e autorizar a ação no escopo correto.
+
+**Correção exigida:** helper server-side único para obter sessão, validar token com Supabase Auth, carregar perfil e verificar permissão por módulo/registro. Todos os handlers internos devem falhar fechados (401/403) quando não houver sessão ou permissão. Rotas públicas permitidas devem ser separadas e documentadas.
+
+### P0 — escrita com identidade anon
+
+Em `nextapp/src/lib/supabase.ts`, `supabaseInsert`, `supabaseUpdate` e `supabaseDelete` usam `LEGACY_ANON` no cabeçalho Authorization. A função não repassa o token do usuário autenticado.
+
+Isso elimina a identidade individual do autor da operação na camada de dados. Com as policies/grants abertos já encontrados no banco, a aplicação não tem isolamento confiável por usuário.
+
+**Correção exigida:** passar o token do usuário validado em cada operação e aplicar RLS restritiva; ou executar operações privilegiadas no servidor com validação de autorização explícita por operação. Nunca usar service-role no navegador.
+
+### P0 — fallback de demonstração em produção
+
+Em `nextapp/src/lib/fetchData.ts`, `fetchRotas`, `fetchDespesas`, `fetchClientes` e `fetchMotoristas` retornam `sample*` quando a consulta falha ou a tabela retorna zero registros.
+
+Consequências:
+- erro de conexão pode parecer um sistema carregado normalmente;
+- tabelas legitimamente vazias exibem registros fictícios;
+- usuário pode tentar editar dados que não existem;
+- dashboards podem misturar registros reais e de demonstração.
+
+**Correção exigida:** remover fallback automático em produção. Retornar estados explícitos `loading`, `empty`, `error`, `unauthorized` e `success`. Dados de demonstração só podem ser carregados em ambiente explicitamente identificado como demo, com banner persistente e banco separado.
+
+### P1 — paginação incompleta
+
+`supabaseGet` busca coleções sem paginação nem Range. O PostgREST/Supabase limita resultados por requisição conforme a configuração do projeto (frequentemente 1.000). O banco possui 1.517 rotas e 1.228 itens em `sequencias_itens`.
+
+Consequências:
+- dashboards e relatórios podem somar apenas uma parte dos dados;
+- listas podem omitir registros antigos;
+- reconciliação e exportação podem ser incompletas.
+
+**Correção exigida:** implementar paginação por Range/offset ou cursor com ordenação estável; para totais, usar consultas agregadas no servidor/banco. Testar acima do limite configurado e validar contagem total.
+
+### P1 — falsa confirmação de atualização
+
+`supabaseUpdate` usa `Prefer: return=representation`, mas retorna `linhas[0] ?? linha`. Se a API responder sem linhas atualizadas, a função retorna o objeto enviado como se fosse o resultado persistido.
+
+Consequência: a interface pode informar sucesso mesmo sem confirmação de alteração no banco, especialmente quando RLS impede a atualização ou o ID não existe.
+
+**Correção exigida:** exigir exatamente uma linha retornada (ou confirmação equivalente); se nenhuma linha for retornada, lançar erro explícito e não atualizar a interface como salva. O DELETE também deve confirmar a operação e registrar o resultado.
+
+### P1 — upload aponta para bucket inexistente
+
+`nextapp/src/app/api/upload/route.ts` grava em `storage/v1/object/public/documentos` e retorna URL pública. A consulta de `storage.buckets` do projeto atual encontrou apenas `rotas-fotos` e `suporte`; não encontrou bucket `documentos`.
+
+Consequência provável: upload falha por bucket inexistente. Mesmo que o bucket seja criado, o modelo de URL pública é inadequado para documentos privados de cliente, motorista e RH.
+
+**Correção exigida:** decidir a classificação dos arquivos, usar buckets apropriados e privados, validar sessão/permissão, limitar tamanho e MIME, gerar nome seguro e entregar URL assinada curta. Não criar bucket em produção sem desenho e aprovação da política de acesso.
+
+### P1 — payload de despesas inclui coluna inexistente
+
+A rota `POST /api/despesas` inclui `documentos` no objeto enviado à tabela `despesas`. O schema real consultado não possui coluna `documentos`; possui `id`, `descricao`, `local`, `categoria`, `data`, `valor`, `updated_at`, `forma_pgto` e `nome_cartao`.
+
+Consequência: o PostgREST pode rejeitar o INSERT por coluna desconhecida.
+
+**Correção exigida:** armazenar anexos em tabela própria de metadados ou JSONB previsto no schema; não enviar chaves que não existem na tabela.
+
+### P1 — atualização de cadastro substitui o JSON inteiro
+
+O PATCH de clientes e motoristas reconstrói `dados` com subconjunto dos campos, em vez de mesclar os campos enviados com o JSON atual. Isso pode apagar campos legados não presentes no formulário simplificado.
+
+No cadastro de clientes, campos como endereço estruturado/CEP, dados de cadastro e outros metadados podem ser perdidos. No cadastro de motoristas, a forma simplificada não contempla todos os campos legados como RG, CNH, categoria/validade, RNTRC, Renavam, veículo e dados complementares.
+
+**Correção exigida:** PATCH parcial real, preservando campos desconhecidos; carregar o objeto atual, aplicar somente as chaves alteradas e salvar com controle de versão. A migração deve usar um schema versionado e conversor reversível.
+
+### P1 — totais e dashboards com dados incompletos
+
+A função `totais` usa limite fixo de 20.000; listas de pendências usam limite 1.000. O fluxo de dashboard usa `supabaseGet` sem paginação e calcula valores no servidor a partir do array recebido. Os resultados não devem ser tratados como totais oficiais sem paginação/agregação.
+
+**Correção exigida:** criar funções de agregação e filtros no banco; devolver total de registros, soma e agrupamentos calculados sobre o conjunto completo.
+
+## 3. Riscos adicionais a verificar
+
+- Os endpoints de API precisam de validação de origem/CSRF para operações baseadas em cookies.
+- Validar limites de tamanho do body e rate limiting em upload e endpoints públicos.
+- Validar esquema dos dados com Zod ou equivalente antes de gravar.
+- Impedir que campos como `id`, `status`, `valor`, `motorista_id` e `documentos` sejam controlados sem permissão pelo cliente.
+- Não devolver detalhes internos do erro Supabase diretamente ao navegador.
+- Rever logs para impedir tokens, documentos e dados pessoais.
+- Implementar auditoria de quem alterou valores, status, pagamentos e cadastros.
+
+## 4. Plano de correção ordenado
+
+1. Criar helper de sessão e autorização server-side.
+2. Proteger todos os handlers internos e separar rotas públicas.
+3. Remover escrita anônima; propagar identidade individual e aplicar RLS.
+4. Remover fallback de dados fictícios em produção.
+5. Corrigir paginação e agregações.
+6. Corrigir confirmação de persistência e semântica de DELETE.
+7. Corrigir payloads de despesas e PATCH parcial de clientes/motoristas.
+8. Redesenhar upload com buckets privados e URLs assinadas.
+9. Criar testes automatizados de autorização, CRUD, concorrência e recuperação após falha.
+10. Rodar homologação contra cópia mascarada, nunca contra dados reais de produção.
+
+## 5. Testes de aceite obrigatórios
+
+- Sem login: GET interno retorna 401; POST/PATCH/DELETE não altera dados.
+- Usuário autenticado sem permissão: 403.
+- Usuário autorizado: operação grava e a leitura seguinte confirma o mesmo valor.
+- ID inexistente ou bloqueado por RLS: erro explícito, nunca falso sucesso.
+- Banco vazio: estado vazio real, sem dados de demonstração.
+- Banco indisponível: estado de erro claro, sem dados de demonstração.
+- 1.517+ rotas e 1.228+ itens: lista, paginação e totais reconciliados.
+- PATCH parcial: campos não enviados permanecem intactos.
+- Upload: somente arquivo autorizado; URL assinada expira e acesso cruzado é negado.
+- Falha no meio de operação: interface informa falha e permite repetição idempotente.
+
+## 6. Estado
+
+- [x] Código de login, API routes, camada Supabase e fetchData revisados.
+- [x] Schema real confrontado com payloads do código.
+- [ ] Correções implementadas em branch de desenvolvimento.
+- [ ] Testes automatizados adicionados.
+- [ ] Build e TypeScript aprovados.
+- [ ] Homologação concluída.
+- [ ] Produção liberada após aprovação.
+
+**Nenhuma correção de código ou dado foi aplicada neste documento; ele registra defeitos verificáveis no código auditado e a ordem segura para corrigi-los.**
