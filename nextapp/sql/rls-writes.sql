@@ -8,7 +8,8 @@
 
 -- 1) Grants de privilégio de tabela (PostgREST verifica isto antes do RLS)
 GRANT INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon;
-GRANT INSERT, UPDATE, DELETE ON ALL SEQUENCES IN SCHEMA public TO anon;
+-- Sequências: os privilégios válidos são USAGE/SELECT/UPDATE (não INSERT/DELETE).
+GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO anon;
 
 -- 2) RLS ativada (caso não esteja) + políticas de escrita
 ALTER TABLE clientes ENABLE ROW LEVEL SECURITY;
