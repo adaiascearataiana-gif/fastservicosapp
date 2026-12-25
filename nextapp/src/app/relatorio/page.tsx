@@ -43,7 +43,7 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
     if (e instanceof NaoAutorizado) redirect("/login");
     return (
       <p className="erro">
-        Não foi possível carregar o relatório: {(e as Error).message}
+        Não foi possível carregar o relatório: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.
       </p>
     );
   }
