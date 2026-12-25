@@ -104,7 +104,7 @@ export async function listarRotas(token: string, f: Filtros, pagina: number) {
 }
 
 export async function totais(token: string, f: Filtros) {
-  const base = ["select=valor,status", ...filtroQuery(f)];
+  const base = ["select=valor,status", ...filtroQuery(f), "order=id.asc"];
   const limite = 1000;
   let offset = 0;
   let recebido = 0;
@@ -203,7 +203,7 @@ export async function listarDespesas(
 
   // Agrega o valor de todas as páginas; o limite máximo da API não pode
   // transformar silenciosamente o total financeiro em um subtotal.
-  const somaFiltro = filtro.replace("select=id,descricao,local,categoria,data,valor", "select=valor");
+  const somaFiltro = filtro.replace("select=id,descricao,local,categoria,data,valor", "select=valor") + "&order=id.asc";
   const limite = 1000;
   let offset = 0;
   let soma = 0;
