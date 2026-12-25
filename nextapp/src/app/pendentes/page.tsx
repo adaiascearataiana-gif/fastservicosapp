@@ -3,7 +3,7 @@ import Link from "next/link";
 import Menu from "@/components/Menu";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { listarPendentes, NaoAutorizado, type Rota } from "@/lib/supabase";
+import { listarPendentes, NaoAutorizado, validarAcessoSupabase, type Rota } from "@/lib/supabase";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -15,6 +15,7 @@ async function Pendentes() {
 
   let rotas: Rota[];
   try {
+    await validarAcessoSupabase(token);
     rotas = await listarPendentes(token);
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
