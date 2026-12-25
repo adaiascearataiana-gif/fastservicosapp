@@ -7,6 +7,7 @@ import {
   listarRotas,
   totais,
   POR_PAGINA,
+  paginaSegura,
   NaoAutorizado,
   type Filtros,
 } from "@/lib/supabase";
@@ -27,7 +28,7 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
     ini: um(sp.ini),
     fim: um(sp.fim),
   };
-  const pagina = Math.max(1, Number(um(sp.p)) || 1);
+  const pagina = paginaSegura(um(sp.p));
 
   const token = (await cookies()).get("fast_token")?.value;
   if (!token) redirect("/login");
