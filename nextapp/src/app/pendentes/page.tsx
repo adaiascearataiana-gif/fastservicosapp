@@ -18,7 +18,7 @@ async function Pendentes() {
     rotas = await listarPendentes(token);
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
-    return <p className="erro">Não foi possível carregar: {(e as Error).message}</p>;
+    return <p className="erro">Não foi possível carregar: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.</p>;
   }
 
   const porDia = new Map<string, Rota[]>();
