@@ -74,20 +74,6 @@ as $$
   );
 $$;
 
-create or replace function public.fast_is_owner()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $
-  select exists (
-    select 1 from public.fast_profiles p
-    where p.user_id = (select auth.uid())
-      and p.active = true and p.role = 'owner'
-  );
-$;
-
 create or replace function public.fast_has_permission(p_module text, p_action text)
 returns boolean
 language sql
@@ -108,19 +94,17 @@ as $$
 $$;
 
 revoke all on function public.fast_is_admin() from public, anon;
-revoke all on function public.fast_is_owner() from public, anon;
 revoke all on function public.fast_has_permission(text,text) from public, anon;
 grant execute on function public.fast_is_admin() to authenticated;
-grant execute on function public.fast_is_owner() to authenticated;
 grant execute on function public.fast_has_permission(text,text) to authenticated;
 
 revoke all on public.fast_profiles from anon, authenticated;
 revoke all on public.fast_permissions from anon, authenticated;
 revoke all on public.fast_audit_logs from anon, authenticated;
 
-grant select on public.fast_profiles to authenticated;
-grant select on public.fast_permissions to authenticated;
--- INSERT de auditoria somente pelo backend após validar a sessão.
+grant select, insert, update, delete on public.fast_profiles to authenticated;
+grant select, insert, update, delete on public.fast_permissions to authenticated;
+grant insert on public.fast_audit_logs to authenticated;
 grant select on public.fast_audit_logs to authenticated;
 
 drop policy if exists fast_profiles_read_self_or_admin on public.fast_profiles;
@@ -129,10 +113,10 @@ on public.fast_profiles for select to authenticated
 using (user_id = (select auth.uid()) or (select public.fast_is_admin()));
 
 drop policy if exists fast_profiles_admin_manage on public.fast_profiles;
-create policy fast_profiles_owner_manage
+create policy fast_profiles_admin_manage
 on public.fast_profiles for all to authenticated
-using ((select public.fast_is_owner()))
-with check ((select public.fast_is_owner()));
+using ((select public.fast_is_admin()))
+with check ((select public.fast_is_admin()));
 
 drop policy if exists fast_permissions_read_self_or_admin on public.fast_permissions;
 create policy fast_permissions_read_self_or_admin
@@ -144,6 +128,11 @@ create policy fast_permissions_admin_manage
 on public.fast_permissions for all to authenticated
 using ((select public.fast_is_admin()))
 with check ((select public.fast_is_admin()));
+
+drop policy if exists fast_audit_insert_own_actor on public.fast_audit_logs;
+create policy fast_audit_insert_own_actor
+on public.fast_audit_logs for insert to authenticated
+with check (actor_user_id = (select auth.uid()));
 
 drop policy if exists fast_audit_read_admin on public.fast_audit_logs;
 create policy fast_audit_read_admin
@@ -157,8 +146,6 @@ commit;
 -- 2) Não revoga permissões anon nem altera as tabelas legadas.
 -- 3) Antes de aplicar, validar grants padrão do projeto, FK employee/driver/customer,
 --    política de provisionamento do primeiro owner e integração com Auth.
--- 4) Provisionar o primeiro owner por processo administrativo seguro fora do cadastro público.
--- 5) Testar com usuários separados em homologação: owner, operação, financeiro,
+-- 4) Testar com usuários separados em homologação: owner, operação, financeiro,
 --    RH, motorista, cliente e usuário desativado.
--- 6) As tabelas operacionais só recebem policies novas após mapear todos os fluxos.
--- 7) O backend grava fast_audit_logs com identidade verificada; sem INSERT direto.
+-- 5) As tabelas operacionais só recebem policies novas após mapear todos os fluxos.
