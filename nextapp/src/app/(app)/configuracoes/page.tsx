@@ -1,35 +1,154 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Botao } from "@/components/ui/Botao";
 import { Input } from "@/components/ui/Input";
-import { Save, Palette, Bell, Shield, Truck } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
+import {
+  Save,
+  Palette,
+  Bell,
+  Shield,
+  Truck,
+  Building2,
+  Info,
+  MapPin,
+  Phone,
+  Mail,
+  User,
+  Wallet,
+  CheckCircle2,
+} from "lucide-react";
+import type { DadosEmpresa } from "@/lib/data";
 
 const grupos = [
   { icone: Palette, titulo: "Aparência", subtitulo: "Cores e tema da interface" },
   { icone: Bell, titulo: "Notificações", subtitulo: "Alertas e lembretes" },
-  { icone: Shield, titulo: "Segurança", subtitulo: "Senha e acessos" },
+  { icone: Shield, titulo: "Segurança", subtitulo: "Senha, acessos e área protegida" },
+];
+
+const campos: {
+  label: string;
+  campo: keyof DadosEmpresa;
+  icone?: typeof Building2;
+  col?: 1 | 2;
+}[] = [
+  { label: "Razão Social", campo: "razaoSocial", icone: Building2, col: 2 },
+  { label: "Nome Fantasia", campo: "nomeFantasia", icone: Building2 },
+  { label: "CNPJ", campo: "cnpj" },
+  { label: "Inscrição Estadual", campo: "inscricaoEstadual" },
+  { label: "Inscrição Municipal", campo: "inscricaoMunicipal" },
+  { label: "Capital Social", campo: "capitalSocial", icone: Wallet },
+  { label: "Endereço", campo: "endereco", icone: MapPin, col: 2 },
+  { label: "Número", campo: "numero" },
+  { label: "Complemento", campo: "complemento" },
+  { label: "Bairro", campo: "bairro" },
+  { label: "Cidade", campo: "cidade" },
+  { label: "UF", campo: "uf" },
+  { label: "CEP", campo: "cep" },
+  { label: "Telefone", campo: "telefone", icone: Phone },
+  { label: "WhatsApp", campo: "whatsapp", icone: Phone },
+  { label: "E-mail", campo: "email", icone: Mail },
+  { label: "Responsável", campo: "responsavel", icone: User },
 ];
 
 export default function ConfiguracoesPage() {
+  const [dados, setDados] = useState<DadosEmpresa | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [salvo, setSalvo] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const resp = await fetch("/api/empresa", { cache: "no-store" });
+        if (!resp.ok) throw new Error();
+        const json = await resp.json();
+        setDados(json.dados ?? null);
+        setDemo(!!json.demo);
+      } catch {
+        setDemo(true);
+      }
+    })();
+  }, []);
+
+  function alterar(campo: keyof DadosEmpresa, valor: string) {
+    setDados((d) => (d ? { ...d, [campo]: valor } : d));
+  }
+
+  function salvar() {
+    setSalvo(true);
+    setTimeout(() => setSalvo(false), 2500);
+  }
+
+  const empresa = dados ?? {
+    razaoSocial: "FAST Serviços",
+    nomeFantasia: "FAST",
+    cnpj: "",
+    inscricaoEstadual: "",
+    inscricaoMunicipal: "",
+    endereco: "",
+    numero: "",
+    complemento: "",
+    bairro: "",
+    cep: "",
+    cidade: "Fortaleza",
+    uf: "CE",
+    telefone: "",
+    whatsapp: "",
+    email: "",
+    responsavel: "Adaías Araújo",
+    capitalSocial: "",
+    logoUrl: "",
+  };
+
   return (
-    <AppShell titulo="Configurações" subtitulo="Personalize o app">
-      <div className="mb-6">
-        <h2 className="font-display text-2xl font-extrabold text-neutral-900">Configurações</h2>
-        <p className="mt-1 text-sm text-neutral-500">Gerencie as opções do seu app</p>
+    <AppShell titulo="Configurações" subtitulo="Dados da empresa e opções do app">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-display text-2xl font-extrabold text-neutral-900">Configurações</h2>
+          <p className="mt-1 text-sm text-neutral-500">Gerencie os dados da empresa e o app</p>
+        </div>
+        {demo ? (
+          <Badge tom="warning">
+            <Info size={12} />
+            Dados de demonstração
+          </Badge>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Formulário principal */}
+        {/* Dados da empresa */}
         <Card className="lg:col-span-2">
-          <CardHeader titulo="Dados da conta" subtitulo="Informações de acesso" />
+          <CardHeader
+            titulo="Dados da empresa"
+            subtitulo="Informações cadastrais e de contato"
+            acao={
+              salvo ? (
+                <Badge tom="success">
+                  <CheckCircle2 size={12} />
+                  Salvo
+                </Badge>
+              ) : undefined
+            }
+          />
           <div className="grid grid-cols-1 gap-4 px-5 pb-5 sm:grid-cols-2">
-            <Input label="Nome" defaultValue="Adaías Araújo" />
-            <Input label="E-mail" type="email" defaultValue="adaias@fast.com" />
-            <Input label="Telefone" defaultValue="(85) 9 9999-0000" />
-            <Input label="Empresa" defaultValue="FAST Serviços" />
+            {campos.map((c) => {
+              const Icone = c.icone;
+              return (
+                <div key={c.campo} className={c.col === 2 ? "sm:col-span-2" : ""}>
+                  <Input
+                    label={c.label}
+                    value={empresa[c.campo] ?? ""}
+                    onChange={(e) => alterar(c.campo, e.target.value)}
+                  />
+                </div>
+              );
+            })}
           </div>
           <div className="flex justify-end border-t border-neutral-100 px-5 py-4">
-            <Botao>
+            <Botao onClick={salvar}>
               <Save size={17} />
               Salvar alterações
             </Botao>
@@ -46,11 +165,11 @@ export default function ConfiguracoesPage() {
                   <div className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600">
                     <Icone size={20} />
                   </div>
-                  <div>
+                  <div className="flex-1">
                     <p className="text-sm font-semibold text-neutral-900">{g.titulo}</p>
                     <p className="text-xs text-neutral-400">{g.subtitulo}</p>
                   </div>
-                  <Botao variante="ghost" tamanho="sm" className="ml-auto">
+                  <Botao variante="ghost" tamanho="sm">
                     Abrir
                   </Botao>
                 </div>

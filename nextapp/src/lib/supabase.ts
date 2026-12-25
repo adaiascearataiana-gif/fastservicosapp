@@ -157,3 +157,76 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<a
   }
   return (await resp.json()) as any[];
 }
+
+// ============================================================
+// Escrita (INSERT/UPDATE/DELETE) — só funciona se a política RLS
+// do projeto permitir writes para a chave anon. Em caso de falha,
+// a API devolve o erro para o cliente exibir.
+// ============================================================
+export async function supabaseInsert(
+  table: string,
+  linha: Record<string, any>,
+): Promise<any> {
+  const url = `${BASE}/${table}`;
+  const corpo = JSON.stringify(linha);
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      apikey: LEGACY_ANON,
+      Authorization: `Bearer ${LEGACY_ANON}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: corpo,
+    cache: "no-store",
+  });
+  if (!resp.ok) {
+    const corpoErro = await resp.text().catch(() => "");
+    throw new Error(`Supabase POST ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
+  }
+  const linhas = (await resp.json()) as any[];
+  return linhas[0] ?? linha;
+}
+
+export async function supabaseUpdate(
+  table: string,
+  id: number,
+  linha: Record<string, any>,
+): Promise<any> {
+  const url = `${BASE}/${table}?id=eq.${id}`;
+  const corpo = JSON.stringify(linha);
+  const resp = await fetch(url, {
+    method: "PATCH",
+    headers: {
+      apikey: LEGACY_ANON,
+      Authorization: `Bearer ${LEGACY_ANON}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: corpo,
+    cache: "no-store",
+  });
+  if (!resp.ok) {
+    const corpoErro = await resp.text().catch(() => "");
+    throw new Error(`Supabase PATCH ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
+  }
+  const linhas = (await resp.json()) as any[];
+  return linhas[0] ?? linha;
+}
+
+export async function supabaseDelete(table: string, id: number): Promise<void> {
+  const url = `${BASE}/${table}?id=eq.${id}`;
+  const resp = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      apikey: LEGACY_ANON,
+      Authorization: `Bearer ${LEGACY_ANON}`,
+      "Content-Type": "application/json",
+    },
+    cache: "no-store",
+  });
+  if (!resp.ok) {
+    const corpoErro = await resp.text().catch(() => "");
+    throw new Error(`Supabase DELETE ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
+  }
+}

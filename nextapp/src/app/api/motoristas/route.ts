@@ -1,7 +1,75 @@
 import { NextResponse } from "next/server";
 import { fetchMotoristas } from "@/lib/fetchData";
+import { supabaseInsert, supabaseUpdate } from "@/lib/supabase";
 
 export async function GET() {
   const { motoristas, demo } = await fetchMotoristas();
   return NextResponse.json({ motoristas, demo });
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as Record<string, any>;
+    const nome = String(body.nome ?? "").trim();
+    if (!nome) {
+      return NextResponse.json({ erro: "Nome é obrigatório" }, { status: 400 });
+    }
+    const dados = {
+      id: body.id || undefined,
+      nome,
+      apelido: body.apelido ?? "",
+      telefone: body.telefone ?? "",
+      whatsapp: body.whatsapp ?? "",
+      email: body.email ?? "",
+      doc: body.documento ?? body.doc ?? "",
+      endereco: body.endereco ?? "",
+      obs: body.obs ?? "",
+      placa: body.placa ?? "",
+      modelo: body.modelo ?? "",
+      ativo: body.ativo !== false,
+      dataCadastro: new Date().toISOString(),
+      documentos: body.documentos ?? [],
+      fotos: body.fotos ?? [],
+    };
+    const linha = await supabaseInsert("motoristas", { dados });
+    return NextResponse.json({ motorista: linha, ok: true }, { status: 201 });
+  } catch (e: any) {
+    return NextResponse.json(
+      { erro: String(e?.message ?? e) },
+      { status: 500 },
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const body = (await req.json()) as Record<string, any>;
+    const id = Number(body.id);
+    if (!id) {
+      return NextResponse.json({ erro: "id obrigatório" }, { status: 400 });
+    }
+    const dados = {
+      nome: body.nome ?? "",
+      apelido: body.apelido ?? "",
+      telefone: body.telefone ?? "",
+      whatsapp: body.whatsapp ?? "",
+      email: body.email ?? "",
+      doc: body.documento ?? body.doc ?? "",
+      endereco: body.endereco ?? "",
+      obs: body.obs ?? "",
+      placa: body.placa ?? "",
+      modelo: body.modelo ?? "",
+      ativo: body.ativo !== false,
+      dataCadastro: body.dataCadastro ?? new Date().toISOString(),
+      documentos: body.documentos ?? [],
+      fotos: body.fotos ?? [],
+    };
+    const linha = await supabaseUpdate("motoristas", id, { dados });
+    return NextResponse.json({ motorista: linha, ok: true });
+  } catch (e: any) {
+    return NextResponse.json(
+      { erro: String(e?.message ?? e) },
+      { status: 500 },
+    );
+  }
 }

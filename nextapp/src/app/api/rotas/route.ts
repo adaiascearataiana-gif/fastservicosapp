@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchRotas } from "@/lib/fetchData";
-import { supabaseGet } from "@/lib/supabase";
+import { supabaseGet, supabaseInsert } from "@/lib/supabase";
 
 export async function GET() {
   try {
@@ -19,5 +19,31 @@ export async function GET() {
       demo,
       erro: String(e?.message ?? e),
     });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as Record<string, any>;
+    const cliente = String(body.cliente ?? "").trim();
+    if (!cliente) {
+      return NextResponse.json({ erro: "Cliente é obrigatório" }, { status: 400 });
+    }
+    const linha = await supabaseInsert("rotas", {
+      data: body.data || new Date().toISOString().slice(0, 10),
+      cliente,
+      origem: body.origem ?? "",
+      destino: body.destino ?? "",
+      pagamento: body.pagamento ?? "",
+      status: body.status ?? "Pendente",
+      statusexecucao: body.statusexecucao ?? "EM ROTA",
+      valor: Number(body.valor) || 0,
+    });
+    return NextResponse.json({ rota: linha, ok: true }, { status: 201 });
+  } catch (e: any) {
+    return NextResponse.json(
+      { erro: String(e?.message ?? e) },
+      { status: 500 },
+    );
   }
 }

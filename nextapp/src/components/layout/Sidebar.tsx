@@ -2,16 +2,35 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Route, Wallet, Users, Motorbike, Settings, Truck, CircleUserRound } from "lucide-react";
+import {
+  LayoutDashboard,
+  Route,
+  Wallet,
+  Users,
+  Motorbike,
+  Settings,
+  Truck,
+  CircleUserRound,
+  FileText,
+  Map,
+  BarChart3,
+  Lock,
+} from "lucide-react";
 
 const navegacao = [
   { href: "/", label: "Início", icone: LayoutDashboard },
   { href: "/rotas", label: "Rotas do Dia", icone: Route },
-  { href: "/despesas", label: "Despesas", icone: Wallet },
+  { href: "/pendentes", label: "Pendentes", icone: Truck },
   { href: "/clientes", label: "Clientes", icone: Users },
+  { href: "/despesas", label: "Despesas", icone: Wallet },
   { href: "/motoristas", label: "Motoristas", icone: Motorbike },
+  { href: "/recibos", label: "Recibos / PIX", icone: FileText },
+  { href: "/rastreio", label: "Rastreio", icone: Map },
+  { href: "/relatorios", label: "Relatórios", icone: BarChart3 },
   { href: "/configuracoes", label: "Configurações", icone: Settings },
 ];
+
+const extras = [{ href: "/protegido", label: "Área Protegida", icone: Lock }];
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -36,6 +55,38 @@ export function Sidebar() {
         </p>
         <ul className="flex flex-col gap-1">
           {navegacao.map((item) => {
+            const ativo = pathname === item.href;
+            const Icone = item.icone;
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                    ativo
+                      ? "bg-brand-50 text-brand-700"
+                      : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900"
+                  }`}
+                >
+                  <span
+                    className={`grid h-8 w-8 place-items-center rounded-md transition-colors ${
+                      ativo ? "bg-brand-600 text-white" : "bg-neutral-100 text-neutral-500 group-hover:bg-neutral-200"
+                    }`}
+                  >
+                    <Icone size={18} strokeWidth={2.2} />
+                  </span>
+                  {item.label}
+                  {ativo ? <span className="ml-auto h-1.5 w-1.5 rounded-full bg-brand-600" /> : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+
+        <p className="px-3 pb-2 pt-6 text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+          Área Restrita
+        </p>
+        <ul className="flex flex-col gap-1">
+          {extras.map((item) => {
             const ativo = pathname === item.href;
             const Icone = item.icone;
             return (

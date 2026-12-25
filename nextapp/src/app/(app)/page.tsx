@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   CircleDot,
   Info,
+  Users,
 } from "lucide-react";
 
 const statusTom: Record<string, "accent" | "warning" | "success"> = {
@@ -39,8 +40,9 @@ async function Dashboard() {
   const estatisticas = [
     { icone: Route, label: "Rotas", valor: String(dados.rotas.length), variacao: "+12%", tom: "brand" as const },
     { icone: Truck, label: "Em operação", valor: String(dados.emRot), variacao: "ativo", tom: "accent" as const },
+    { icone: Users, label: "Clientes", valor: String(dados.clientes), variacao: "cadastrados", tom: "info" as const },
     { icone: Banknote, label: "Faturamento", valor: formatarBRL(dados.receita), variacao: "+5%", tom: "success" as const },
-    { icone: Wallet, label: "Despesas", valor: formatarBRL(dados.totalDespesas), variacao: "-3%", tom: "info" as const },
+    { icone: Wallet, label: "Despesas", valor: formatarBRL(dados.totalDespesas), variacao: "-3%", tom: "danger" as const },
   ];
 
   const tomVariacao: Record<string, string> = {
@@ -48,6 +50,7 @@ async function Dashboard() {
     accent: "text-accent-600 bg-accent-50",
     info: "text-info bg-info-soft",
     success: "text-success bg-success-soft",
+    danger: "text-danger bg-danger-soft",
   };
 
   const rotas = dados.rotas.slice(0, 4);
@@ -92,6 +95,8 @@ async function Dashboard() {
                       ? "bg-accent-50 text-accent-600"
                       : s.tom === "info"
                       ? "bg-info-soft text-info"
+                      : s.tom === "danger"
+                      ? "bg-danger-soft text-danger"
                       : "bg-success-soft text-success"
                   }`}
                 >
