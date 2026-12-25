@@ -293,3 +293,31 @@ Nas páginas de relatório, pendências, despesas e clientes, as mensagens de fa
 - [ ] Validar comportamento de erro e logs em homologação.
 
 A alteração reduz exposição acidental de detalhes internos ao navegador, mas não substitui observabilidade server-side. Não foram acrescentados logs com dados pessoais ou tokens. A validação foi estática; não declarar testes/build aprovados até haver execução verde do workflow.
+
+
+## 14. Revisão do rascunho RLS e divergência com main (25/12/2026)
+
+Foi comparado o commit de `main` `21fa70d1c41c6df68010932bfd7c0a8c36f252cd` com a branch de migração. O commit de `main` introduziu uma versão alternativa do arquivo SQL de fundação, enquanto a branch continha uma revisão posterior com provisionamento de owner.
+
+Na revisão estática da versão da branch foi identificado um erro de sintaxe: a função `fast_is_owner()` usava delimitadores de corpo SQL com um único cifrão (`$`), em vez de delimitadores dollar-quoted válidos (`$$`). O arquivo foi corrigido na branch.
+
+A revisão preserva as salvaguardas mais restritivas da branch:
+- somente owner pode administrar perfis;
+- administradores podem gerir permissões, sem poder promover a si mesmos a owner por política de perfil;
+- clientes autenticados recebem somente SELECT nas tabelas de perfis, permissões e auditoria;
+- não há INSERT direto de auditoria pelo cliente autenticado;
+- o primeiro owner deve ser provisionado por processo administrativo seguro fora do cadastro público;
+- nenhuma tabela operacional legada ou política existente é alterada por este rascunho.
+
+**Importante:** o arquivo continua sendo apenas um rascunho. Não foi executado, aplicado ou validado contra PostgreSQL/Supabase. Antes de homologar, revisar também ownership das funções SECURITY DEFINER, grants efetivos, comportamento de RLS e fluxo administrativo server-side.
+
+### Estado desta revisão
+- [x] Comparar o commit divergente de `main` com a branch.
+- [x] Corrigir delimitadores SQL da função `fast_is_owner()`.
+- [x] Manter provisionamento de owner restrito e sem INSERT direto de auditoria.
+- [ ] Validar sintaxe e políticas em banco descartável/homologação.
+- [ ] Executar testes RLS com owner, admin, operador e usuário desativado.
+- [ ] Reconciliar formalmente a ancestralidade da branch com `main`.
+- [ ] CI, TypeScript, lint e build continuam sem execução verde confirmada.
+
+Nenhuma alteração foi feita no Supabase, em produção ou no deployment. A atualização foi limitada ao arquivo de rascunho e a esta documentação na branch isolada.
