@@ -321,3 +321,27 @@ A revisão preserva as salvaguardas mais restritivas da branch:
 - [ ] CI, TypeScript, lint e build continuam sem execução verde confirmada.
 
 Nenhuma alteração foi feita no Supabase, em produção ou no deployment. A atualização foi limitada ao arquivo de rascunho e a esta documentação na branch isolada.
+
+
+## 15. Revogação da sessão no logout (25/12/2026)
+
+O fluxo de saída foi reforçado na branch de migração:
+
+- `revogarSessaoSupabase(token)` chama o endpoint de logout do Supabase Auth usando o access token da sessão.
+- A chamada usa `cache: no-store` e timeout de cinco segundos para não prender indefinidamente a navegação.
+- O handler `/sair` tenta revogar a sessão remota e remove o cookie HttpOnly local mesmo quando a API de Auth falha ou está indisponível.
+- A função não registra token nem devolve detalhes da resposta de Auth ao navegador.
+
+### Limites e validação pendente
+
+- A revogação remota é best-effort: se o Supabase estiver indisponível, o cookie local ainda é removido, mas não se pode afirmar que a sessão remota foi revogada.
+- O logout continua exposto como GET por compatibilidade com o link atual do painel. Uma evolução posterior deve migrar para POST e avaliar proteção CSRF/origin, evitando logout forçado por navegação de terceiros.
+- Não há refresh token nesta implementação; renovação e rotação de sessão continuam pendentes.
+- Validar em homologação: logout com token válido, token expirado, sessão já revogada, Supabase indisponível e timeout.
+
+- [x] Implementar tentativa de revogação remota com limite de tempo.
+- [x] Garantir remoção local do cookie independentemente do resultado remoto.
+- [ ] Testar os cenários de logout em homologação.
+- [ ] Executar CI, TypeScript, lint e build.
+
+Nenhuma sessão real foi revogada nesta alteração; trata-se apenas de código na branch isolada. Nenhum dado ou configuração de produção foi alterado.
