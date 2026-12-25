@@ -9,13 +9,13 @@ async function entrar(dados: FormData) {
   const senha = String(dados.get("senha") ?? "");
   if (!email || !senha) redirect("/login?erro=cred");
   const r = await entrarSupabase(email, senha);
-  if ("erro" in r) redirect(`/login?erro=${r.erro}&s=${r.status ?? ""}`);
+  if ("erro" in r) redirect(`/login?erro=${r.erro}`);
   (await cookies()).set("fast_token", r.token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: Math.max(60, r.expiraEm - 60),
+    maxAge: Math.max(1, r.expiraEm - 60),
   });
   redirect("/relatorio");
 }
@@ -23,15 +23,15 @@ async function entrar(dados: FormData) {
 async function Erro({
   searchParams,
 }: {
-  searchParams: Promise<{ erro?: string; s?: string }>;
+  searchParams: Promise<{ erro?: string }>;
 }) {
-  const { erro, s } = await searchParams;
+  const { erro } = await searchParams;
   if (!erro) return null;
   const msg: Record<string, string> = {
     cred: "E-mail ou senha incorretos.",
     nao_autorizado: "Esta conta não está autorizada a acessar o painel FAST. Solicite liberação ao administrador.",
     limite: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
-    servidor: `O Supabase não respondeu direito (código ${s || "?"}). Pode ser a cota do plano gratuito ou instabilidade.`,
+    servidor: "O serviço de autenticação está temporariamente indisponível. Tente novamente em instantes.",
     rede: "Não foi possível falar com o Supabase.",
   };
   return <p className="erro">{msg[erro] ?? msg.cred}</p>;
@@ -40,7 +40,7 @@ async function Erro({
 export default function Login({
   searchParams,
 }: {
-  searchParams: Promise<{ erro?: string; s?: string }>;
+  searchParams: Promise<{ erro?: string }>;
 }) {
   return (
     <main className="rel">
