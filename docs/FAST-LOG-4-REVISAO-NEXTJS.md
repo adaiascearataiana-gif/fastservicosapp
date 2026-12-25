@@ -537,3 +537,15 @@ A validação de sessão foi refinada para não transformar indisponibilidade de
 - timeout, falha de rede, resposta inválida ou erro de serviço: erro temporário de validação, mantendo o usuário fora dos dados e exibindo a mensagem genérica de falha da página, sem tratar a conta como revogada.
 
 Foram adicionados mais dois testes automatizados para garantir essa distinção. O arquivo agora contém dez casos, mas continuam pendentes de execução no GitHub Actions; não há aprovação CI para os commits atuais.
+
+## 24. Validação de datas nos filtros de rotas
+
+- A consulta de rotas aceitava qualquer texto no formato `AAAA-MM-DD`, inclusive datas impossíveis como `2026-02-30`.
+- O filtro foi alinhado à validação de calendário real já usada no módulo de despesas, por meio de `dataOk()`.
+- `filtroQuery()` foi exportada para permitir teste unitário sem acessar o Supabase.
+- Novo teste garante que datas impossíveis sejam ignoradas e datas válidas continuem sendo aplicadas.
+- Commits desta sequência: `6ad66396`, `1fa57476` e `00fe2f77`.
+- A suíte agora contém 15 testes.
+- Ainda não há execução CI confirmada para o head `00fe2f77b4d840f8da7a7451d4bf77e5d7e8752e`; não declarar validação verde até o workflow concluir.
+- Nenhum dado, schema, policy, bucket ou configuração de produção foi alterado.
+
