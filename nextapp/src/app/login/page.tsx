@@ -29,6 +29,7 @@ async function Erro({
   if (!erro) return null;
   const msg: Record<string, string> = {
     cred: "E-mail ou senha incorretos.",
+    nao_autorizado: "Esta conta não está autorizada a acessar o painel FAST. Solicite liberação ao administrador.",
     limite: "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
     servidor: `O Supabase não respondeu direito (código ${s || "?"}). Pode ser a cota do plano gratuito ou instabilidade.`,
     rede: "Não foi possível falar com o Supabase.",
