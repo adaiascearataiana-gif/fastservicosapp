@@ -147,3 +147,16 @@ A tabela reflete as áreas padrão identificadas no app legado; não substitui a
 ### Testes automatizados
 
 A suíte Node agora inclui verificações estáticas do rascunho SQL para assegurar a presença dos cinco papéis, a precedência dos overrides, o RLS do catálogo e a ausência de concessões de escrita. Esses testes protegem o contrato documental/SQL, mas não substituem execução real do SQL em um projeto Supabase isolado.
+
+
+## 6. Validador server-side de permissão por módulo
+
+Foi acrescentado em `nextapp/src/lib/supabase.ts` o contrato tipado `validarPermissaoSupabase(token, modulo, acao)`, que consulta o RPC `fast_has_permission` no servidor, sem cache e com timeout. A lista inicial de módulos é tipada (`inicio`, `logistica`, `financeiro`, `cadastros`, `equipe`, `rh`, `analises`) e a única ação habilitada nesta fase é `view`.
+
+Comportamento de falha:
+- RPC `true`: permite continuar.
+- RPC `false`: lança `AcessoNegado` (nega por padrão, sem confundir com sessão expirada).
+- HTTP 401: lança `NaoAutorizado`.
+- HTTP 403, 5xx, falha de rede ou JSON inválido: lança `FalhaValidacaoAcesso`, sem expulsar o usuário automaticamente.
+
+**Ainda não conectado às páginas:** o painel continua usando apenas `validarAcessoSupabase` + `fast_autorizado()`. O novo validador não deve ser chamado em produção até o RPC e a matriz SQL serem aplicados e testados em homologação. A próxima etapa é validar o SQL em um projeto isolado, depois ativar a checagem em cada rota do Next.js.
