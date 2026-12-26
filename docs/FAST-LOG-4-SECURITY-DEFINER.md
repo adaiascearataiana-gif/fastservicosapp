@@ -104,3 +104,20 @@ O arquivo `supabase/functions/motorista-status-email/index.ts` aceita POST sem v
 
 **Estado:** apenas documentação e inspeção de código. Nenhuma função, policy, bucket, dado ou configuração foi alterada.
 
+
+
+## Revisão complementar de renderização do painel Motorista — 26/12/2026
+
+A leitura do código completo de `motorista-admin.js` confirmou dois pontos adicionais que precisam ser corrigidos antes de reutilizar esse renderer:
+
+1. **URLs de documentos entram diretamente no HTML:** `d.url || d.data` é interpolado sem escape nos atributos `href` e `src`. O texto do tipo de documento é escapado, mas a URL não. Se esses campos forem controláveis por um cadastro ou registro remoto, um valor malicioso pode injetar atributos ou esquemas de URL ativos no painel administrativo. A migração deve validar protocolo e origem permitidos (por exemplo, HTTPS e bucket/storage esperado), criar elementos DOM e atribuir propriedades, em vez de concatenar HTML.
+2. **IDs são interpolados em handlers inline:** o identificador é serializado com `JSON.stringify`, mas inserido em atributo HTML `onclick` delimitado por aspas. A serialização JavaScript não é escape de atributo HTML. A migração deve remover handlers inline e usar event delegation/listeners com identificadores guardados em `dataset` e validados.
+
+### Consequência para a migração
+
+- Não portar o template HTML atual como está.
+- Tratar nome, CPF, documentos, URL e ID como dados não confiáveis, mesmo que venham do banco.
+- Cobrir com testes payloads contendo aspas, tags, caracteres especiais, URLs com esquemas não permitidos e IDs inesperados.
+- Antes de definir a mutação no novo painel, ainda é necessário rastrear o contrato de sincronização real (`salvarStorage()`, `sincronizarAgora()` e a tabela/coluna de persistência). A leitura atual não autoriza presumir que a tabela `motoristas` seja a fonte canônica do cadastro administrativo.
+
+**Estado:** achados de código documentados; nenhuma alteração funcional, de banco ou de configuração foi aplicada.
