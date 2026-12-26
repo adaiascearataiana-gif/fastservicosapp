@@ -198,7 +198,7 @@ Os corpos das funções acionadas pelos triggers também foram consultados via p
 
 - fast_registrar_apagado(): SECURITY DEFINER com search_path=public; grava tabela, ID e nome em fast_apagados e elimina tombstones com mais de 45 dias. Requer hardening de search_path e revisão de privilégio de execução, preservando execução por trigger.
 - fast_bloqueia_apagada_em_massa(): conta tombstones recentes da tabela atual em fast_apagados e bloqueia quando ultrapassa 60 nos últimos 10 minutos.
-- fast_trava_apagar_massa(): permite bypass quando current_setting('fast.liberar_apagar', true) = '1'; caso contrário conta registros na relação apagadas e bloqueia acima de 20. A origem/escopo dessa relação e o fluxo de liberação precisam ser localizados no código legado antes de qualquer alteração.
+- fast_trava_apagar_massa(): é acionada por triggers AFTER DELETE FOR EACH STATEMENT que declaram `REFERENCING OLD TABLE AS apagadas` em `rotas` e `sequencias_itens`. Portanto `apagadas` é uma transition table válida apenas durante a execução do trigger, não uma tabela persistente. A função permite bypass quando `current_setting('fast.liberar_apagar', true) = '1'`; sem bypass, conta as linhas excluídas naquela instrução e bloqueia acima de 20. Não foi encontrado uso de `fast.liberar_apagar` no `index.html` atual da branch nem nas buscas de código do repositório; confirmar outros clientes/scripts e chamadas SQL antes de manter ou remover o bypass.
 - fast_carimbo_manual(): atualiza updated_at no servidor quando o cliente não alterou esse campo.
 - fast_destinos_mais_novo_vence(): ignora atualização antiga quando updated_at recebido é anterior ao registro atual.
 - fast_destinos_nome_compat(): mantém nome e destino sincronizados e aceita renomeação pelo campo legado nome.
