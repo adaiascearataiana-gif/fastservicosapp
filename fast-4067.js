@@ -924,7 +924,7 @@
       } else {
         querSync = false;
         var remota = syncRemota; syncRemota = false;
-        resultado = await completa(remota);
+        if (!(await completa(remota))) resultado = false;
       }
       // registra como a nuvem ficou logo após o NOSSO trabalho, para a
       // verificação de reserva só reagir a mudanças de OUTROS aparelhos
