@@ -83,7 +83,7 @@ serve(async (req) => {
     const nome = typeof payload.nome === "string" ? payload.nome.trim().slice(0, 120) : "motorista";
     const status = typeof payload.status === "string" ? payload.status.trim() : "";
     const motivo = typeof payload.motivo === "string" ? payload.motivo.trim().slice(0, 1000) : "";
-    const allowedStatuses = ["Cadastro novo", "Em processo de aprovação", "Aprovado", "Negado"];
+    const allowedStatuses = ["Cadastro novo", "Em processo de aprovação", "Motorista aprovado", "Motorista negado", "Aprovado", "Negado", "Ativo"];
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
         !allowedStatuses.includes(status)) {
       return json({ ok: false, error: "E-mail ou status inválido." }, 400, cors);
@@ -94,10 +94,10 @@ serve(async (req) => {
       return json({ ok: false, error: "Configuração de envio inválida." }, 503, cors);
     }
 
-    const aprovado = status === "Aprovado";
+    const aprovado = /^(Motorista aprovado|Aprovado|Ativo)$/i.test(status);
     const assunto = aprovado
       ? "Cadastro aprovado — FAST Motorista"
-      : status === "Negado"
+      : /^(Motorista negado|Negado)$/i.test(status)
         ? "Cadastro precisa de atenção — FAST Motorista"
         : "Cadastro em análise — FAST Motorista";
     const detalhe = motivo
