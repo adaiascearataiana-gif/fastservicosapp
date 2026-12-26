@@ -888,18 +888,20 @@
   }
   async function subirLapides(novas) {
     try {
-      if (typeof R106_COLECOES === 'undefined' || typeof r106GetColecao !== 'function' || typeof r106SyncColecao !== 'function') return;
+      if (!novas || !Object.keys(novas).length) return true;
+      if (typeof R106_COLECOES === 'undefined' || typeof r106GetColecao !== 'function' || typeof r106SyncColecao !== 'function') return false;
       if (typeof r106DetectarModos === 'function') await r106DetectarModos();
       for (var k in novas) {
         var cfg = R106_COLECOES.filter(function (c) { return c.chave === k; })[0];
-        if (!cfg) continue;
+        if (!cfg) return false;
         var u = setStr(await r106GetColecao(cfg));
         setStr(bancoDados[k]).forEach(function (v) { u.add(v); });
         var arr = Array.from(u);
         await r106SyncColecao(cfg, arr);
         bancoDados[k] = arr;
       }
-    } catch (e) { console.warn('FAST: lápides sobem na próxima sincronização completa', e); }
+      return true;
+    } catch (e) { console.warn('FAST: lápides sobem na próxima sincronização completa', e); return false; }
   }
 
   /* ---------------- fila única: envio rápido e sincronização completa ---------------- */
@@ -950,6 +952,7 @@
     var novas = lapNovas();
     try {
       await syncRotas(); await syncDespesas(); await syncSequencias();
+      if (novas && !(await subirLapides(novas))) throw new Error('Não foi possível confirmar o envio das exclusões pendentes');
       salvarBase(); W.__f67UltimoEnvio = inicio; W.__fastSyncFim = Date.now();
       DIAG.envio = Date.now(); if (DIAG.erro && Date.now() - DIAG.erroEm > 2000) DIAG.erro = '';
       if (novas) {
@@ -957,7 +960,6 @@
         gravarLocal();
       }
       if (W.__f68Enviados > 0 || novas) avisarOutros(novas);
-      if (novas) subirLapides(novas);
       try { if (typeof atualizarStatusSync === 'function') atualizarStatusSync('ok', 'Sincronizado ✓ (Supabase)'); } catch (e) {}
       return true;
     } catch (e) {
@@ -982,10 +984,13 @@
     var inicioSync = Date.now();
     try { await f(); okSync = true; DIAG.baixou = Date.now(); if (DIAG.erro && DIAG.erroEm < inicioSync) DIAG.erro = ''; } catch (e) { console.warn('FAST sync:', e); falha('Sincronização: ' + (e && e.message || e)); }
     finally { W.__f68Pesada_on = false; W.__f68Leve = false; W.__fastSyncFim = Date.now(); }
+    var lapidesOk = !novas || await subirLapides(novas);
+    if (!lapidesOk) falha('Sincronização: exclusões pendentes não foram confirmadas na nuvem');
+    okSync = okSync && lapidesOk;
     if (okSync) { reconciliarFotos(); recuperarValores(); }
     if (okSync && !W.__f68LeveUltima) colHash = hashColecoes();   // só a completa sincroniza essas listas
     if (okSync && !W.__f68LeveUltima) lapConh = lapAtual();          // completa: lápides já unidas com a nuvem
-    if (novas) { subirLapides(novas); LAPS.forEach(function (k) { (novas[k] || []).forEach(function (v) { if (lapConh) lapConh[k].add(String(v)); }); }); }
+    if (novas && lapidesOk) { LAPS.forEach(function (k) { (novas[k] || []).forEach(function (v) { if (lapConh) lapConh[k].add(String(v)); }); }); }
     // avisa os outros só se havia mudança DESTE aparelho (evita pingue-pongue)
     if (!remota && pedirPesada && okSync) avisarOutros(novas, true);
     else if (!remota && (W.__f68Enviados > 0 || novas)) avisarOutros(novas);
