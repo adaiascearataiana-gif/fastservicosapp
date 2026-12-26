@@ -6,7 +6,9 @@ import {
   paginaSegura,
   NaoAutorizado,
   FalhaValidacaoAcesso,
+  AcessoNegado,
   validarAcessoSupabase,
+  validarPermissaoSupabase,
   filtroQuery,
 } from "../src/lib/supabase.ts";
 
@@ -241,4 +243,56 @@ test("catálogo de permissões por papel tem RLS e não concede escrita", () => 
   assert.match(sqlPermissoes, /revoke all on public\.fast_role_permissions from anon, authenticated/);
   assert.match(sqlPermissoes, /grant select on public\.fast_role_permissions to authenticated/);
   assert.doesNotMatch(sqlPermissoes, /grant (insert|update|delete|all) on public\.fast_role_permissions to authenticated/i);
+});
+
+
+test("validarPermissaoSupabase consulta módulo e ação no servidor", async () => {
+  const originalFetch = globalThis.fetch;
+  let chamada;
+  globalThis.fetch = async (url, init) => {
+    chamada = { url: String(url), init };
+    return new Response("true", { status: 200 });
+  };
+  try {
+    await validarPermissaoSupabase("token-teste", "logistica", "view");
+    assert.match(chamada.url, /\/rpc\/fast_has_permission$/);
+    assert.equal(chamada.init.method, "POST");
+    assert.equal(chamada.init.cache, "no-store");
+    assert.deepEqual(JSON.parse(chamada.init.body), { p_module: "logistica", p_action: "view" });
+    assert.equal(new Headers(chamada.init.headers).get("Authorization"), "Bearer token-teste");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarPermissaoSupabase nega por padrão quando RPC retorna false", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("false", { status: 200 });
+  try {
+    await assert.rejects(validarPermissaoSupabase("token-teste", "financeiro", "view"), AcessoNegado);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("validarPermissaoSupabase não encerra sessão em falha 403 ou 5xx", async () => {
+  const originalFetch = globalThis.fetch;
+  for (const status of [403, 500, 503]) {
+    globalThis.fetch = async () => new Response("{}", { status });
+    await assert.rejects(
+      validarPermissaoSupabase("token-teste", "rh", "view"),
+      FalhaValidacaoAcesso,
+    );
+  }
+  globalThis.fetch = originalFetch;
+});
+
+test("validarPermissaoSupabase trata 401 como sessão inválida", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{}", { status: 401 });
+  try {
+    await assert.rejects(validarPermissaoSupabase("token-expirado", "rh", "view"), NaoAutorizado);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
