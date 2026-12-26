@@ -59,7 +59,7 @@ test("sincronizarAgora retorna sucesso somente após envio confirmado", () => {
 });
 
 test("restauração de backup retorna confirmação real do envio à nuvem", () => {
-  const restore = indexSource.match(/if \(restaurandoBackup\) \{([\\s\\S]*?)\n        \} else \{/);
+  const restore = indexSource.match(/if \(restaurandoBackup\) \{([\s\S]*?)\n        \} else \{/);
   assert.ok(restore, "ramo de restauração de backup precisa existir");
   assert.match(restore[1], /const ok = await enviarParaNuvem\(\)/);
   assert.match(restore[1], /return ok === true;/);
