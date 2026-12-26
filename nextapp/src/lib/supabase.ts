@@ -201,7 +201,8 @@ export async function listarRotas(token: string, f: Filtros, pagina: number) {
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
-  if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
+  if (r.status === 401) throw new NaoAutorizado();
+  if (r.status === 403) throw new FalhaValidacaoAcesso("O Supabase recusou a consulta por privilégio ou configuração.");
   if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
   const total = Number((r.headers.get("content-range") ?? "").split("/")[1]) || 0;
   const linhas = (await r.json()) as Rota[];
@@ -223,7 +224,8 @@ export async function totais(token: string, f: Filtros) {
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     });
-    if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
+    if (r.status === 401) throw new NaoAutorizado();
+  if (r.status === 403) throw new FalhaValidacaoAcesso("O Supabase recusou a consulta por privilégio ou configuração.");
     if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
     const rows = (await r.json()) as { valor: number; status: string }[];
     for (const x of rows) {
@@ -256,7 +258,8 @@ export async function listarPendentes(token: string) {
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
     });
-    if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
+    if (r.status === 401) throw new NaoAutorizado();
+  if (r.status === 403) throw new FalhaValidacaoAcesso("O Supabase recusou a consulta por privilégio ou configuração.");
     if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
     const pagina = (await r.json()) as Rota[];
     todas.push(...pagina);
@@ -284,7 +287,8 @@ async function get(token: string, caminho: string, extra?: Record<string, string
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
   });
-  if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
+  if (r.status === 401) throw new NaoAutorizado();
+  if (r.status === 403) throw new FalhaValidacaoAcesso("O Supabase recusou a consulta por privilégio ou configuração.");
   if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
   return r;
 }
