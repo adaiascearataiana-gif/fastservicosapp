@@ -49,3 +49,28 @@ A correção deve qualificar explicitamente referências a tabelas/funções e u
 O Security Advisor também apontou proteção contra senhas vazadas desativada. É uma configuração de Auth que deve ser habilitada e testada em ambiente controlado, considerando o fluxo atual de redefinição de senha.
 
 **Nenhuma ACL, função, trigger, política ou configuração Auth foi modificada durante esta revisão.**
+
+
+## Revisão adicional dos corpos das funções (read-only, 25/12/2026)
+
+Foram consultadas as definições com `pg_get_functiondef`; nenhuma função foi substituída.
+
+| Função | Security definer | search_path | Comportamento confirmado |
+|---|---:|---|---|
+| `cliente_lugares()` | Sim | public | Retorna todos os destinos não vazios com endereço/bairro, ordenados; chamada pelo Portal Cliente. |
+| `cliente_atualizar_dados(...)` | Sim | public | Exige `auth.uid()` e e-mail JWT; atualiza cadastro do usuário e mescla dados em `clientes` pelo e-mail. |
+| `fast_autorizado()` | Sim | public | Verifica sessão autenticada e e-mail presente em `fast_usuarios_autorizados`. |
+| `fast_eh_admin()` | Sim | public | Verifica e-mail JWT em `suporte_admins`. |
+| `fast_registrar_apagado()` | Sim | public | Trigger que registra tombstone em `fast_apagados` e remove tombstones com mais de 45 dias. |
+| `rastrear(text)` | Sim | public | Procura código em `rotas`/ `sequencias_itens` e devolve status, origem/destino, datas e primeiro nome do motorista. |
+
+### Pontos para hardening sem quebrar compatibilidade
+
+- Todas as funções listadas são SECURITY DEFINER com `search_path=public`. A revisão de segurança deve qualificar objetos e usar caminho seguro (preferencialmente vazio com referências totalmente qualificadas) antes de alterar configuração.
+- `cliente_lugares()` tem uma finalidade pública de catálogo, mas precisa retornar apenas os campos necessários; manter a consulta explícita a `public.destinos`.
+- `cliente_atualizar_dados` tem verificação de identidade no corpo e atualiza duas fontes (cadastro e registro legado). O corte de EXECUTE para anon é coerente com o fluxo observado, mas deve ser testado com cliente autenticado.
+- `fast_autorizado()` e `fast_eh_admin()` são funções de decisão de acesso e precisam ter EXECUTE limitado; a identidade é derivada do JWT, não de parâmetros controlados pelo navegador.
+- `fast_registrar_apagado()` depende de execução pelo trigger e não de chamada do cliente. A revogação de EXECUTE direto precisa ser testada em homologação para garantir que o trigger continue gravando tombstones.
+- `rastrear(text)` é deliberadamente público. Preservar o fluxo, mas avaliar entropia/limite de tentativas do código e minimizar campos de retorno. Não remover sem substituir o rastreamento público do cliente.
+
+**Estado:** inventário dos corpos concluído; hardening continua apenas como proposta. Não foram alteradas funções, ACLs, triggers ou políticas.
