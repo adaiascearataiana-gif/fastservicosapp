@@ -121,3 +121,21 @@ A leitura do código completo de `motorista-admin.js` confirmou dois pontos adic
 - Antes de definir a mutação no novo painel, ainda é necessário rastrear o contrato de sincronização real (`salvarStorage()`, `sincronizarAgora()` e a tabela/coluna de persistência). A leitura atual não autoriza presumir que a tabela `motoristas` seja a fonte canônica do cadastro administrativo.
 
 **Estado:** achados de código documentados; nenhuma alteração funcional, de banco ou de configuração foi aplicada.
+
+
+## Contrato de persistência legado — confirmação adicional — 26/12/2026
+
+A inspeção de `fast-4067.js` e dos testes `scripts/audit-data-safety.js` confirmou que o salvamento legado tem mais de uma camada:
+
+- `salvarStorage()` faz gravação local síncrona em `localStorage`, mantém espelho IndexedDB e incrementa `fastMutationRevision` (contrato também verificado pelo teste de auditoria).
+- Um wrapper de sincronização observa `salvarStorage()` e agenda um push para a nuvem após aproximadamente 300 ms; há uma tentativa de recuperação/sincronização se a fila não confirmar o envio.
+- A sincronização pesada inclui a coleção `motoristas` e as coleções de clientes, destinos, RH e despesas empresariais; o comentário do módulo indica intervalo de referência de 10 minutos para sincronização pesada.
+- O módulo de coleções mapeia explicitamente `motoristas: 'motoristas'` e aplica merge em três vias para preservar edições concorrentes entre aparelhos.
+
+### Consequência para a ação de aprovação
+
+O handler atual chama `salvarStorage()` e `sincronizarAgora()` sem aguardar a confirmação da sincronização; em seguida atualiza a interface e mostra toast de sucesso. Portanto, o toast atual comprova apenas a alteração local, não que o estado foi persistido na nuvem. A notificação de e-mail também é disparada sem aguardar confirmação da gravação.
+
+A migração deve separar os estados **salvo localmente**, **sincronizando** e **confirmado pelo servidor**. O novo fluxo só deve informar aprovação concluída após a mutação remota confirmar; a notificação deve ocorrer depois dessa confirmação e ser idempotente. A estratégia final de gravação precisa considerar o contrato da coleção legada e a migração de dados, em vez de criar uma segunda fonte de verdade.
+
+**Estado:** contrato de sincronização inspecionado em código e testes; nenhuma mutação de dados ou alteração funcional aplicada nesta etapa.
