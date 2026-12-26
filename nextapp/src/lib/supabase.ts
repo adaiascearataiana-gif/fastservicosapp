@@ -89,6 +89,48 @@ export async function validarPermissaoSupabase(
   if (permitido !== true) throw new AcessoNegado();
 }
 
+
+// Renova a sessão no servidor usando rotação de refresh token do Supabase Auth.
+// Respostas 400/401 significam refresh inválido; falhas de rede/5xx são temporárias.
+export async function renovarSessaoSupabase(
+  refreshToken: string,
+): Promise<SessaoSupabase | { erro: "invalido" | "temporario"; status?: number }> {
+  try {
+    const r = await fetch(`${RAIZ}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: { apikey: KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (r.status === 400 || r.status === 401) {
+      return { erro: "invalido", status: r.status };
+    }
+    if (!r.ok) return { erro: "temporario", status: r.status };
+
+    const j = (await r.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+    };
+    if (
+      !j.access_token ||
+      !j.refresh_token ||
+      !Number.isFinite(j.expires_in) ||
+      Number(j.expires_in) <= 0
+    ) {
+      return { erro: "temporario", status: 502 };
+    }
+    return {
+      token: j.access_token,
+      refreshToken: j.refresh_token,
+      expiraEm: Number(j.expires_in),
+    };
+  } catch {
+    return { erro: "temporario" };
+  }
+}
+
 export async function validarAcessoSupabase(token: string): Promise<void> {
   let usuario: Response;
   try {
@@ -137,10 +179,16 @@ function headers(token: string, extra?: Record<string, string>) {
 // Login com e-mail e senha (mesmo usuário do app FAST). Só roda no servidor.
 // Devolve o token ou um código de erro: "cred" (e-mail/senha), "limite" (muitas
 // tentativas), "servidor" (Supabase fora do ar / cota) ou "rede".
+export type SessaoSupabase = {
+  token: string;
+  refreshToken: string;
+  expiraEm: number;
+};
+
 export async function entrarSupabase(
   email: string,
   senha: string,
-): Promise<{ token: string; expiraEm: number } | { erro: string; status?: number }> {
+): Promise<SessaoSupabase | { erro: string; status?: number }> {
   try {
     const r = await fetch(`${RAIZ}/auth/v1/token?grant_type=password`, {
       method: "POST",
@@ -150,7 +198,14 @@ export async function entrarSupabase(
       signal: AbortSignal.timeout(10000),
     });
     if (r.ok) {
-      const j = (await r.json()) as { access_token: string; expires_in: number };
+      const j = (await r.json()) as {
+        access_token: string;
+        refresh_token?: string;
+        expires_in: number;
+      };
+      if (!j.access_token || !j.refresh_token || !Number.isFinite(j.expires_in)) {
+        return { erro: "servidor", status: 502 };
+      }
 
       // A autenticação do Supabase não basta para liberar o painel interno.
       // Exige também que o e-mail esteja na lista FAST de usuários autorizados.
@@ -165,7 +220,11 @@ export async function entrarSupabase(
       const permitido = (await autorizacao.json()) as boolean;
       if (permitido !== true) return { erro: "nao_autorizado" };
 
-      return { token: j.access_token, expiraEm: j.expires_in };
+      return {
+        token: j.access_token,
+        refreshToken: j.refresh_token,
+        expiraEm: j.expires_in,
+      };
     }
     if (r.status === 400 || r.status === 401 || r.status === 422)
       return { erro: "cred", status: r.status };
