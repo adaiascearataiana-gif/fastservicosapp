@@ -601,3 +601,20 @@ A semântica oficial diferencia credencial inválida de privilégio insuficiente
 - Foram acrescentados dois testes cobrindo 401 e 403 nas consultas de dados. A suíte passa a conter 26 testes.
 - GitHub Actions #88 aprovou o commit `1f82c5c72be2d98f8520847b5aff4177f2cda69b`: instalação, TypeScript, 26 testes, ESLint e build concluídos com sucesso. Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51868988643.
 - Nenhuma configuração ou policy do Supabase foi alterada.
+
+
+## 30. Renovação server-side da sessão Supabase
+
+- O login agora exige que o Supabase Auth devolva `access_token`, `refresh_token` e `expires_in`; resposta incompleta não cria uma sessão parcial.
+- `fast_refresh` é armazenado em cookie `HttpOnly`, `SameSite=Lax`, `Secure` em produção e `Path=/`, separado do cookie de acesso.
+- `fast_expira_em` registra a expiração absoluta para que o proxy não renove em toda navegação.
+- `src/proxy.ts` protege as páginas de relatório, pendências, despesas e clientes. Quando o token está próximo de expirar, chama `renovarSessaoSupabase` no servidor e grava os tokens rotacionados nos cookies.
+- Refresh inválido (HTTP 400/401) encerra os cookies e redireciona ao login. Falhas temporárias (rede/5xx) não apagam a sessão.
+- Logout tenta revogar a sessão usando o access token e limpa os três cookies, mesmo se a revogação remota falhar.
+- A função de renovação exige o novo `refresh_token` retornado pelo Auth; não reutiliza silenciosamente o token antigo quando a rotação não veio.
+
+### Testes e limites
+
+O arquivo `nextapp/tests/refresh.test.mjs` cobre sucesso com rotação, refresh revogado, falha temporária e resposta incompleta. Esses testes unitários não substituem teste de integração com projeto Supabase isolado, especialmente para confirmar as regras de reutilização/rotação de refresh tokens configuradas no projeto.
+
+A renovação foi adicionada à branch, mas ainda depende da execução CI e de validação end-to-end em prévia. Sessões antigas sem cookie `fast_refresh` permanecem compatíveis até que o access token expire; depois disso será necessário entrar novamente. Nenhuma configuração ou sessão de produção foi alterada.
