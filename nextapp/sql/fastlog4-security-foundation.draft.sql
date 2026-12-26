@@ -9,7 +9,7 @@ create table if not exists public.fast_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null,
   email text not null,
-  role text not null default 'operator'
+  role text not null default 'operations'
     check (role in ('owner','admin','operations','finance','hr','driver','client','support')),
   active boolean not null default true,
   -- Papel original preservado sem colapsar entregador e motorista.
