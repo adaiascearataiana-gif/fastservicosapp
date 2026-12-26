@@ -6,6 +6,7 @@ const syncSource = readFileSync(
   new URL("../../fast-4067.js", import.meta.url),
   "utf8",
 );
+const indexSource = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 const queue = syncSource.match(/async function bomba\(\) \{([\s\S]*?)\n  \}\n  async function empurrar/);
 
 test("falha do envio rápido permanece falha após fallback completo bem-sucedido", () => {
@@ -46,4 +47,13 @@ test("falha ao enviar exclusões não é marcada como sincronizada", () => {
   assert.ok(complete, "sincronização completa precisa existir");
   assert.match(complete[1], /await subirLapides\(novas\)/);
   assert.match(complete[1], /okSync = okSync && lapidesOk/);
+});
+
+
+test("sincronizarAgora retorna sucesso somente após envio confirmado", () => {
+  const sync = indexSource.match(/async function sincronizarAgora\(\) \{([\s\S]*?)\n    \}\n\n    \/\//);
+  assert.ok(sync, "sincronizarAgora precisa existir");
+  assert.match(sync[1], /return ok === true;/);
+  assert.match(sync[1], /return false;/);
+  assert.match(sync[1], /if \(syncEmAndamento\) return false;/);
 });
