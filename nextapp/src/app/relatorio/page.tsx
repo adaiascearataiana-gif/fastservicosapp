@@ -112,25 +112,26 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
   );
 }
 
-export default function Page({ searchParams }: { searchParams: SP }) {
+export default async function Page({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
   return (
     <main className="rel">
       <h1>Relatório de rotas <small>somente leitura</small></h1>
       <Menu />
       <form method="get" action="/relatorio" className="filtros">
-        <input name="cliente" placeholder="Cliente" />
-        <select name="status" defaultValue="">
+        <input name="cliente" placeholder="Cliente" aria-label="Filtrar por cliente" defaultValue={um(sp.cliente)} />
+        <select name="status" aria-label="Filtrar por situação do pagamento" defaultValue={um(sp.status)}>
           <option value="">Pagamento: todos</option>
           <option value="Pendente">Pendente</option>
           <option value="Recebido">Recebido</option>
         </select>
-        <select name="exec" defaultValue="">
+        <select name="exec" aria-label="Filtrar por situação da rota" defaultValue={um(sp.exec)}>
           <option value="">Execução: todas</option>
           <option value="EM ROTA">Em rota</option>
           <option value="CONCLUÍDA">Concluída</option>
         </select>
-        <label>De <input type="date" name="ini" /></label>
-        <label>Até <input type="date" name="fim" /></label>
+        <label>De <input type="date" name="ini" aria-label="Data inicial" defaultValue={um(sp.ini)} /></label>
+        <label>Até <input type="date" name="fim" aria-label="Data final" defaultValue={um(sp.fim)} /></label>
         <button type="submit">Filtrar</button>
         <Link href="/relatorio">Limpar</Link>
         <Link href="/pendentes">Pendentes</Link>
