@@ -9,6 +9,7 @@ import {
   AcessoNegado,
   validarAcessoSupabase,
   validarPermissaoSupabase,
+  listarClientes,
   filtroQuery,
 } from "../src/lib/supabase.ts";
 
@@ -295,6 +296,33 @@ test("validarPermissaoSupabase trata 401 como sessão inválida", async () => {
   globalThis.fetch = async () => new Response("{}", { status: 401 });
   try {
     await assert.rejects(validarPermissaoSupabase("token-expirado", "rh", "view"), NaoAutorizado);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("consultas de dados não confundem HTTP 403 com sessão expirada", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("{}", { status: 403 });
+    await assert.rejects(
+      listarClientes("token-teste", "", 1),
+      FalhaValidacaoAcesso,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("consultas de dados tratam HTTP 401 como sessão inválida", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("{}", { status: 401 });
+    await assert.rejects(
+      listarClientes("token-expirado", "", 1),
+      NaoAutorizado,
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }
