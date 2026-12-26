@@ -148,7 +148,9 @@ as $$
     where p.user_id = (select auth.uid())
       and p.active = true
       and (
-        p.role in ('owner','admin')
+        -- Owner/admin recebem leitura geral; ações de mutação exigem
+        -- permissão explícita, mesmo para perfis administrativos.
+        (p_action = 'view' and p.role in ('owner','admin'))
         or coalesce(
           (
             select a.allowed
