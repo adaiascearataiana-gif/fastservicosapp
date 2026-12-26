@@ -590,5 +590,5 @@ A semântica oficial diferencia credencial inválida de privilégio insuficiente
 - O catálogo de papéis tem RLS e não recebe permissões de INSERT/UPDATE/DELETE para o cliente autenticado.
 - Foi criado o helper server-side `validarPermissaoSupabase(token, modulo, acao)`, tipado para os sete módulos e ação `view`. Ele distingue sessão inválida (401), permissão negada (RPC false) e falha de serviço/configuração (403/5xx/rede).
 - O helper ainda **não está ligado às páginas**. A autorização geral existente continua em vigor até que o RPC e o SQL sejam aplicados e homologados em ambiente isolado.
-- A suíte ganhou sete verificações relacionadas ao contrato SQL e ao helper; total esperado: 24 testes. A CI desta alteração ainda está pendente na execução #82: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51868879236
+- A suíte ganhou sete verificações relacionadas ao contrato SQL e ao helper; total: 24 testes. GitHub Actions #81 aprovou o commit `156ee9af753c2429cf334cd4c57756c5bbffb3aa`: instalação, TypeScript, 24 testes, ESLint e build concluídos com sucesso. Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51868874650. A execução #82 foi cancelada por uma execução posterior concorrente; não representa falha de código.
 - O SQL é rascunho não aplicado; nenhuma alteração no Supabase foi realizada.
