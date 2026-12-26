@@ -99,6 +99,7 @@ create index if not exists fast_audit_logs_actor_idx
 
 alter table public.fast_profiles enable row level security;
 alter table public.fast_permissions enable row level security;
+alter table public.fast_role_permissions enable row level security;
 alter table public.fast_audit_logs enable row level security;
 
 -- SECURITY DEFINER com search_path fixo evita resolução insegura de objetos.
