@@ -74,3 +74,33 @@ Foram consultadas as definições com `pg_get_functiondef`; nenhuma função foi
 - `rastrear(text)` é deliberadamente público. Preservar o fluxo, mas avaliar entropia/limite de tentativas do código e minimizar campos de retorno. Não remover sem substituir o rastreamento público do cliente.
 
 **Estado:** inventário dos corpos concluído; hardening continua apenas como proposta. Não foram alteradas funções, ACLs, triggers ou políticas.
+
+## Revisão do fluxo administrativo do FAST Motorista — 26/12/2026
+
+Inspeção read-only de `motorista-admin.js`, `supabase/functions/motorista-status-email/index.ts` e do contrato documentado de `motoristas`/`motorista_acessos`.
+
+### Comportamento legado confirmado
+
+- A lista administrativa é montada a partir de `bancoDados.motoristas`, filtrando registros com `origem === 'FAST Motorista'` ou `aprovacaoStatus`.
+- O cartão exibe nome, CPF, CNH/categoria, placa/veículo, contato, documentos e motivo de negativa.
+- Os estados usados são cadastro novo, em processo de aprovação, aprovado e negado.
+- A ação administrativa altera o objeto local, chama `salvarStorage()`, tenta `sincronizarAgora()`, atualiza a interface e dispara aviso por e-mail.
+- O fluxo de aprovação não deve ser migrado como um simples CRUD de `motoristas`: ele possui sincronização, efeito de status e notificação externa.
+
+### Risco crítico na notificação
+
+O arquivo `supabase/functions/motorista-status-email/index.ts` aceita POST sem validar JWT, identidade administrativa ou autorização FAST. Também responde com CORS `*` e permite que o solicitante informe destinatário, nome, status e motivo; a função usa a chave Brevo do servidor para enviar a mensagem. Não foi identificado rate limit ou validação de domínio/destinatário no código inspecionado.
+
+**Impacto:** a função pode ser abusada como relay de e-mail, inclusive para disparos não autorizados usando a infraestrutura da empresa. Isso é um risco de abuso, não evidência de que tenha ocorrido exploração.
+
+### Bloqueios antes da migração
+
+1. Não chamar essa Edge Function a partir de uma nova interface até que a identidade do solicitante seja validada no servidor e a permissão administrativa seja verificada.
+2. Validar no servidor os estados permitidos e buscar e-mail/nome do cadastro persistido; não aceitar destinatário arbitrário enviado pelo navegador.
+3. Adicionar limites de frequência, validação de payload e respostas que não exponham detalhes internos do provedor.
+4. Testar envio aprovado/negado/análise, duplicidade, falha do provedor e reenvio idempotente em ambiente isolado.
+5. Confirmar como `salvarStorage()` e `sincronizarAgora()` persistem os estados no backend antes de criar qualquer mutação no Next.js.
+6. Preservar os documentos e seus caminhos; o bucket `motorista-documentos` ainda precisa ser confirmado/provisionado em homologação.
+
+**Estado:** apenas documentação e inspeção de código. Nenhuma função, policy, bucket, dado ou configuração foi alterada.
+
