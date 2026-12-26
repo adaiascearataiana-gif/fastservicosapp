@@ -14859,6 +14859,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           }
           if (typeof renderizar === 'function') renderizar();
           if (typeof carregarSequenciaDia === 'function') carregarSequenciaDia();
+          return ok === true;
         } else {
         // 1. Baixar dados da nuvem
         const dadosNuvem = await baixarDaNuvem();
