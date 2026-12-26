@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   dataOk,
   paginaSegura,
@@ -216,4 +217,28 @@ test("filtroQuery ignora datas impossíveis e mantém datas válidas", () => {
   const query = filtroQuery(filtros).join("&");
   assert.equal(query.includes("data=gte."), false);
   assert.equal(query.includes("data=lte.2026-12-25"), true);
+});
+
+
+const sqlPermissoes = readFileSync(new URL("../sql/fastlog4-security-foundation.draft.sql", import.meta.url), "utf8");
+
+test("matriz SQL preserva os cinco papéis legados como valores distintos", () => {
+  for (const role of ["administrador", "financeiro", "atendimento", "entregador", "motorista"]) {
+    assert.match(sqlPermissoes, new RegExp("'" + role + "'"));
+  }
+  assert.match(sqlPermissoes, /legacy_role text null/);
+  assert.match(sqlPermissoes, /legacy_role in \('administrador','financeiro','atendimento','entregador','motorista'\)/);
+});
+
+test("permissões individuais explícitas prevalecem sobre o padrão do papel", () => {
+  assert.match(sqlPermissoes, /select a\.allowed[\s\S]*?from public\.fast_permissions a[\s\S]*?select rp\.allowed[\s\S]*?from public\.fast_role_permissions rp[\s\S]*?false/s);
+  assert.match(sqlPermissoes, /on conflict \(legacy_role, module, action\) do update/);
+});
+
+test("catálogo de permissões por papel tem RLS e não concede escrita", () => {
+  assert.match(sqlPermissoes, /alter table public\.fast_role_permissions enable row level security/);
+  assert.match(sqlPermissoes, /create policy fast_role_permissions_read_admin[\s\S]*?for select to authenticated/);
+  assert.match(sqlPermissoes, /revoke all on public\.fast_role_permissions from anon, authenticated/);
+  assert.match(sqlPermissoes, /grant select on public\.fast_role_permissions to authenticated/);
+  assert.doesNotMatch(sqlPermissoes, /grant (insert|update|delete|all) on public\.fast_role_permissions to authenticated/i);
 });
