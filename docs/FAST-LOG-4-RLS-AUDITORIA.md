@@ -60,3 +60,28 @@ A presença de políticas abertas é um risco de exposição e alteração indev
 ## Estado
 
 Nenhuma policy foi alterada. Este documento é uma fotografia das políticas consultadas e deve ser atualizado após cada rodada de homologação.
+
+
+## Buckets e políticas do Supabase Storage
+
+Consulta somente leitura confirmou dois buckets públicos, sem limite de tamanho nem lista de MIME types configurada:
+
+| Bucket | Público | Observação |
+|---|---:|---|
+| `rotas-fotos` | Sim | Fotos operacionais de rotas |
+| `suporte` | Sim | Anexos do suporte |
+
+Políticas observadas em `storage.objects`:
+
+| Política | Bucket | Operação | Papel | Restrição |
+|---|---|---|---|---|
+| `rotas_fotos_leitura_publica` | rotas-fotos | SELECT | public | apenas bucket_id |
+| `rotas_fotos_upload_anon` | rotas-fotos | INSERT | anon, authenticated | apenas bucket_id |
+| `rotas_fotos_update_anon` | rotas-fotos | UPDATE | anon, authenticated | apenas bucket_id |
+| `rotas_fotos_delete_anon` | rotas-fotos | DELETE | anon, authenticated | apenas bucket_id |
+| `suporte_envia` | suporte | INSERT | anon, authenticated | apenas bucket_id |
+| `suporte_le` | suporte | SELECT | anon, authenticated | apenas bucket_id |
+
+Isso permite operações sem escopo por usuário/pasta dentro do bucket; em `rotas-fotos`, leitura também é pública. A política de suporte autoriza leitura e envio para qualquer objeto no bucket conforme o predicado atual. Isso não prova abuso, mas exige revisar confidencialidade de anexos e integridade das fotos.
+
+**Não alterado:** buckets continuam públicos e policies permanecem como estavam. Antes de restringir, mapear os caminhos atuais de upload/download, referências em `fotos_refs`, Google Drive, tombstones, app Cliente/Motorista e suporte; depois testar URL pública, signed URL, upsert, exclusão e recuperação. Para `rotas-fotos`, considerar separar leitura por assinatura/escopo e upload/delete autenticados com caminho associado à rota. Para `suporte`, usar chave de chamado/autorizações do ticket e não conceder listagem genérica.
