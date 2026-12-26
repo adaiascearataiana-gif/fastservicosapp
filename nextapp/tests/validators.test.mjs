@@ -327,3 +327,10 @@ test("consultas de dados tratam HTTP 401 como sessão inválida", async () => {
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("vínculos de perfil usam chaves e tipos confirmados no Supabase", () => {
+  assert.match(sqlPermissoes, /employee_id uuid null references public\.funcionarios\(id\) on delete set null/);
+  assert.match(sqlPermissoes, /driver_id bigint null references public\.motoristas\(id\) on delete set null/);
+  assert.match(sqlPermissoes, /customer_id bigint null references public\.clientes\(id\) on delete set null/);
+});
