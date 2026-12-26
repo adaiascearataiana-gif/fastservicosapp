@@ -65,15 +65,16 @@ async function Lista({ searchParams }: { searchParams: SP }) {
   );
 }
 
-export default function Page({ searchParams }: { searchParams: SP }) {
+export default async function Page({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
   return (
     <main className="rel">
       <h1>Despesas <small>somente leitura</small></h1>
       <Menu />
       <form method="get" action="/despesas" className="filtros">
-        <input name="busca" placeholder="Descrição, categoria ou local" />
-        <label>De <input type="date" name="ini" /></label>
-        <label>Até <input type="date" name="fim" /></label>
+        <input name="busca" placeholder="Descrição, categoria ou local" aria-label="Buscar despesas" defaultValue={um(sp.busca)} />
+        <label>De <input type="date" name="ini" aria-label="Data inicial" defaultValue={um(sp.ini)} /></label>
+        <label>Até <input type="date" name="fim" aria-label="Data final" defaultValue={um(sp.fim)} /></label>
         <button type="submit">Filtrar</button>
         <Link href="/despesas">Limpar</Link>
       </form>
