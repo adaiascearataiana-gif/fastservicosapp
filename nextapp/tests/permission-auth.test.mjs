@@ -40,7 +40,7 @@ test("permissão FAST falha fechada para resposta que não seja boolean true", a
   try {
     await assert.rejects(
       validarPermissaoSupabase("token-teste", "financeiro", "view"),
-      FalhaValidacaoAcesso,
+      AcessoNegado,
     );
   } finally {
     globalThis.fetch = originalFetch;
