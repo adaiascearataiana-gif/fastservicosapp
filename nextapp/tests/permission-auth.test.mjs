@@ -60,6 +60,32 @@ test("permissão FAST trata HTTP 401 como sessão inválida", async () => {
   }
 });
 
+test("permissão FAST falha fechada para JSON malformado", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = chamada(new Response("não-json", { status: 200 }));
+  try {
+    await assert.rejects(
+      validarPermissaoSupabase("token-teste", "financeiro", "view"),
+      FalhaValidacaoAcesso,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("permissão FAST trata HTTP 5xx como falha de validação", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = chamada(new Response("{}", { status: 503 }));
+  try {
+    await assert.rejects(
+      validarPermissaoSupabase("token-teste", "financeiro", "view"),
+      FalhaValidacaoAcesso,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("permissão FAST preserva sessão em HTTP 403", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = chamada(new Response("{}", { status: 403 }));
