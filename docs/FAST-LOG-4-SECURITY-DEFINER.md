@@ -139,3 +139,15 @@ O handler atual chama `salvarStorage()` e `sincronizarAgora()` sem aguardar a co
 A migração deve separar os estados **salvo localmente**, **sincronizando** e **confirmado pelo servidor**. O novo fluxo só deve informar aprovação concluída após a mutação remota confirmar; a notificação deve ocorrer depois dessa confirmação e ser idempotente. A estratégia final de gravação precisa considerar o contrato da coleção legada e a migração de dados, em vez de criar uma segunda fonte de verdade.
 
 **Estado:** contrato de sincronização inspecionado em código e testes; nenhuma mutação de dados ou alteração funcional aplicada nesta etapa.
+
+
+## Correção incremental da notificação do Motorista — 26/12/2026
+
+- A Edge Function passou a exigir JWT válido e consulta a RPC legada existente `public.fast_eh_admin()`, cuja verificação deriva a identidade do JWT e consulta `support_admins`. Se a RPC não responder ou não retornar boolean `true`, o envio é negado.
+- CORS deixou de aceitar `*`; origens de navegador dependem da variável `FAST_ALLOWED_ORIGINS` (lista separada por vírgulas). Sem configuração, chamadas cross-origin são negadas por padrão.
+- Payload, tamanho, e-mail, status e conteúdo HTML são validados/sanitizados; respostas não propagam mensagens internas da Brevo.
+- O código legado envia os status literais `Motorista aprovado` e `Motorista negado`. A Edge Function foi ajustada para aceitá-los, além dos estados equivalentes antigos, evitando rejeição silenciosa por divergência de nomenclatura.
+- O chamador administrativo agora verifica `response.ok` e registra falha de notificação em vez de tratar qualquer resposta HTTP como envio bem-sucedido.
+- **Pendências antes de ativar:** configurar e validar `FAST_ALLOWED_ORIGINS`; limitar taxa com mecanismo durável; resolver e-mail/nome a partir do cadastro persistido (o payload ainda contém destinatário informado pelo painel); testar integração em homologação; confirmar o resultado da sincronização antes de apresentar aprovação como persistida.
+- A RPC administrativa é uma dependência real do legado; não depende do rascunho `fast_profiles`/ `fast_is_admin`, que permanece não aplicado.
+- Nenhum deploy, alteração de variável, gravação de banco ou mudança de configuração foi executado.
