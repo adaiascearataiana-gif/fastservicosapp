@@ -618,3 +618,21 @@ A semântica oficial diferencia credencial inválida de privilégio insuficiente
 O arquivo `nextapp/tests/refresh.test.mjs` cobre sucesso com rotação, refresh revogado, falha temporária e resposta incompleta. Esses testes unitários não substituem teste de integração com projeto Supabase isolado, especialmente para confirmar as regras de reutilização/rotação de refresh tokens configuradas no projeto.
 
 A renovação foi adicionada à branch, mas ainda depende da execução CI e de validação end-to-end em prévia. Sessões antigas sem cookie `fast_refresh` permanecem compatíveis até que o access token expire; depois disso será necessário entrar novamente. Nenhuma configuração ou sessão de produção foi alterada.
+
+
+## 31. Inventário real do Supabase e vínculos de identidade
+
+Foi feita uma consulta somente leitura ao projeto ativo `fastservicos` (PostgreSQL 17.6.1.165). O inventário confirma as tabelas e contagens documentadas em `docs/FAST-LOG-4-SUPABASE-INVENTARIO.md`.
+
+Confirmações relevantes:
+- `funcionarios.id` é UUID; `usuarios_permissoes.funcionario_id` também é UUID e já possui FK para `funcionarios.id`.
+- `motoristas.id` e `clientes.id` são bigint; `rh` é uma coleção separada, com `id bigint` e `dados jsonb`.
+- `usuarios_permissoes` existia, com colunas `modulo`, `permissao` e `ativo`, mas tinha zero linhas no snapshot consultado.
+- `rotas`, `despesas`, `sequencias_itens`, `clientes` e `destinos` tinham registros; `motoristas`, `rh`, `despesas_empresa` e `funcionarios` estavam vazias naquele momento.
+- RLS estava habilitado nas tabelas operacionais e de identidade listadas.
+
+Com os tipos confirmados, o rascunho SQL agora declara FKs opcionais de `fast_profiles` para `funcionarios`, `motoristas` e `clientes`, todas com `ON DELETE SET NULL`. A alteração permanece apenas no arquivo de rascunho; não foi aplicada.
+
+O Security Advisor também apontou 8 funções `SECURITY DEFINER` executáveis por `anon`, 11 executáveis por `authenticated`, 9 funções com `search_path` mutável e proteção de senha vazada desativada. Não foram feitas revogações: cada função precisa ser mapeada para seu uso legítimo (suporte, rastreamento, cliente, sincronização e administração) antes de restringir acesso.
+
+**Limite:** este inventário é uma fotografia somente leitura. A tabela `usuarios_permissoes` vazia não permite deduzir valores de permissão válidos; é necessário mapear o código legado e o vínculo entre Auth e funcionário antes da conversão para `fast_permissions`.
