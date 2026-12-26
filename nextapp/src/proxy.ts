@@ -44,15 +44,17 @@ export async function proxy(request: NextRequest) {
 
   const renovada = await renovarSessaoSupabase(refresh);
 
-  if ("erro" in renovada && renovada.erro === "temporario") {
+  if ("erro" in renovada) {
     // Indisponibilidade do Auth não deve apagar uma sessão potencialmente válida.
-    return NextResponse.next();
-  }
+    if (renovada.erro === "temporario") return NextResponse.next();
 
-  if ("erro" in renovada && renovada.erro === "invalido") {
-    const login = NextResponse.redirect(new URL("/login?erro=cred", request.url));
-    limparCookies(login);
-    return login;
+    if (renovada.erro === "invalido") {
+      const login = NextResponse.redirect(new URL("/login?erro=cred", request.url));
+      limparCookies(login);
+      return login;
+    }
+
+    return NextResponse.next();
   }
 
   const response = NextResponse.next();
