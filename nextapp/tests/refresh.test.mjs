@@ -76,3 +76,20 @@ test("renovarSessaoSupabase rejeita resposta sem refresh token rotacionado", asy
     globalThis.fetch = originalFetch;
   }
 });
+
+
+import { readFileSync } from "node:fs";
+const proxySource = readFileSync(new URL("../src/proxy.ts", import.meta.url), "utf8");
+
+test("proxy limita renovação automática às páginas protegidas do painel", () => {
+  for (const path of ["/relatorio/:path*", "/pendentes/:path*", "/despesas/:path*", "/clientes/:path*"]) {
+    assert.ok(proxySource.includes(path), `matcher ausente: ${path}`);
+  }
+  assert.match(proxySource, /fast_refresh/);
+  assert.match(proxySource, /fast_expira_em/);
+});
+
+test("proxy não limpa cookies quando o serviço de renovação falha temporariamente", () => {
+  assert.match(proxySource, /renovada\.erro === "temporario"[\s\S]*?NextResponse\.next\(\)/);
+  assert.match(proxySource, /renovada\.erro === "invalido"[\s\S]*?limparCookies\(login\)/);
+});
