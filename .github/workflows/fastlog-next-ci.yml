@@ -6,12 +6,6 @@ on:
     paths:
       - "nextapp/**"
       - ".github/workflows/fastlog-next-ci.yml"
-  push:
-    branches:
-      - "fast-log-4/**"
-    paths:
-      - "nextapp/**"
-      - ".github/workflows/fastlog-next-ci.yml"
 
 permissions:
   contents: read
