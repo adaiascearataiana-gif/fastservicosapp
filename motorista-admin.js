@@ -39,12 +39,15 @@
     });
   }
   async function avisar(m){try{var r=await fetch(SUPABASE_URL.replace('/rest/v1','')+'/functions/v1/motorista-status-email',{method:'POST',headers:supabaseHeaders(),body:JSON.stringify({email:m.email,nome:m.nome,status:m.aprovacaoStatus,motivo:m.motivoNegacao||''})});if(!r.ok)throw Error('HTTP '+r.status);return true}catch(e){console.warn('Aviso por e-mail não confirmado:',e);return false}}
-  window.fastMotStatus=function(id,status,motivo){
+  window.fastMotStatus=async function(id,status,motivo){
     var m=(bancoDados.motoristas||[]).find(function(x){return String(x.id)===String(id)});if(!m)return;
     m.aprovacaoStatus=status;m.status=status==='Motorista aprovado'?'Ativo':status;m.motivoNegacao=motivo||'';m.updatedAt=new Date().toISOString();
-    salvarStorage();if(typeof sincronizarAgora==='function')sincronizarAgora();
-    fastMotRenderCadastros();renderizarMotoristas();avisar(m);
-    mostrarToast(status==='Motorista aprovado'?'Motorista liberado com sucesso.':'Status do cadastro atualizado.','success');
+    salvarStorage();
+    var confirmado=false;
+    try{confirmado=typeof sincronizarAgora==='function'&&(await sincronizarAgora())===true;}catch(e){console.warn('Persistência remota do motorista não confirmada:',e)}
+    fastMotRenderCadastros();renderizarMotoristas();
+    if(confirmado){var emailOk=await avisar(m);mostrarToast(status==='Motorista aprovado'?'Motorista aprovado e sincronizado.':'Status sincronizado.'+(emailOk?' Aviso enviado.':' Aviso por e-mail pendente.'),'success');}
+    else{mostrarToast('Alteração salva neste aparelho. Sincronização com a nuvem ainda não confirmada; e-mail não enviado.','warning');}
   };
   window.fastMotNegar=function(id){var motivo=prompt('Informe o motivo da negativa. Ele será mostrado ao motorista:');if(!motivo||!motivo.trim())return;fastMotStatus(id,'Motorista negado',motivo.trim())};
   var old=window.renderizarMotoristas;window.renderizarMotoristas=function(){var out=old&&old.apply(this,arguments);setTimeout(fastMotRenderCadastros,0);return out};
