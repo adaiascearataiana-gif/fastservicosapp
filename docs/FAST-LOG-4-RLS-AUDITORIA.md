@@ -1,0 +1,62 @@
+# FAST Log 4.0 — auditoria das políticas RLS operacionais
+
+**Projeto:** `fastservicos`  
+**Método:** consulta somente leitura a `pg_policies`; nenhuma policy foi criada, alterada ou removida.
+
+## Resultado principal
+
+O RLS estava habilitado nas tabelas consultadas, mas várias políticas concedem acesso amplo com predicados `true` a `public` ou `anon`. RLS habilitado, por si só, não significa que os registros estejam isolados por usuário.
+
+## Políticas públicas identificadas
+
+| Tabela | Política | Operação | Papel | Predicado |
+|---|---|---|---|---|
+| `rotas` | `anon_write_rotas` | ALL | public | `USING true / WITH CHECK true` |
+| `rotas` | `rotas_anon_read` | SELECT | anon | `true` |
+| `rotas` | `rotas_public_read` | SELECT | public | `true` |
+| `despesas` | `anon_write_despesas` | ALL | public | `USING true / WITH CHECK true` |
+| `despesas` | `despesas_anon_read` | SELECT | anon | `true` |
+| `despesas` | `despesas_public_read` | SELECT | public | `true` |
+| `clientes` | `anon_write_clientes` | ALL | public | `USING true / WITH CHECK true` |
+| `clientes` | `clientes_anon_read` | SELECT | anon | `true` |
+| `clientes` | `clientes_public_read` | SELECT | public | `true` |
+| `motoristas` | `anon_write_motoristas` | ALL | public | `USING true / WITH CHECK true` |
+| `motoristas` | `motoristas_anon_read` | SELECT | anon | `true` |
+| `motoristas` | `motoristas_read` | SELECT | public | `true` |
+| `motoristas` | `motoristas_upd` | UPDATE | public | `USING true / WITH CHECK true` |
+| `motoristas` | `motoristas_write` | INSERT | public | `WITH CHECK true` |
+| `sequencias_itens` | `seq_read` | SELECT | public | `true` |
+| `sequencias_itens` | `seq_upd` | UPDATE | public | `USING true / WITH CHECK true` |
+| `rastreamento` | `rast_ler` | SELECT | anon, authenticated | `true` |
+| `rastreamento` | `rast_enviar` | INSERT | anon, authenticated | `WITH CHECK true` |
+| `rastreamento` | `rast_atualizar` | UPDATE | anon, authenticated | `USING true / WITH CHECK true` |
+
+`public` abrange todos os papéis, incluindo chamadas não autenticadas. As políticas adicionais `fast_so_autorizado` em tabelas operacionais não anulam as políticas permissivas: políticas RLS permissivas são combinadas com OR dentro do mesmo comando.
+
+## Políticas com autorização explícita observadas
+
+- `cadastros_clientes`: cliente restrito por `user_id = auth.uid()`; atualização verifica status; administração usa `fast_eh_admin()`.
+- `clientes`: existe também leitura do próprio cadastro por e-mail JWT e política `fast_autorizado()`.
+- `rotas`: cliente autenticado pode ler rotas cujo nome normalizado corresponde ao próprio cadastro; painel usa `fast_autorizado()`.
+- `destinos`, `rh`, `despesas_empresa`: política `fast_so_autorizado` para authenticated.
+- `fast_apagados`: leitura somente com `fast_autorizado()`.
+- `suporte_chamados` e `suporte_mensagens`: administração usa `fast_eh_admin()`.
+
+## Por que não revogar imediatamente
+
+O legado ainda usa a chave pública e pode ter fluxos de cadastro de cliente, pedido de entrega, motorista, rastreamento e sincronização que dependem de algumas operações anon. Remover policies sem mapear esses fluxos pode parar gravações legítimas ou deixar o app com erros silenciosos.
+
+A presença de políticas abertas é um risco de exposição e alteração indevida, não uma evidência de que houve abuso.
+
+## Plano de correção
+
+1. Inventariar cada chamada REST/RPC do FAST, Cliente, Motorista, site de rastreio e suporte, anotando tabela, verbo HTTP, JWT e campos.
+2. Separar escrita pública legítima em RPCs estreitas e validadas; não permitir CRUD genérico público sobre tabelas internas.
+3. Criar policies por escopo: identidade do cliente, vínculo do motorista, papel e permissões do funcionário.
+4. Testar com sessões anon, cliente, motorista, atendimento, financeiro e administrador, incluindo tentativas de acessar IDs de terceiros.
+5. Comparar contagens, rotas, sequências, fotos, exclusões e fluxo de sincronização antes/depois.
+6. Só então remover policies permissivas, em migração reversível e com plano de rollback.
+
+## Estado
+
+Nenhuma policy foi alterada. Este documento é uma fotografia das políticas consultadas e deve ser atualizado após cada rodada de homologação.
