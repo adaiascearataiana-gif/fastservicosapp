@@ -10,7 +10,21 @@
     return'';
   }
   window.fastMotRenderCadastros=function(){
-    if(!document.documentElement.dataset.fastMotActionsBound){
+    var host=document.getElementById('fastMotCadastroLista');if(!host||!window.bancoDados)return;
+    var list=(bancoDados.motoristas||[]).filter(function(m){return m.origem==='FAST Motorista'||m.aprovacaoStatus});
+    if(!list.length){host.innerHTML='<p style="color:var(--text-muted);font-size:12px">Nenhum cadastro recebido do app Motorista.</p>';return}
+    host.innerHTML=list.slice().sort(function(a,b){return String(b.updatedAt||b.createdAt||'').localeCompare(String(a.updatedAt||a.createdAt||''))}).map(function(m){
+      var c=cls(m.aprovacaoStatus||m.status),docs=Array.isArray(m.documentos)?m.documentos:[];
+      var docHtml=docs.map(function(d){
+        var src=urlDocumento(d.url||d.data);if(!src)return'';
+        var label=escM(String(d.tipo||'documento').replace(/_/g,' ')),preview='<img src="'+escM(src)+'" alt="'+label+'">';
+        return /^https:\/\//i.test(src)?'<a href="'+escM(src)+'" target="_blank" rel="noopener noreferrer">'+preview+label+'</a>':'<span>'+preview+label+'</span>';
+      }).join('');
+      var id=escM(String(m.id==null?'':m.id));
+      return '<article class="fast-mot-admin-card '+c+'"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+escM(m.nome||'Motorista')+'</b><span class="badge-status">'+escM(m.aprovacaoStatus||m.status||'Cadastro novo')+'</span></div><div class="fast-mot-admin-grid"><div><b>CPF</b>'+escM(m.cpf||'—')+'</div><div><b>CNH / Categoria</b>'+escM((m.cnh||'—')+' / '+(m.cnhCategoria||'—'))+'</div><div><b>Veículo</b>'+escM((m.placa||'—')+' · '+(m.veiculo||'—'))+'</div><div><b>Contato</b>'+escM(m.email||m.telefone||'—')+'</div></div><div class="fast-mot-admin-docs">'+docHtml+'</div>'+(m.motivoNegacao?'<p style="color:#dc2626"><b>Motivo:</b> '+escM(m.motivoNegacao)+'</p>':'')+'<div class="fast-mot-admin-actions"><button class="analise" data-fast-mot-action="analise" data-fast-mot-id="'+id+'">Analisar</button><button class="aprovar" data-fast-mot-action="aprovar" data-fast-mot-id="'+id+'">Aprovar</button><button class="negar" data-fast-mot-action="negar" data-fast-mot-id="'+id+'">Negar</button><button style="background:#475569" data-fast-mot-action="editar" data-fast-mot-id="'+id+'">Ver cadastro completo</button></div></article>';
+    }).join('');
+  };
+  if(!document.documentElement.dataset.fastMotActionsBound){
     document.documentElement.dataset.fastMotActionsBound='1';
     document.addEventListener('click',function(event){
       var button=event.target&&event.target.closest?event.target.closest('button[data-fast-mot-action]'):null;
