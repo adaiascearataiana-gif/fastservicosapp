@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FAST Log — painel",
-  description: "Painel operacional FAST Log",
+  title: "FAST Log 4.0 — Gestão Logística",
+  description: "Plataforma de gestão logística FAST Log.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
