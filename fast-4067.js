@@ -914,16 +914,17 @@
   var esperandoTela = false;
   async function bomba() {
     await Promise.resolve();
+    var resultado = true;
     while (querPush || querSync) {
       if (!podeEscrever()) { esperandoTela = true; querPush = false; querSync = false; break; }
       if (querPush) {
         querPush = false;
         if (!N) { querSync = true; continue; }      // ainda não conhece a nuvem: faz a completa
-        await empurrar();
+        if (!(await empurrar())) resultado = false;
       } else {
         querSync = false;
         var remota = syncRemota; syncRemota = false;
-        await completa(remota);
+        resultado = await completa(remota);
       }
       // registra como a nuvem ficou logo após o NOSSO trabalho, para a
       // verificação de reserva só reagir a mudanças de OUTROS aparelhos
@@ -934,9 +935,10 @@
       }
       if (!querPush && !querSync) { try { var sg = await assinatura(); if (sg) assinaturaBase = sg; } catch (e) {} }
     }
+    return resultado;
   }
   async function empurrar() {
-    if (!pronto() || !token() || !navigator.onLine) return;
+    if (!pronto() || !token() || !navigator.onLine) return false;
     var inicio = Date.now();
     W.__f68Enviados = 0;
     var novas = lapNovas();
@@ -951,14 +953,16 @@
       if (W.__f68Enviados > 0 || novas) avisarOutros(novas);
       if (novas) subirLapides(novas);
       try { if (typeof atualizarStatusSync === 'function') atualizarStatusSync('ok', 'Sincronizado ✓ (Supabase)'); } catch (e) {}
+      return true;
     } catch (e) {
       console.warn('FAST: envio rápido falhou, tentando a sincronização completa', e);
       querSync = true;
+      return false;
     }
   }
   async function completa(remota) {
     var f = W.__f68SyncOrig;
-    if (typeof f !== 'function') return;
+    if (typeof f !== 'function') return false;
     W.__f68Enviados = 0;
     // O embrulho 4.0.66 (dentro do index) recusa rodar se esta marca estiver ligada.
     // Quem controla a fila agora é este arquivo, então liberamos antes de chamar.
@@ -979,8 +983,9 @@
     // avisa os outros só se havia mudança DESTE aparelho (evita pingue-pongue)
     if (!remota && pedirPesada && okSync) avisarOutros(novas, true);
     else if (!remota && (W.__f68Enviados > 0 || novas)) avisarOutros(novas);
+    return okSync;
   }
-  function sincronizar(remota) { pedir('sync', remota); }
+  function sincronizar(remota) { return pedir('sync', remota); }
   // 5.2.0: "Carregar" baixa TUDO de novo da nuvem (rotas, Rotas do Dia, despesas e cadastros)
   W.fastSincronizarCompleto = async function () {
     ['rotas', 'despesas', 'sequencias_itens'].forEach(function (t) { CACHE[t] = { rows: {}, wm: 0, completaEm: 0 }; });
