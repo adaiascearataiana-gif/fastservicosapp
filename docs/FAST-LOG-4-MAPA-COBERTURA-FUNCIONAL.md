@@ -30,14 +30,16 @@ Atualizado em 2026-12-25. Este documento compara a fundação Next.js `nextapp` 
 1. Manter `nextapp` como aplicação de migração autenticada; não substituir o legado nem alterar o endereço de produção nesta fase.
 2. Não copiar endpoints de `meu-app/src/app/api` sem autenticação: eles não exigem sessão e retornam dados diretamente.
 3. Não implementar CRUD baseado em nomes de campos presumidos. Confirmar schema, constraints, triggers, políticas RLS e fluxos reais primeiro.
-4. Para Motorista, mapear separadamente: identidade do motorista, cadastro recebido, documentos, aprovação, status, rotas atribuídas, fotos e notificações. A tabela `motoristas` estava vazia no snapshot; isso não prova que o cadastro inteiro seja representado por essa tabela.
-5. Para Rotas do Dia, preservar IDs, ordem/numeração, sincronização, fotos agrupadas, histórico e registros de exclusão (tombstones).
-6. Cada módulo deve começar por leitura autenticada e testes de contrato; mutações só entram depois que o fluxo de negócio e a autorização estiverem validados.
-7. Nenhuma policy, função, bucket, configuração Auth ou dado de produção deve ser alterado como parte desta etapa gratuita.
+4. Para Motorista, mapear separadamente: identidade do motorista, cadastro recebido, documentos, aprovação, status, rotas atribuídas, fotos e notificações. O legado tenta primeiro a tabela `motoristas` (registro JSON em `dados`) e, se ela retornar 404, usa o cofre legado `public.\"FAST SERVICOS\"` no registro fixo `910600002`, coluna `nome`, contendo um array JSON indexado por e-mail. Não tratar esse registro como uma tabela relacional normal nem sobrescrevê-lo sem migração transacional e teste de concorrência.
+5. Os documentos do cadastro são enviados ao bucket `motorista-documentos`, em caminhos por usuário e nome de arquivo; o app solicita URLs assinadas. Esse bucket não foi confirmado no inventário de buckets anterior e precisa de auditoria read-only própria antes de qualquer migração.
+6. A aprovação administrativa atual altera `aprovacaoStatus`, `status`, `motivoNegacao` e `updatedAt`, sincroniza a coleção e dispara a Edge Function `motorista-status-email`. Esses efeitos devem ser preservados e protegidos por autorização de administrador.
+7. Para Rotas do Dia, preservar IDs, ordem/numeração, sincronização, fotos agrupadas, histórico e registros de exclusão (tombstones).
+8. Cada módulo deve começar por leitura autenticada e testes de contrato; mutações só entram depois que o fluxo de negócio e a autorização estiverem validados.
+9. Nenhuma policy, função, bucket, configuração Auth ou dado de produção deve ser alterado como parte desta etapa gratuita.
 
 ## Próximas entregas técnicas
 
-- Fechar o inventário de operações de cada aplicativo legado (leitura, criação, edição, exclusão, sincronização e efeitos colaterais).
+- Fechar o inventário de operações de cada aplicativo legado (leitura, criação, edição, exclusão, sincronização e efeitos colaterais), incluindo o fallback JSON do cadastro de Motorista e o bucket de documentos.
 - Relacionar cada operação com tabela/RPC/Storage/Drive e identidade exigida.
 - Criar testes de contrato para os fluxos que não dependem de infraestrutura paga.
 - Só então selecionar o próximo módulo de leitura autenticada a migrar. O primeiro candidato é Motorista administrativo em modo somente leitura, depois de confirmar a origem e os campos do cadastro.
