@@ -107,3 +107,57 @@ Este documento é um mapa de trabalho, não uma declaração de que os módulos 
 3. **Contrato read-only de Rotas do Dia:** mapear colunas e relações de `sequencias_itens`, fila de fotos, eventos, Drive e tombstones.
 4. Criar testes unitários/contratuais locais e fixtures sintéticas; não executar INSERT/UPDATE/DELETE em produção.
 5. Implementar telas read-only na nova aplicação apenas quando os filtros de autorização puderem ser aplicados no servidor.
+
+
+## Confirmação read-only no Supabase (snapshot de 25/12/2026)
+
+Consultas somente `SELECT` ao projeto `yhxuplhohhetzloxvgku`; nenhuma linha foi criada, alterada ou removida.
+
+### Schema confirmado
+
+- `motoristas`: `id bigint`, `dados jsonb NOT NULL`, `updated_at timestamptz`.
+- `motorista_acessos`: `id bigint`, `employee_id text`, `employee_name text`, `username text`, `salt text`, `hash text`, `motorista_id bigint`, `active boolean`, `created_at timestamptz`.
+- `motorista_fotos`: `id bigint`, `motorista_id bigint`, `motorista_nome text`, `item_id bigint`, `data_seq text`, `cliente text`, `destino text`, `foto text`, `criado_em timestamptz`, `processado boolean`, `tipo text`, `legenda text`.
+- `sequencias_itens` tem campos operacionais: `id`, `data_seq`, `rota_id`, `cliente`, `origem`, `destino`, `status`, `obs`, `foto`, `fotos jsonb`, `extras jsonb`, `valor`, `motorista`, `motorista_id`, `chegada_em`, `data_conclusao`, `codigo_rastreio`, `tipo`, `destinofinal`, `origem_endereco`, `servico`, `coleta_ordem`.
+- `rastreamento`: `motorista_id`, `motorista_nome`, `lat`, `lng`, `precisao`, `velocidade`, `updated_at`.
+- `fast_eventos`: `id`, `tipo`, `rota_id`, `item_id`, `data_seq`, `cliente`, `destino`, `motorista`, `motorista_id`, `dados jsonb`, `criado_em`.
+- `cadastros_clientes` confirma vínculo `user_id uuid`, `cliente_id bigint`, dados de cadastro e status.
+- `solicitacoes` tem `user_id uuid`, origem/destino, anexos JSON, status e `rota_id`.
+- `pagamentos_clientes` tem `user_id uuid`, dados do cliente, valor, rotas JSON, comprovante/recibo e status.
+
+### Contagens observadas
+
+| Tabela | Linhas |
+|---|---:|
+| `motoristas` | 0 |
+| `motorista_acessos` | 0 |
+| `motorista_fotos` | 0 |
+| `cadastros_clientes` | 1 |
+| `solicitacoes` | 8 |
+| `pagamentos_clientes` | 0 |
+
+Contagem é fotografia do momento, não contrato de negócio nem garantia de que tabelas vazias possam ser removidas.
+
+### Buckets confirmados
+
+- `rotas-fotos`: público, sem limite de tamanho ou allowlist MIME configurados.
+- `suporte`: público, sem limite de tamanho ou allowlist MIME configurados.
+- `motorista-documentos`: não encontrado entre os buckets existentes consultados. O código legado tenta utilizá-lo; o cadastro com documentos pode falhar até que o bucket seja provisionado e testado em ambiente isolado.
+
+### Riscos de segurança identificados nas políticas atuais
+
+- `motorista_acessos` possui política SELECT para `anon` e `authenticated` com condição `true`. A tabela contém colunas `salt` e `hash`; embora a contagem atual seja zero, qualquer registro futuro poderá ficar legível anonimamente. Isso exige prioridade alta na correção antes de popular a tabela.
+- `motoristas` possui políticas públicas de leitura, inserção e atualização e uma política `anon_write_motoristas` com `ALL` e condição `true`. O app não deve usar acesso anônimo direto para esse CRUD.
+- `motorista_fotos` permite INSERT para anon/authenticated com `WITH CHECK true`; leitura/alteração/exclusão autenticadas dependem de `fast_autorizado()`.
+- `rastreamento` tem políticas anon/authenticated de SELECT, INSERT e UPDATE com condições abertas. Dados de localização não devem ser expostos pelo novo portal.
+- `sequencias_itens` tem leitura pública e UPDATE público com condição `true`; a atribuição e o status da rota precisam de autorização por linha no servidor.
+- `pagamentos_clientes` tem política pública `ALL` com condição `true`, apesar de outras políticas autenticadas com vínculo `user_id`. Recibos e valores precisam de isolamento por cliente.
+- `fast_eventos` permite INSERT por `public` com `WITH CHECK true`; eventos enviados pelo cliente não podem ser tratados como prova de conclusão ou auditoria confiável sem validação de servidor.
+
+Essas políticas são permissivas e podem se somar às políticas restritivas: não se deve presumir que uma policy segura compense outra policy aberta. Nenhuma foi alterada. A correção precisa ser feita por etapas, após mapear todos os clientes/versões que ainda usam esses endpoints, e ser validada em homologação isolada.
+
+### Decisão técnica decorrente
+
+A migração do Motorista não deve reproduzir o login por hash/salt consultado diretamente pelo navegador. A nova autenticação precisa validar identidade no servidor e jamais devolver hashes, salts ou registros de acesso a um cliente público. Para o primeiro corte, manter Motorista em modo somente leitura não é seguro até fechar a política de escopo das rotas, porque `sequencias_itens` tem leitura pública hoje; a consulta deve passar por servidor autenticado e filtro de vínculo verificado.
+
+O Portal Cliente também não deve liberar solicitações, pagamentos, comprovantes ou histórico apenas com base em filtros de interface. Exigir vínculo verificado no servidor e corrigir as policies permissivas em homologação antes de habilitar dados reais.
