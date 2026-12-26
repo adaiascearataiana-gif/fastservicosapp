@@ -117,3 +117,33 @@ A revisão do gate principal confirmou dois mecanismos locais separados da auten
 - O gate possui proteção local contra tentativas: cinco falhas acionam bloqueio de 60 segundos. Essa proteção local não substitui rate limit no servidor.
 
 **Requisito para FAST Log 4.0:** manter a experiência biométrica e “Manter conectado” sem transformar valores do navegador em credenciais de servidor. A sessão Supabase deve permanecer em cookie seguro, HttpOnly e validado no servidor; a biometria deve apenas desbloquear uma sessão já vinculada à conta, ou usar um fluxo WebAuthn com challenge e verificação criptográfica no backend. A opção de permanência deve respeitar expiração, rotação e revogação server-side.
+
+
+## 5. Matriz inicial de permissões por papel (rascunho SQL)
+
+A fundação SQL agora preserva o papel original em `fast_profiles.legacy_role` e mantém `entregador` e `motorista` separados. O catálogo `fast_role_permissions` fornece permissões padrão por papel, módulo e ação. A tabela `fast_permissions` continua reservada a ajustes individuais.
+
+### Acesso de leitura mapeado
+
+| Papel legado | Início | Logística | Financeiro | Cadastros | Equipe | RH | Análises |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| administrador | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| financeiro | ✓ | — | ✓ | — | — | — | ✓ |
+| atendimento | ✓ | ✓ | — | ✓ | — | — | — |
+| entregador | ✓ | ✓ | — | — | — | — | — |
+| motorista | ✓ | ✓ | — | — | — | — | — |
+
+A tabela reflete as áreas padrão identificadas no app legado; não substitui a lista customizada `permissions` de cada funcionário. A camada individual pode permitir ou negar uma combinação específica; quando existe um override individual, ele prevalece sobre a permissão padrão do papel.
+
+### Limites deliberados
+
+- Somente a ação `view` foi incluída. Não há concessão padrão de criação, edição, exclusão, aprovação ou exportação.
+- O administrador do app e o proprietário do FAST Log permanecem com privilégios distintos no modelo normalizado; o papel legado `administrador` deve ser mapeado após validação do processo de provisionamento.
+- O vínculo `employee_id` ainda não recebeu FK porque o tipo e a chave primária da tabela RH precisam ser confirmados.
+- O catálogo de papéis possui RLS, leitura restrita a administradores e nenhuma concessão de escrita ao cliente autenticado.
+- A função `fast_has_permission(module, action)` aplica a ordem: conta ativa → administrador/proprietário → override individual → padrão do papel → negar por padrão.
+- Esta matriz é apenas um rascunho de homologação. As páginas Next.js atuais ainda chamam `fast_autorizado()` para autorização geral e **não** aplicam a permissão por módulo. Não interpretar a matriz como já ativa no app.
+
+### Testes automatizados
+
+A suíte Node agora inclui verificações estáticas do rascunho SQL para assegurar a presença dos cinco papéis, a precedência dos overrides, o RLS do catálogo e a ausência de concessões de escrita. Esses testes protegem o contrato documental/SQL, mas não substituem execução real do SQL em um projeto Supabase isolado.
