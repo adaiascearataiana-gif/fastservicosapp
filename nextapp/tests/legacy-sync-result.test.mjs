@@ -21,3 +21,10 @@ test("falha HTTP ao excluir na nuvem não é contabilizada como sincronizada", (
   assert.match(deletion[1], /throw new Error\('DELETE '/);
   assert.ok(deletion[1].indexOf("if (!resposta.ok)") < deletion[1].indexOf("marcarRecente(tabela, lote)"));
 });
+
+test("pedido local não apaga a origem remota já enfileirada", () => {
+  const request = syncSource.match(/function pedir\(tipo, remota\) \{([\s\S]*?)\n  \}/);
+  assert.ok(request, "fila precisa expor a função de enfileiramento");
+  assert.match(request[1], /syncRemota = syncRemota \|\| remota === true;/);
+  assert.doesNotMatch(request[1], /if \(remota\) syncRemota = true; else syncRemota = false;/);
+});
