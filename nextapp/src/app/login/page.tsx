@@ -10,11 +10,24 @@ async function entrar(dados: FormData) {
   if (!email || !senha) redirect("/login?erro=cred");
   const r = await entrarSupabase(email, senha);
   if ("erro" in r) redirect(`/login?erro=${r.erro}`);
-  (await cookies()).set("fast_token", r.token, {
+  const jar = await cookies();
+  const cookieOptions = {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
+  };
+  jar.set("fast_token", r.token, {
+    ...cookieOptions,
+    maxAge: Math.max(1, r.expiraEm - 60),
+  });
+  jar.set("fast_refresh", r.refreshToken, {
+    ...cookieOptions,
+    // O refresh token permanece HttpOnly e é rotacionado a cada renovação.
+    maxAge: 60 * 60 * 24 * 30,
+  });
+  jar.set("fast_expira_em", String(Date.now() + r.expiraEm * 1000), {
+    ...cookieOptions,
     maxAge: Math.max(1, r.expiraEm - 60),
   });
   redirect("/relatorio");
