@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import Menu from "@/components/Menu";
 import { listarDespesas, NaoAutorizado, POR_PAGINA, paginaSegura, validarAcessoSupabase } from "@/lib/supabase";
 
+// Esta página depende de sessão e parâmetros da requisição; não deve ser pré-renderizada estaticamente.
+export const instant = false;
+
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataBR = (d: string) => (d ? d.split("-").reverse().join("/") : "-");
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
