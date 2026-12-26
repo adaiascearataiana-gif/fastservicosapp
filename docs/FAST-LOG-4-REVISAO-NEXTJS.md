@@ -599,5 +599,5 @@ A semântica oficial diferencia credencial inválida de privilégio insuficiente
 - A revisão identificou que as funções de leitura de rotas, pendentes, despesas e clientes ainda classificavam HTTP 403 como sessão expirada.
 - Corrigido: HTTP 401 continua gerando `NaoAutorizado`; HTTP 403 agora gera `FalhaValidacaoAcesso`, mantendo a sessão e apresentando falha de consulta/configuração.
 - Foram acrescentados dois testes cobrindo 401 e 403 nas consultas de dados. A suíte passa a conter 26 testes.
-- A CI verde #81 (24 testes) antecede esta correção; a nova alteração aguarda CI própria. Não declarar a revisão atual aprovada até a nova execução concluir.
+- GitHub Actions #88 aprovou o commit `1f82c5c72be2d98f8520847b5aff4177f2cda69b`: instalação, TypeScript, 26 testes, ESLint e build concluídos com sucesso. Execução: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51868988643.
 - Nenhuma configuração ou policy do Supabase foi alterada.
