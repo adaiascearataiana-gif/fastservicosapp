@@ -30,19 +30,19 @@ test("pedido local não apaga a origem remota já enfileirada", () => {
 });
 
 test("envio rápido aguarda confirmação das exclusões pendentes", () => {
-  const push = syncSource.match(/async function empurrar\(\) \{([\\s\\S]*?)\\n  \}\\n  async function completa/);
+  const push = syncSource.match(/async function empurrar\(\) \{([\s\S]*?)\n  \}\n  async function completa/);
   assert.ok(push, "envio rápido precisa existir");
   assert.match(push[1], /await subirLapides\(novas\)/);
   assert.match(push[1], /Não foi possível confirmar o envio das exclusões pendentes/);
 });
 
 test("falha ao enviar exclusões não é marcada como sincronizada", () => {
-  const tombstones = syncSource.match(/async function subirLapides\(novas\) \{([\\s\\S]*?)\\n  \}\\n\\n  \/\* ---------------- fila única/);
+  const tombstones = syncSource.match(/async function subirLapides\(novas\) \{([\s\S]*?)\n  \}\n\n  \/\* ---------------- fila única/);
   assert.ok(tombstones, "rotina de envio das exclusões precisa existir");
   assert.match(tombstones[1], /return false/);
   assert.match(tombstones[1], /return true/);
   assert.match(tombstones[1], /catch \(e\).*return false/);
-  const complete = syncSource.match(/async function completa\(remota\) \{([\\s\\S]*?)\\n  \}\\n  function sincronizar/);
+  const complete = syncSource.match(/async function completa\(remota\) \{([\s\S]*?)\n  \}\n  function sincronizar/);
   assert.ok(complete, "sincronização completa precisa existir");
   assert.match(complete[1], /await subirLapides\(novas\)/);
   assert.match(complete[1], /okSync = okSync && lapidesOk/);
