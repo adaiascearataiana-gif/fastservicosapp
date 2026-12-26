@@ -913,7 +913,7 @@
   var assinaturaBase = null;
   var querPush = false, querSync = false, syncRemota = false, rodando = null;
   function pedir(tipo, remota) {
-    if (tipo === 'push') querPush = true; else { querSync = true; if (remota) syncRemota = true; else syncRemota = false; }
+    if (tipo === 'push') querPush = true; else { querSync = true; syncRemota = syncRemota || remota === true; }
     if (!rodando) rodando = bomba().finally(function () { rodando = null; });
     return rodando;
   }
