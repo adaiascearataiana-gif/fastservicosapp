@@ -3,7 +3,7 @@ import Link from "next/link";
 import Menu from "@/components/Menu";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { listarPendentes, NaoAutorizado, type Rota } from "@/lib/supabase";
+import { listarPendentes, NaoAutorizado, validarAcessoSupabase, type Rota } from "@/lib/supabase";
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -15,10 +15,11 @@ async function Pendentes() {
 
   let rotas: Rota[];
   try {
+    await validarAcessoSupabase(token);
     rotas = await listarPendentes(token);
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
-    return <p className="erro">Não foi possível carregar: {(e as Error).message}</p>;
+    return <p className="erro">Não foi possível carregar: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.</p>;
   }
 
   const porDia = new Map<string, Rota[]>();

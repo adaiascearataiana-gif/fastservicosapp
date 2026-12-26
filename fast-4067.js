@@ -501,9 +501,15 @@
   async function apagar(tabela, ids) {
     for (var i = 0; i < ids.length; i += LOTE_DEL) {
       var lote = ids.slice(i, i + LOTE_DEL);
-      await fetch(SUPABASE_URL + '/' + tabela + '?id=in.(' + lote.join(',') + ')', {
+      var resposta = await fetch(SUPABASE_URL + '/' + tabela + '?id=in.(' + lote.join(',') + ')', {
         method: 'DELETE', headers: supabaseHeaders({ 'Prefer': 'return=minimal' })
       });
+      if (!resposta.ok) {
+        var detalhe = '';
+        try { detalhe = await resposta.text(); } catch (e) {}
+        falha('Exclusão de ' + tabela + ' recusada (HTTP ' + resposta.status + ') ' + String(detalhe).slice(0, 80));
+        throw new Error('DELETE ' + tabela + ': HTTP ' + resposta.status + ' — ' + String(detalhe).slice(0, 300));
+      }
       marcarRecente(tabela, lote);
     }
   }
@@ -882,18 +888,20 @@
   }
   async function subirLapides(novas) {
     try {
-      if (typeof R106_COLECOES === 'undefined' || typeof r106GetColecao !== 'function' || typeof r106SyncColecao !== 'function') return;
+      if (!novas || !Object.keys(novas).length) return true;
+      if (typeof R106_COLECOES === 'undefined' || typeof r106GetColecao !== 'function' || typeof r106SyncColecao !== 'function') return false;
       if (typeof r106DetectarModos === 'function') await r106DetectarModos();
       for (var k in novas) {
         var cfg = R106_COLECOES.filter(function (c) { return c.chave === k; })[0];
-        if (!cfg) continue;
+        if (!cfg) return false;
         var u = setStr(await r106GetColecao(cfg));
         setStr(bancoDados[k]).forEach(function (v) { u.add(v); });
         var arr = Array.from(u);
         await r106SyncColecao(cfg, arr);
         bancoDados[k] = arr;
       }
-    } catch (e) { console.warn('FAST: lápides sobem na próxima sincronização completa', e); }
+      return true;
+    } catch (e) { console.warn('FAST: lápides sobem na próxima sincronização completa', e); return false; }
   }
 
   /* ---------------- fila única: envio rápido e sincronização completa ---------------- */
@@ -907,23 +915,24 @@
   var assinaturaBase = null;
   var querPush = false, querSync = false, syncRemota = false, rodando = null;
   function pedir(tipo, remota) {
-    if (tipo === 'push') querPush = true; else { querSync = true; if (remota) syncRemota = true; else syncRemota = false; }
+    if (tipo === 'push') querPush = true; else { querSync = true; syncRemota = syncRemota || remota === true; }
     if (!rodando) rodando = bomba().finally(function () { rodando = null; });
     return rodando;
   }
   var esperandoTela = false;
   async function bomba() {
     await Promise.resolve();
+    var resultado = true;
     while (querPush || querSync) {
-      if (!podeEscrever()) { esperandoTela = true; querPush = false; querSync = false; break; }
+      if (!podeEscrever()) { esperandoTela = true; querPush = false; querSync = false; resultado = false; break; }
       if (querPush) {
         querPush = false;
         if (!N) { querSync = true; continue; }      // ainda não conhece a nuvem: faz a completa
-        await empurrar();
+        if (!(await empurrar())) resultado = false;
       } else {
         querSync = false;
         var remota = syncRemota; syncRemota = false;
-        await completa(remota);
+        if (!(await completa(remota))) resultado = false;
       }
       // registra como a nuvem ficou logo após o NOSSO trabalho, para a
       // verificação de reserva só reagir a mudanças de OUTROS aparelhos
@@ -934,14 +943,16 @@
       }
       if (!querPush && !querSync) { try { var sg = await assinatura(); if (sg) assinaturaBase = sg; } catch (e) {} }
     }
+    return resultado;
   }
   async function empurrar() {
-    if (!pronto() || !token() || !navigator.onLine) return;
+    if (!pronto() || !token() || !navigator.onLine) return false;
     var inicio = Date.now();
     W.__f68Enviados = 0;
     var novas = lapNovas();
     try {
       await syncRotas(); await syncDespesas(); await syncSequencias();
+      if (novas && !(await subirLapides(novas))) throw new Error('Não foi possível confirmar o envio das exclusões pendentes');
       salvarBase(); W.__f67UltimoEnvio = inicio; W.__fastSyncFim = Date.now();
       DIAG.envio = Date.now(); if (DIAG.erro && Date.now() - DIAG.erroEm > 2000) DIAG.erro = '';
       if (novas) {
@@ -949,16 +960,17 @@
         gravarLocal();
       }
       if (W.__f68Enviados > 0 || novas) avisarOutros(novas);
-      if (novas) subirLapides(novas);
       try { if (typeof atualizarStatusSync === 'function') atualizarStatusSync('ok', 'Sincronizado ✓ (Supabase)'); } catch (e) {}
+      return true;
     } catch (e) {
       console.warn('FAST: envio rápido falhou, tentando a sincronização completa', e);
       querSync = true;
+      return false;
     }
   }
   async function completa(remota) {
     var f = W.__f68SyncOrig;
-    if (typeof f !== 'function') return;
+    if (typeof f !== 'function') return false;
     W.__f68Enviados = 0;
     // O embrulho 4.0.66 (dentro do index) recusa rodar se esta marca estiver ligada.
     // Quem controla a fila agora é este arquivo, então liberamos antes de chamar.
@@ -972,15 +984,19 @@
     var inicioSync = Date.now();
     try { await f(); okSync = true; DIAG.baixou = Date.now(); if (DIAG.erro && DIAG.erroEm < inicioSync) DIAG.erro = ''; } catch (e) { console.warn('FAST sync:', e); falha('Sincronização: ' + (e && e.message || e)); }
     finally { W.__f68Pesada_on = false; W.__f68Leve = false; W.__fastSyncFim = Date.now(); }
+    var lapidesOk = !novas || await subirLapides(novas);
+    if (!lapidesOk) falha('Sincronização: exclusões pendentes não foram confirmadas na nuvem');
+    okSync = okSync && lapidesOk;
     if (okSync) { reconciliarFotos(); recuperarValores(); }
     if (okSync && !W.__f68LeveUltima) colHash = hashColecoes();   // só a completa sincroniza essas listas
     if (okSync && !W.__f68LeveUltima) lapConh = lapAtual();          // completa: lápides já unidas com a nuvem
-    if (novas) { subirLapides(novas); LAPS.forEach(function (k) { (novas[k] || []).forEach(function (v) { if (lapConh) lapConh[k].add(String(v)); }); }); }
+    if (novas && lapidesOk) { LAPS.forEach(function (k) { (novas[k] || []).forEach(function (v) { if (lapConh) lapConh[k].add(String(v)); }); }); }
     // avisa os outros só se havia mudança DESTE aparelho (evita pingue-pongue)
     if (!remota && pedirPesada && okSync) avisarOutros(novas, true);
     else if (!remota && (W.__f68Enviados > 0 || novas)) avisarOutros(novas);
+    return okSync;
   }
-  function sincronizar(remota) { pedir('sync', remota); }
+  function sincronizar(remota) { return pedir('sync', remota); }
   // 5.2.0: "Carregar" baixa TUDO de novo da nuvem (rotas, Rotas do Dia, despesas e cadastros)
   W.fastSincronizarCompleto = async function () {
     ['rotas', 'despesas', 'sequencias_itens'].forEach(function (t) { CACHE[t] = { rows: {}, wm: 0, completaEm: 0 }; });

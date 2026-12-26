@@ -1,14 +1,17 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+async function RedirecionarInicio() {
+  const token = (await cookies()).get("fast_token")?.value;
+  redirect(token ? "/relatorio" : "/login");
+  return null;
+}
 
 export default function Home() {
   return (
-    <main className="rel">
-      <h1>FAST Serviços <small>painel (teste)</small></h1>
-      <p>Painel em Next.js, ligado ao mesmo Supabase do app. Só leitura.</p>
-      <p><Link href="/relatorio">Relatório de rotas →</Link></p>
-      <p><Link href="/pendentes">Rotas pendentes →</Link></p>
-      <p><Link href="/despesas">Despesas →</Link></p>
-      <p><Link href="/clientes">Clientes →</Link></p>
-    </main>
+    <Suspense fallback={<main className="rel"><p className="carregando">Abrindo FAST Log…</p></main>}>
+      <RedirecionarInicio />
+    </Suspense>
   );
 }

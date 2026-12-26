@@ -7,9 +7,14 @@ import {
   listarRotas,
   totais,
   POR_PAGINA,
+  paginaSegura,
   NaoAutorizado,
+  validarAcessoSupabase,
   type Filtros,
 } from "@/lib/supabase";
+
+// Esta página depende de sessão e parâmetros da requisição; não deve ser pré-renderizada estaticamente.
+export const instant = false;
 
 const brl = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -27,13 +32,14 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
     ini: um(sp.ini),
     fim: um(sp.fim),
   };
-  const pagina = Math.max(1, Number(um(sp.p)) || 1);
+  const pagina = paginaSegura(um(sp.p));
 
   const token = (await cookies()).get("fast_token")?.value;
   if (!token) redirect("/login");
 
   let dados;
   try {
+    await validarAcessoSupabase(token);
     const [lista, soma] = await Promise.all([
       listarRotas(token, f, pagina),
       totais(token, f),
@@ -43,7 +49,7 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
     if (e instanceof NaoAutorizado) redirect("/login");
     return (
       <p className="erro">
-        Não foi possível carregar o relatório: {(e as Error).message}
+        Não foi possível carregar o relatório: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.
       </p>
     );
   }
@@ -109,29 +115,29 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
   );
 }
 
-export default function Page({ searchParams }: { searchParams: SP }) {
+export default async function Page({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
   return (
     <main className="rel">
       <h1>Relatório de rotas <small>somente leitura</small></h1>
       <Menu />
       <form method="get" action="/relatorio" className="filtros">
-        <input name="cliente" placeholder="Cliente" />
-        <select name="status" defaultValue="">
+        <input name="cliente" placeholder="Cliente" aria-label="Filtrar por cliente" defaultValue={um(sp.cliente)} />
+        <select name="status" aria-label="Filtrar por situação do pagamento" defaultValue={um(sp.status)}>
           <option value="">Pagamento: todos</option>
           <option value="Pendente">Pendente</option>
           <option value="Recebido">Recebido</option>
         </select>
-        <select name="exec" defaultValue="">
+        <select name="exec" aria-label="Filtrar por situação da rota" defaultValue={um(sp.exec)}>
           <option value="">Execução: todas</option>
           <option value="EM ROTA">Em rota</option>
           <option value="CONCLUÍDA">Concluída</option>
         </select>
-        <label>De <input type="date" name="ini" /></label>
-        <label>Até <input type="date" name="fim" /></label>
+        <label>De <input type="date" name="ini" aria-label="Data inicial" defaultValue={um(sp.ini)} /></label>
+        <label>Até <input type="date" name="fim" aria-label="Data final" defaultValue={um(sp.fim)} /></label>
         <button type="submit">Filtrar</button>
         <Link href="/relatorio">Limpar</Link>
         <Link href="/pendentes">Pendentes</Link>
-        <Link href="/sair" prefetch={false}>Sair</Link>
       </form>
       <Suspense fallback={<p className="carregando">Carregando relatório…</p>}>
         <Relatorio searchParams={searchParams} />

@@ -3,7 +3,10 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Menu from "@/components/Menu";
-import { listarDespesas, NaoAutorizado, POR_PAGINA } from "@/lib/supabase";
+import { listarDespesas, NaoAutorizado, POR_PAGINA, paginaSegura, validarAcessoSupabase } from "@/lib/supabase";
+
+// Esta página depende de sessão e parâmetros da requisição; não deve ser pré-renderizada estaticamente.
+export const instant = false;
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataBR = (d: string) => (d ? d.split("-").reverse().join("/") : "-");
@@ -13,16 +16,17 @@ type SP = Promise<Record<string, string | string[] | undefined>>;
 async function Lista({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const f = { ini: um(sp.ini), fim: um(sp.fim), busca: um(sp.busca) };
-  const pagina = Math.max(1, Number(um(sp.p)) || 1);
+  const pagina = paginaSegura(um(sp.p));
   const token = (await cookies()).get("fast_token")?.value;
   if (!token) redirect("/login");
 
   let d;
   try {
+    await validarAcessoSupabase(token);
     d = await listarDespesas(token, f, pagina);
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
-    return <p className="erro">Não foi possível carregar: {(e as Error).message}</p>;
+    return <p className="erro">Não foi possível carregar: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.</p>;
   }
   const paginas = Math.max(1, Math.ceil(d.total / POR_PAGINA));
   const link = (p: number) => {
@@ -64,15 +68,16 @@ async function Lista({ searchParams }: { searchParams: SP }) {
   );
 }
 
-export default function Page({ searchParams }: { searchParams: SP }) {
+export default async function Page({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
   return (
     <main className="rel">
       <h1>Despesas <small>somente leitura</small></h1>
       <Menu />
       <form method="get" action="/despesas" className="filtros">
-        <input name="busca" placeholder="Descrição, categoria ou local" />
-        <label>De <input type="date" name="ini" /></label>
-        <label>Até <input type="date" name="fim" /></label>
+        <input name="busca" placeholder="Descrição, categoria ou local" aria-label="Buscar despesas" defaultValue={um(sp.busca)} />
+        <label>De <input type="date" name="ini" aria-label="Data inicial" defaultValue={um(sp.ini)} /></label>
+        <label>Até <input type="date" name="fim" aria-label="Data final" defaultValue={um(sp.fim)} /></label>
         <button type="submit">Filtrar</button>
         <Link href="/despesas">Limpar</Link>
       </form>
