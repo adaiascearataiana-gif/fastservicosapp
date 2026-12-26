@@ -13,3 +13,11 @@ test("falha do envio rápido permanece falha após fallback completo bem-sucedid
   assert.match(queue[1], /if \(!\(await completa\(remota\)\)\) resultado = false;/);
   assert.doesNotMatch(queue[1], /resultado = await completa\(remota\)/);
 });
+
+test("falha HTTP ao excluir na nuvem não é contabilizada como sincronizada", () => {
+  const deletion = syncSource.match(/async function apagar\(tabela, ids\) \{([\s\S]*?)\n  \}\n  \/\/ Só apaga da nuvem/);
+  assert.ok(deletion, "rotina de exclusão remota precisa existir");
+  assert.match(deletion[1], /if \(!resposta\.ok\)/);
+  assert.match(deletion[1], /throw new Error\('DELETE '/);
+  assert.ok(deletion[1].indexOf("if (!resposta.ok)") < deletion[1].indexOf("marcarRecente(tabela, lote)"));
+});
