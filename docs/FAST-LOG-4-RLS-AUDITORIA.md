@@ -98,3 +98,56 @@ Combinando grants e policies observadas:
 - `destinos`, `rh`, `despesas_empresa`, `funcionarios` e `usuarios_permissoes` têm grants de tabela para anon, mas as policies consultadas não concedem acesso anon; o RLS continua bloqueando as linhas.
 
 A correção futura deve revisar tanto policies quanto GRANTs. Remover apenas uma policy pode não ser suficiente se houver outras permissivas; remover grants indiscriminadamente pode quebrar RPCs/integrações. O plano é reduzir o Data API a grants mínimos por tabela e depois criar policies específicas por identidade/fluxo, testando cada operação em homologação.
+
+
+## Complemento read-only — tabelas do Cliente e Motorista (25/12/2026)
+
+Consulta adicional de `pg_policies`, `information_schema.columns`, contagens e buckets. Nenhuma alteração foi executada.
+
+### Novas policies abertas confirmadas
+
+| Tabela | Policy | Comando | Papel | Predicado |
+|---|---|---|---|---|
+| `motorista_acessos` | `macc_ler` | SELECT | anon, authenticated | `true` |
+| `motoristas` | `anon_write_motoristas` | ALL | public | `USING true / WITH CHECK true` |
+| `motoristas` | `motoristas_read` | SELECT | public | `true` |
+| `motoristas` | `motoristas_upd` | UPDATE | public | `USING true / WITH CHECK true` |
+| `motoristas` | `motoristas_write` | INSERT | public | `WITH CHECK true` |
+| `motorista_fotos` | `mfot_enviar` | INSERT | anon, authenticated | `WITH CHECK true` |
+| `rastreamento` | `rast_ler` | SELECT | anon, authenticated | `true` |
+| `rastreamento` | `rast_enviar` | INSERT | anon, authenticated | `WITH CHECK true` |
+| `rastreamento` | `rast_atualizar` | UPDATE | anon, authenticated | `USING true / WITH CHECK true` |
+| `sequencias_itens` | `seq_read` | SELECT | public | `true` |
+| `sequencias_itens` | `seq_upd` | UPDATE | public | `USING true / WITH CHECK true` |
+| `pagamentos_clientes` | `anon_write_pagamentos_clientes` | ALL | public | `USING true / WITH CHECK true` |
+| `fast_eventos` | `fast_eventos_inserir` | INSERT | public | `WITH CHECK true` |
+
+**Prioridade alta:** `motorista_acessos` contém as colunas `salt` e `hash` e a policy `macc_ler` permite SELECT anon com predicado verdadeiro. A contagem atual da tabela era zero, mas a policy exporia credenciais derivadas assim que um acesso fosse cadastrado. A tabela `motoristas` também tem CRUD público genérico. Não popular essas tabelas com credenciais/dados reais antes de corrigir o modelo de acesso em homologação.
+
+### Escopo de Cliente
+
+- `cadastros_clientes` possui policies autenticadas que vinculam o cadastro a `auth.uid()`; a leitura também aceita `fast_eh_admin()`.
+- `solicitacoes` tem INSERT condicionado a `user_id = auth.uid()` e existência de cadastro aprovado/alteração ou cliente legado com e-mail JWT; SELECT é por proprietário ou administrador; UPDATE é administrativo.
+- `pagamentos_clientes` tem policies específicas por `user_id`/e-mail e administração, mas a policy adicional `anon_write_pagamentos_clientes` aberta anula o isolamento pretendido para operações permissivas equivalentes.
+- `fast_eventos` tem SELECT autenticado via `fast_autorizado()`, mas INSERT público aberto; evento recebido não deve ser considerado confiável sem validação server-side.
+
+### Buckets
+
+Consulta atual encontrou somente `rotas-fotos` e `suporte`; ambos públicos, sem limite de tamanho nem allowlist MIME. O bucket `motorista-documentos` referenciado pelo código legado não foi encontrado.
+
+### Contagens observadas no snapshot
+
+`motoristas=0`, `motorista_acessos=0`, `motorista_fotos=0`, `cadastros_clientes=1`, `solicitacoes=8`, `pagamentos_clientes=0`. São contagens pontuais, não autorização para remover tabelas nem garantia de que o fluxo esteja inativo.
+
+### Ação de contenção proposta — ainda não aplicada
+
+1. Em homologação, criar um fluxo server-side de autenticação/vínculo para Motorista; não retornar `salt/hash` ao navegador.
+2. Remover acesso anon direto de `motorista_acessos` e substituir por endpoint/RPC estreito com verificação de identidade.
+3. Migrar `motoristas` para leitura/escrita server-side e políticas por perfil, mantendo compatibilidade do cadastro e aprovação.
+4. Isolar `rastreamento` por motorista e controlar escrita de localização autenticada.
+5. Restringir `sequencias_itens` por vínculo motorista/funcionário e operação.
+6. Restringir `pagamentos_clientes` por usuário proprietário e painel administrativo.
+7. Validar origem, identidade e esquema de eventos antes de permitir INSERT em `fast_eventos`.
+8. Provisionar bucket privado para documentos somente após revisar retenção, MIME, tamanho, caminhos e acesso assinado.
+
+Não executar essas alterações em produção até que o app legado e todos os clientes ativos tenham sido migrados ou cobertos por compatibilidade testada.
