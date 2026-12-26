@@ -44,3 +44,40 @@ test("helper do banco exige usuário ativo e identidade Auth", () => {
   assert.match(sql, /p\.user_id\s*=\s*\(select auth\.uid\(\)\)/);
   assert.match(sql, /p\.active\s*=\s*true/);
 });
+
+
+test("funções privilegiadas usam SECURITY DEFINER com search_path vazio", () => {
+  for (const nome of ["fast_is_admin", "fast_is_owner", "fast_has_permission"]) {
+    const inicio = sql.indexOf(`create or replace function public.${nome}`);
+    assert.ok(inicio >= 0, `função ausente: ${nome}`);
+    const trecho = sql.slice(inicio, sql.indexOf("$$;", inicio) + 3);
+    assert.match(trecho, /security definer/i, `${nome} sem SECURITY DEFINER`);
+    assert.match(trecho, /set search_path = ''/i, `${nome} sem search_path fixo`);
+  }
+});
+
+test("cliente não recebe escrita direta nas tabelas da fundação", () => {
+  for (const tabela of ["fast_profiles", "fast_permissions", "fast_role_permissions", "fast_audit_logs"]) {
+    assert.match(
+      sql,
+      new RegExp(`revoke all on public\\.${tabela} from anon, authenticated`),
+      `revogação ausente: ${tabela}`,
+    );
+    assert.match(
+      sql,
+      new RegExp(`grant select on public\\.${tabela} to authenticated`),
+      `leitura autenticada ausente: ${tabela}`,
+    );
+    assert.doesNotMatch(
+      sql,
+      new RegExp(`grant (insert|update|delete|all) on public\\.${tabela} to (anon|authenticated)`, "i"),
+      `escrita direta concedida: ${tabela}`,
+    );
+  }
+});
+
+test("políticas de auditoria e permissões mantêm escopo administrativo", () => {
+  assert.match(sql, /fast_audit_read_admin[\\s\\S]*?using \\(\\(select public\\.fast_is_admin\\(\\)\\)\\)/);
+  assert.match(sql, /fast_permissions_admin_manage[\\s\\S]*?using \\(\\(select public\\.fast_is_admin\\(\\)\\)\\)/);
+  assert.match(sql, /fast_profiles_owner_manage[\\s\\S]*?using \\(\\(select public\\.fast_is_owner\\(\\)\\)\\)/);
+});
