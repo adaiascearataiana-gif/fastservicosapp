@@ -501,9 +501,15 @@
   async function apagar(tabela, ids) {
     for (var i = 0; i < ids.length; i += LOTE_DEL) {
       var lote = ids.slice(i, i + LOTE_DEL);
-      await fetch(SUPABASE_URL + '/' + tabela + '?id=in.(' + lote.join(',') + ')', {
+      var resposta = await fetch(SUPABASE_URL + '/' + tabela + '?id=in.(' + lote.join(',') + ')', {
         method: 'DELETE', headers: supabaseHeaders({ 'Prefer': 'return=minimal' })
       });
+      if (!resposta.ok) {
+        var detalhe = '';
+        try { detalhe = await resposta.text(); } catch (e) {}
+        falha('Exclusão de ' + tabela + ' recusada (HTTP ' + resposta.status + ') ' + String(detalhe).slice(0, 80));
+        throw new Error('DELETE ' + tabela + ': HTTP ' + resposta.status + ' — ' + String(detalhe).slice(0, 300));
+      }
       marcarRecente(tabela, lote);
     }
   }
