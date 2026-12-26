@@ -54,13 +54,14 @@ async function Lista({ searchParams }: { searchParams: SP }) {
   );
 }
 
-export default function Page({ searchParams }: { searchParams: SP }) {
+export default async function Page({ searchParams }: { searchParams: SP }) {
+  const sp = await searchParams;
   return (
     <main className="rel">
       <h1>Clientes <small>somente leitura</small></h1>
       <Menu />
       <form method="get" action="/clientes" className="filtros">
-        <input name="busca" placeholder="Nome do cliente" />
+        <input name="busca" placeholder="Nome do cliente" aria-label="Buscar clientes pelo nome" defaultValue={um(sp.busca)} />
         <button type="submit">Buscar</button>
         <Link href="/clientes">Limpar</Link>
       </form>
