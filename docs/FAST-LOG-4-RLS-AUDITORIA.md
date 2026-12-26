@@ -213,3 +213,16 @@ Os corpos das funções acionadas pelos triggers também foram consultados via p
 4. Manter a regra de proteção do pagamento como invariável do domínio, não apenas como comportamento visual do formulário.
 
 Os corpos foram apenas lidos. Nenhuma função ou trigger foi alterado.
+## Fluxo de tombstones e sincronização de exclusões — 25/12/2026
+
+A relação `apagadas` usada pela trava de exclusão foi confirmada como transition table dos triggers de `rotas` e `sequencias_itens` (`REFERENCING OLD TABLE AS apagadas`), não como tabela persistente.
+
+A tabela persistente `fast_apagados` foi verificada separadamente:
+
+- RLS está habilitado; `FORCE ROW LEVEL SECURITY` está desabilitado.
+- A única policy encontrada é SELECT para `authenticated`, condicionada a `fast_autorizado()`.
+- O app legado consulta `fast_apagados` com token Supabase e usa cursor local `f538_apag_cursor` para buscar exclusões recentes (até 500 por consulta).
+- O fluxo aplica lápides localmente em `clientes` e `destinos`, atualiza snapshots e salva o banco local; há também conferência completa inicial.
+- `fast_registrar_apagado()` é SECURITY DEFINER e grava os tombstones após exclusões, o que explica a escrita via trigger mesmo sem policy de INSERT para clientes públicos.
+
+**Contrato a preservar:** não expor `fast_apagados` a `anon`, manter o filtro de autorização FAST para leitura do painel e preservar o cursor incremental + reconciliação inicial até que todos os dispositivos tenham migrado para o novo mecanismo. A migração deve testar exclusão remota, reconexão, paginação acima de 500 eventos e tombstones duplicados/fora de ordem.
