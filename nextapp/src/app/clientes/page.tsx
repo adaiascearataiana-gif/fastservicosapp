@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import Menu from "@/components/Menu";
 import { listarClientes, NaoAutorizado, POR_PAGINA, paginaSegura, validarAcessoSupabase } from "@/lib/supabase";
 
+// Esta página depende de sessão e parâmetros da requisição; não deve ser pré-renderizada estaticamente.
+export const instant = false;
+
 const um = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
