@@ -277,14 +277,17 @@ test("validarPermissaoSupabase nega por padrão quando RPC retorna false", async
 
 test("validarPermissaoSupabase não encerra sessão em falha 403 ou 5xx", async () => {
   const originalFetch = globalThis.fetch;
-  for (const status of [403, 500, 503]) {
-    globalThis.fetch = async () => new Response("{}", { status });
-    await assert.rejects(
-      validarPermissaoSupabase("token-teste", "rh", "view"),
-      FalhaValidacaoAcesso,
-    );
+  try {
+    for (const status of [403, 500, 503]) {
+      globalThis.fetch = async () => new Response("{}", { status });
+      await assert.rejects(
+        validarPermissaoSupabase("token-teste", "rh", "view"),
+        FalhaValidacaoAcesso,
+      );
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
   }
-  globalThis.fetch = originalFetch;
 });
 
 test("validarPermissaoSupabase trata 401 como sessão inválida", async () => {
