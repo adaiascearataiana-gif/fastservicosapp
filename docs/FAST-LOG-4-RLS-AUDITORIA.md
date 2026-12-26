@@ -192,3 +192,24 @@ A consulta ampliada incluiu storage.objects, políticas de Cliente e gatilhos de
 ### Conclusão atualizada
 
 O maior risco não é apenas a falta de policies por perfil: há políticas abertas em dados de cliente, rota, pagamento, motorista, sequência, localização e evento. A migração deve evitar acesso direto do navegador a essas tabelas até que a autorização server-side esteja pronta. Policies e triggers permanecem intactos em produção.
+## Leitura dos corpos dos triggers — 25/12/2026 (somente leitura)
+
+Os corpos das funções acionadas pelos triggers também foram consultados via pg_get_functiondef:
+
+- fast_registrar_apagado(): SECURITY DEFINER com search_path=public; grava tabela, ID e nome em fast_apagados e elimina tombstones com mais de 45 dias. Requer hardening de search_path e revisão de privilégio de execução, preservando execução por trigger.
+- fast_bloqueia_apagada_em_massa(): conta tombstones recentes da tabela atual em fast_apagados e bloqueia quando ultrapassa 60 nos últimos 10 minutos.
+- fast_trava_apagar_massa(): permite bypass quando current_setting('fast.liberar_apagar', true) = '1'; caso contrário conta registros na relação apagadas e bloqueia acima de 20. A origem/escopo dessa relação e o fluxo de liberação precisam ser localizados no código legado antes de qualquer alteração.
+- fast_carimbo_manual(): atualiza updated_at no servidor quando o cliente não alterou esse campo.
+- fast_destinos_mais_novo_vence(): ignora atualização antiga quando updated_at recebido é anterior ao registro atual.
+- fast_destinos_nome_compat(): mantém nome e destino sincronizados e aceita renomeação pelo campo legado nome.
+- fast_rotas_pagamento_protegido(): carimba pagamento_em com horário do servidor e impede que uma atualização sem novo carimbo reverta status de rota já paga.
+- fast_set_updated_at(): define updated_at no servidor; o comportamento depende do argumento de trigger. Os triggers encontrados passam 'ts', portanto a função usa now() no tipo esperado pelo campo.
+
+### Pendências antes de criar CRUD novo
+
+1. Localizar no código legado a criação/uso da relação apagadas e a configuração fast.liberar_apagar; não presumir que sejam tabelas permanentes.
+2. Testar exclusão individual, exclusão em lote, sincronização offline, conflito de edição de destino e reversão de pagamento em fixtures isoladas.
+3. Revisar fast_registrar_apagado() como SECURITY DEFINER: qualificar objetos, fixar search_path seguro e restringir EXECUTE direto somente depois de validar que o trigger continua executando.
+4. Manter a regra de proteção do pagamento como invariável do domínio, não apenas como comportamento visual do formulário.
+
+Os corpos foram apenas lidos. Nenhuma função ou trigger foi alterado.
