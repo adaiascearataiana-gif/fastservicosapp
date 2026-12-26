@@ -916,7 +916,7 @@
     await Promise.resolve();
     var resultado = true;
     while (querPush || querSync) {
-      if (!podeEscrever()) { esperandoTela = true; querPush = false; querSync = false; break; }
+      if (!podeEscrever()) { esperandoTela = true; querPush = false; querSync = false; resultado = false; break; }
       if (querPush) {
         querPush = false;
         if (!N) { querSync = true; continue; }      // ainda não conhece a nuvem: faz a completa
