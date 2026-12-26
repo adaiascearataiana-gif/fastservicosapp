@@ -42,6 +42,52 @@ export class NaoAutorizado extends Error {}
 // Confirma a sessão no Auth e revalida a autorização FAST em cada requisição
 // protegida. Falhas de rede/serviço não são confundidas com sessão revogada.
 export class FalhaValidacaoAcesso extends Error {}
+export class AcessoNegado extends Error {}
+
+export type ModuloFast =
+  | "inicio"
+  | "logistica"
+  | "financeiro"
+  | "cadastros"
+  | "equipe"
+  | "rh"
+  | "analises";
+
+export type AcaoFast = "view";
+
+// Preparado para ser ativado nas páginas após a função SQL correspondente
+// ser aplicada e homologada. Não substitui validarAcessoSupabase.
+export async function validarPermissaoSupabase(
+  token: string,
+  modulo: ModuloFast,
+  acao: AcaoFast,
+): Promise<void> {
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${BASE}/rpc/fast_has_permission`, {
+      method: "POST",
+      headers: headers(token, { "Content-Type": "application/json" }),
+      body: JSON.stringify({ p_module: modulo, p_action: acao }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw new FalhaValidacaoAcesso("Não foi possível consultar a permissão FAST.");
+  }
+
+  if (resposta.status === 401) throw new NaoAutorizado();
+  if (!resposta.ok) {
+    throw new FalhaValidacaoAcesso("Falha ao consultar a permissão FAST.");
+  }
+
+  let permitido: unknown;
+  try {
+    permitido = await resposta.json();
+  } catch {
+    throw new FalhaValidacaoAcesso("Resposta inválida ao consultar a permissão FAST.");
+  }
+  if (permitido !== true) throw new AcessoNegado();
+}
 
 export async function validarAcessoSupabase(token: string): Promise<void> {
   let usuario: Response;
