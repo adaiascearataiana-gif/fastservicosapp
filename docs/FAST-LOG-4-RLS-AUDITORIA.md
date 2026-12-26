@@ -85,3 +85,16 @@ Políticas observadas em `storage.objects`:
 Isso permite operações sem escopo por usuário/pasta dentro do bucket; em `rotas-fotos`, leitura também é pública. A política de suporte autoriza leitura e envio para qualquer objeto no bucket conforme o predicado atual. Isso não prova abuso, mas exige revisar confidencialidade de anexos e integridade das fotos.
 
 **Não alterado:** buckets continuam públicos e policies permanecem como estavam. Antes de restringir, mapear os caminhos atuais de upload/download, referências em `fotos_refs`, Google Drive, tombstones, app Cliente/Motorista e suporte; depois testar URL pública, signed URL, upsert, exclusão e recuperação. Para `rotas-fotos`, considerar separar leitura por assinatura/escopo e upload/delete autenticados com caminho associado à rota. Para `suporte`, usar chave de chamado/autorizações do ticket e não conceder listagem genérica.
+
+
+## GRANTs efetivos para anon/authenticated
+
+Consulta somente leitura a `has_table_privilege` confirmou que `anon` e `authenticated` possuem privilégios de tabela SELECT/INSERT/UPDATE/DELETE nas 11 tabelas verificadas (`rotas`, `despesas`, `clientes`, `motoristas`, `sequencias_itens`, `destinos`, `rh`, `despesas_empresa`, `funcionarios`, `usuarios_permissoes`, `rastreamento`). O efeito real ainda depende de RLS: privilégio SQL não ignora policies.
+
+Combinando grants e policies observadas:
+- `anon` pode fazer CRUD amplo em `rotas`, `despesas`, `clientes` e `motoristas`, pelas policies `*_write_*` com predicado `true`.
+- `anon` pode SELECT/UPDATE em `sequencias_itens`; as policies anon não autorizam INSERT/DELETE nessa tabela.
+- `anon` pode SELECT/INSERT/UPDATE em `rastreamento`; não foi encontrada policy anon de DELETE.
+- `destinos`, `rh`, `despesas_empresa`, `funcionarios` e `usuarios_permissoes` têm grants de tabela para anon, mas as policies consultadas não concedem acesso anon; o RLS continua bloqueando as linhas.
+
+A correção futura deve revisar tanto policies quanto GRANTs. Remover apenas uma policy pode não ser suficiente se houver outras permissivas; remover grants indiscriminadamente pode quebrar RPCs/integrações. O plano é reduzir o Data API a grants mínimos por tabela e depois criar policies específicas por identidade/fluxo, testando cada operação em homologação.
