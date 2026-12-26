@@ -580,3 +580,15 @@ A semântica oficial diferencia credencial inválida de privilégio insuficiente
 - As implantações recentes listadas para a branch `fast-log-4/migration-foundation` aparecem como `CANCELED`; não há URL de prévia READY confirmada para o commit de código `665f30dd7501f92651456bfc58ab7fadc1fde1a2`.
 - Não foi iniciada implantação manual. Nenhum ambiente de produção foi promovido ou alterado.
 - A validação CI verde não substitui a verificação visual/funcional em prévia. Manter a prévia Vercel como pendência até existir uma implantação READY e ser testada com variáveis de Preview apropriadas.
+
+
+## 28. Matriz de papéis legados e validador de permissões por módulo
+
+- O rascunho SQL agora mantém `legacy_role` em `fast_profiles` e cria `fast_role_permissions`, sem fundir os papéis `entregador` e `motorista`.
+- A matriz inicial concede somente `view` nas sete áreas legadas. Não há grants padrão de escrita.
+- `fast_permissions` funciona como override por usuário e módulo/ação; um override explícito (inclusive `false`) prevalece sobre a permissão padrão do papel. Sem regra correspondente, o acesso é negado.
+- O catálogo de papéis tem RLS e não recebe permissões de INSERT/UPDATE/DELETE para o cliente autenticado.
+- Foi criado o helper server-side `validarPermissaoSupabase(token, modulo, acao)`, tipado para os sete módulos e ação `view`. Ele distingue sessão inválida (401), permissão negada (RPC false) e falha de serviço/configuração (403/5xx/rede).
+- O helper ainda **não está ligado às páginas**. A autorização geral existente continua em vigor até que o RPC e o SQL sejam aplicados e homologados em ambiente isolado.
+- A suíte ganhou sete verificações relacionadas ao contrato SQL e ao helper; total esperado: 24 testes. A CI desta alteração ainda está pendente na execução #82: https://github.com/adaiascearataiana-gif/fastservicosapp/actions/runs/51868879236
+- O SQL é rascunho não aplicado; nenhuma alteração no Supabase foi realizada.
