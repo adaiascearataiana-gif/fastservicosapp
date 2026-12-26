@@ -17,6 +17,8 @@ export async function POST(request: Request) {
   // A revogação remota é best-effort; a limpeza local ocorre mesmo se falhar.
   if (token) await revogarSessaoSupabase(token);
   jar.delete("fast_token");
+  jar.delete("fast_refresh");
+  jar.delete("fast_expira_em");
 
   return NextResponse.redirect(new URL("/login", request.url), 303);
 }
