@@ -17,9 +17,11 @@ create table if not exists public.fast_profiles (
     legacy_role is null or legacy_role in
       ('administrador','financeiro','atendimento','entregador','motorista')
   ),
-  employee_id uuid null,
-  driver_id bigint null,
-  customer_id bigint null,
+  -- Chaves confirmadas no schema atual (somente leitura):
+  -- funcionarios.id = uuid; motoristas.id e clientes.id = bigint.
+  employee_id uuid null references public.funcionarios(id) on delete set null,
+  driver_id bigint null references public.motoristas(id) on delete set null,
+  customer_id bigint null references public.clientes(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -233,7 +235,11 @@ commit;
 -- 7) O backend grava fast_audit_logs com identidade verificada; sem INSERT direto.
 
 
--- 8) O vínculo de funcionário deve ser validado contra a tabela RH real
---    antes de adicionar FK ou policy de escopo por registro. O inventário
---    ainda precisa confirmar tipo/PK e regra de desligamento.
--- 9) Não conceder escrita a qualquer papel legado nesta matriz inicial.
+-- 8) O inventário somente leitura confirmou os tipos/PK de funcionarios,
+--    motoristas e clientes; as FKs acima preservam vínculos sem apagar o perfil.
+--    A tabela RH (public.rh) é distinta da tabela de identidade funcionarios.
+-- 9) A tabela usuarios_permissoes existe com funcionario_id uuid, modulo text,
+--    permissao text e ativo boolean; no snapshot consultado tinha 0 linhas.
+--    Não importar/interpretar valores de permissao até mapear os valores aceitos
+--    pelo código legado e a relação funcionário -> usuário Auth.
+-- 10) Não conceder escrita a qualquer papel legado nesta matriz inicial.
