@@ -151,3 +151,44 @@ Consulta atual encontrou somente `rotas-fotos` e `suporte`; ambos públicos, sem
 8. Provisionar bucket privado para documentos somente após revisar retenção, MIME, tamanho, caminhos e acesso assinado.
 
 Não executar essas alterações em produção até que o app legado e todos os clientes ativos tenham sido migrados ou cobertos por compatibilidade testada.
+
+## Complemento de policies e triggers — 25/12/2026 (somente leitura)
+
+A consulta ampliada incluiu storage.objects, políticas de Cliente e gatilhos de tabelas operacionais. Nenhuma alteração foi feita.
+
+### Policies adicionais relevantes
+
+- clientes: anon_write_clientes concede ALL a public com USING/WITH CHECK true; também existem SELECT público e SELECT anon. A policy de leitura própria por e-mail JWT não restringe o acesso porque as policies permissivas se combinam por OR.
+- rotas: anon_write_rotas concede ALL a public com condição verdadeira; há SELECT público e anon além da leitura de rotas próprias do cliente.
+- pagamentos_clientes: anon_write_pagamentos_clientes concede ALL a public com condição verdadeira; as policies pgcli_* não isolam os dados enquanto a policy aberta existir.
+- fast_eventos: INSERT por public com WITH CHECK true; SELECT autenticado usa fast_autorizado().
+- motorista_fotos: INSERT anon/authenticated aberto; SELECT/UPDATE/DELETE autenticados usam fast_autorizado().
+- motorista_acessos: SELECT anon/authenticated aberto (macc_ler); não armazenar credenciais nessa tabela antes de corrigir o acesso.
+- motoristas: CRUD público amplo, incluindo leitura e atualização com condição verdadeira.
+- rastreamento: SELECT anon/authenticated e INSERT/UPDATE anon/authenticated abertos.
+- sequencias_itens: SELECT e UPDATE públicos abertos; INSERT autenticado usa fast_autorizado() e DELETE autenticado usa a mesma função.
+- cadastros_clientes e solicitacoes: políticas de propriedade por auth.uid() e administração foram confirmadas; preservar esses fluxos no desenho de substituição.
+
+### Triggers observados
+
+| Tabela | Trigger | Evento | Efeito |
+|---|---|---|---|
+| clientes | trg_clientes_apagado | AFTER DELETE | fast_registrar_apagado() |
+| clientes | trg_clientes_carimbo | BEFORE UPDATE | fast_carimbo_manual() |
+| clientes | trg_fast_bloqueia_massa_clientes | AFTER DELETE | fast_bloqueia_apagada_em_massa() |
+| destinos | trg_destinos_apagado | AFTER DELETE | fast_registrar_apagado() |
+| destinos | trg_destinos_carimbo | BEFORE UPDATE | fast_carimbo_manual() |
+| destinos | trg_destinos_mais_novo_vence | BEFORE UPDATE | fast_destinos_mais_novo_vence() |
+| destinos | trg_destinos_nome_compat | BEFORE INSERT/UPDATE | fast_destinos_nome_compat() |
+| destinos | trg_fast_bloqueia_massa_destinos | AFTER DELETE | fast_bloqueia_apagada_em_massa() |
+| rotas | fast_trava_apagar_massa | AFTER DELETE | fast_trava_apagar_massa() |
+| rotas | fast_updated_at | BEFORE INSERT/UPDATE | fast_set_updated_at('ts') |
+| rotas | trg_rotas_pagamento_protegido | BEFORE UPDATE | fast_rotas_pagamento_protegido() |
+| sequencias_itens | fast_trava_apagar_massa | AFTER DELETE | fast_trava_apagar_massa() |
+| sequencias_itens | fast_updated_at | BEFORE INSERT/UPDATE | fast_set_updated_at('ts') |
+
+**Implicação:** os triggers fazem parte do contrato de dados. Migração de CRUD, exclusão ou edição de destinos/clientes/rotas deve preservar tombstones, proteção contra exclusão em massa, carimbos de atualização, compatibilidade de nome e proteção de campos de pagamento. Antes de alterar qualquer trigger, ler sua definição e criar testes de regressão em ambiente isolado.
+
+### Conclusão atualizada
+
+O maior risco não é apenas a falta de policies por perfil: há políticas abertas em dados de cliente, rota, pagamento, motorista, sequência, localização e evento. A migração deve evitar acesso direto do navegador a essas tabelas até que a autorização server-side esteja pronta. Policies e triggers permanecem intactos em produção.
