@@ -93,3 +93,10 @@ test("proxy não limpa cookies quando o serviço de renovação falha temporaria
   assert.match(proxySource, /renovada\.erro === "temporario"[\s\S]*?NextResponse\.next\(\)/);
   assert.match(proxySource, /renovada\.erro === "invalido"[\s\S]*?limparCookies\(login\)/);
 });
+
+
+test("proxy persiste o refresh token novo retornado pelo Auth", () => {
+  assert.match(proxySource, /COOKIE\.refresh,[\s\S]*?renovada\.refreshToken/);
+  assert.match(proxySource, /COOKIE\.access,[\s\S]*?renovada\.token/);
+  assert.match(proxySource, /COOKIE\.expires,[\s\S]*?Date\.now\(\) \+ renovada\.expiraEm/);
+});
