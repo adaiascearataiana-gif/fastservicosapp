@@ -12,6 +12,11 @@ create table if not exists public.fast_profiles (
   role text not null default 'operator'
     check (role in ('owner','admin','operations','finance','hr','driver','client','support')),
   active boolean not null default true,
+  -- Papel original preservado sem colapsar entregador e motorista.
+  legacy_role text null check (
+    legacy_role is null or legacy_role in
+      ('administrador','financeiro','atendimento','entregador','motorista')
+  ),
   employee_id uuid null,
   driver_id bigint null,
   customer_id bigint null,
@@ -35,6 +40,45 @@ create table if not exists public.fast_permissions (
 
 create index if not exists fast_permissions_user_module_idx
   on public.fast_permissions (user_id, module);
+
+-- Permissões padrão por papel legado. Esta tabela não substitui
+-- overrides individuais em fast_permissions; um override explícito prevalece.
+create table if not exists public.fast_role_permissions (
+  legacy_role text not null check (
+    legacy_role in ('administrador','financeiro','atendimento','entregador','motorista')
+  ),
+  module text not null,
+  action text not null,
+  allowed boolean not null default false,
+  primary key (legacy_role, module, action)
+);
+
+create index if not exists fast_role_permissions_lookup_idx
+  on public.fast_role_permissions (legacy_role, module, action);
+
+-- Matriz mínima para os módulos que já existem no painel Next.js.
+-- Não concede escrita: cada ação de mutação deve ser aprovada e testada separadamente.
+insert into public.fast_role_permissions (legacy_role, module, action, allowed)
+values
+  ('administrador','inicio','view',true),
+  ('administrador','logistica','view',true),
+  ('administrador','financeiro','view',true),
+  ('administrador','cadastros','view',true),
+  ('administrador','equipe','view',true),
+  ('administrador','rh','view',true),
+  ('administrador','analises','view',true),
+  ('financeiro','inicio','view',true),
+  ('financeiro','financeiro','view',true),
+  ('financeiro','analises','view',true),
+  ('atendimento','inicio','view',true),
+  ('atendimento','logistica','view',true),
+  ('atendimento','cadastros','view',true),
+  ('entregador','inicio','view',true),
+  ('entregador','logistica','view',true),
+  ('motorista','inicio','view',true),
+  ('motorista','logistica','view',true)
+on conflict (legacy_role, module, action) do update
+set allowed = excluded.allowed;
 
 create table if not exists public.fast_audit_logs (
   id bigint generated always as identity primary key,
@@ -98,12 +142,28 @@ as $$
   select exists (
     select 1
     from public.fast_profiles p
-    join public.fast_permissions a on a.user_id = p.user_id
     where p.user_id = (select auth.uid())
       and p.active = true
-      and a.module = p_module
-      and a.action = p_action
-      and a.allowed = true
+      and (
+        p.role in ('owner','admin')
+        or coalesce(
+          (
+            select a.allowed
+            from public.fast_permissions a
+            where a.user_id = p.user_id
+              and a.module = p_module
+              and a.action = p_action
+          ),
+          (
+            select rp.allowed
+            from public.fast_role_permissions rp
+            where rp.legacy_role = p.legacy_role
+              and rp.module = p_module
+              and rp.action = p_action
+          ),
+          false
+        )
+      )
   );
 $$;
 
@@ -116,12 +176,14 @@ grant execute on function public.fast_has_permission(text,text) to authenticated
 
 revoke all on public.fast_profiles from anon, authenticated;
 revoke all on public.fast_permissions from anon, authenticated;
+revoke all on public.fast_role_permissions from anon, authenticated;
 revoke all on public.fast_audit_logs from anon, authenticated;
 
 -- O cliente autenticado só consulta; mutações de perfis/permissões/auditoria
 -- ficam reservadas a fluxo administrativo server-side a ser implementado.
 grant select on public.fast_profiles to authenticated;
 grant select on public.fast_permissions to authenticated;
+grant select on public.fast_role_permissions to authenticated;
 grant select on public.fast_audit_logs to authenticated;
 
 drop policy if exists fast_profiles_read_self_or_admin on public.fast_profiles;
@@ -139,6 +201,11 @@ drop policy if exists fast_permissions_read_self_or_admin on public.fast_permiss
 create policy fast_permissions_read_self_or_admin
 on public.fast_permissions for select to authenticated
 using (user_id = (select auth.uid()) or (select public.fast_is_admin()));
+
+drop policy if exists fast_role_permissions_read_admin on public.fast_role_permissions;
+create policy fast_role_permissions_read_admin
+on public.fast_role_permissions for select to authenticated
+using ((select public.fast_is_admin()));
 
 drop policy if exists fast_permissions_admin_manage on public.fast_permissions;
 create policy fast_permissions_admin_manage
@@ -163,3 +230,9 @@ commit;
 --    RH, motorista, cliente e usuário desativado.
 -- 6) As tabelas operacionais só recebem policies novas após mapear todos os fluxos.
 -- 7) O backend grava fast_audit_logs com identidade verificada; sem INSERT direto.
+
+
+-- 8) O vínculo de funcionário deve ser validado contra a tabela RH real
+--    antes de adicionar FK ou policy de escopo por registro. O inventário
+--    ainda precisa confirmar tipo/PK e regra de desligamento.
+-- 9) Não conceder escrita a qualquer papel legado nesta matriz inicial.
