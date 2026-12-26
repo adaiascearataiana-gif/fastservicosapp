@@ -161,3 +161,16 @@ Essas políticas são permissivas e podem se somar às políticas restritivas: n
 A migração do Motorista não deve reproduzir o login por hash/salt consultado diretamente pelo navegador. A nova autenticação precisa validar identidade no servidor e jamais devolver hashes, salts ou registros de acesso a um cliente público. Para o primeiro corte, manter Motorista em modo somente leitura não é seguro até fechar a política de escopo das rotas, porque `sequencias_itens` tem leitura pública hoje; a consulta deve passar por servidor autenticado e filtro de vínculo verificado.
 
 O Portal Cliente também não deve liberar solicitações, pagamentos, comprovantes ou histórico apenas com base em filtros de interface. Exigir vínculo verificado no servidor e corrigir as policies permissivas em homologação antes de habilitar dados reais.
+
+## Complemento de integridade operacional — triggers (25/12/2026)
+
+O inventário read-only encontrou triggers ativos que precisam entrar nos contratos de migração:
+
+- Exclusão de clientes e destinos gera tombstones por fast_registrar_apagado().
+- Exclusões de clientes, destinos, rotas e sequências possuem proteção contra operações em massa (fast_bloqueia_apagada_em_massa() / fast_trava_apagar_massa()).
+- Alterações de clientes e destinos passam por fast_carimbo_manual().
+- destinos tem regra de conflito/precedência (fast_destinos_mais_novo_vence) e normalização/compatibilidade de nome em INSERT/UPDATE (fast_destinos_nome_compat).
+- rotas protege campos relacionados a pagamento via fast_rotas_pagamento_protegido().
+- rotas e sequencias_itens atualizam ts via fast_set_updated_at('ts') em INSERT/UPDATE.
+
+Esses comportamentos precisam ser testados antes de substituir qualquer gravação por APIs novas. Não desabilitar triggers para facilitar importação, CRUD ou sincronização. As policies públicas também confirmam que a nova aplicação deve concentrar leitura e escrita em endpoints server-side com identidade e autorização verificadas; não expor tabelas operacionais via chave anon.
