@@ -83,3 +83,11 @@ test("políticas de auditoria e permissões mantêm escopo administrativo", () =
   assert.ok(sql.includes("using ((select public.fast_is_admin()));"));
   assert.ok(sql.includes("using ((select public.fast_is_owner()))"));
 });
+
+
+test("papel padrão do perfil existe na restrição CHECK", () => {
+  const defaultRole = sql.match(/role text not null default '([^']+)'/)?.[1];
+  assert.ok(defaultRole, "papel padrão não encontrado");
+  const allowedRoles = sql.match(/check \(role in \(([^)]+)\)\)/)?.[1] ?? "";
+  assert.ok(allowedRoles.includes(`'${defaultRole}'`), `papel padrão fora da restrição CHECK: ${defaultRole}`);
+});
