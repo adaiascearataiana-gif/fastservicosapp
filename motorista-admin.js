@@ -38,7 +38,7 @@
       }
     });
   }
-  async function avisar(m){try{await fetch(SUPABASE_URL.replace('/rest/v1','')+'/functions/v1/motorista-status-email',{method:'POST',headers:supabaseHeaders(),body:JSON.stringify({email:m.email,nome:m.nome,status:m.aprovacaoStatus,motivo:m.motivoNegacao||''})})}catch(e){console.warn('Aviso por e-mail ficará pendente:',e)}}
+  async function avisar(m){try{var r=await fetch(SUPABASE_URL.replace('/rest/v1','')+'/functions/v1/motorista-status-email',{method:'POST',headers:supabaseHeaders(),body:JSON.stringify({email:m.email,nome:m.nome,status:m.aprovacaoStatus,motivo:m.motivoNegacao||''})});if(!r.ok)throw Error('HTTP '+r.status);return true}catch(e){console.warn('Aviso por e-mail não confirmado:',e);return false}}
   window.fastMotStatus=function(id,status,motivo){
     var m=(bancoDados.motoristas||[]).find(function(x){return String(x.id)===String(id)});if(!m)return;
     m.aprovacaoStatus=status;m.status=status==='Motorista aprovado'?'Ativo':status;m.motivoNegacao=motivo||'';m.updatedAt=new Date().toISOString();
