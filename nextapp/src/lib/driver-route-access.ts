@@ -2,6 +2,7 @@ import type { TenantContext } from "./tenant-context.ts";
 import type { DriverAccessResult } from "./driver-access.ts";
 
 export type DriverRouteStatus = "pending" | "in_progress" | "completed" | "cancelled";
+export type DriverRouteOperation = "view" | "arrive" | "upload_photo" | "complete";
 
 export interface DriverRouteAssignment {
   readonly routeId: string | number;
@@ -11,7 +12,7 @@ export interface DriverRouteAssignment {
 }
 
 export type DriverRouteAccessResult =
-  | { readonly ok: true; readonly routeId: string | number; readonly tenantId: string; readonly driverId: number }
+  | { readonly ok: true; readonly routeId: string | number; readonly tenantId: string; readonly driverId: number; readonly operation: DriverRouteOperation }
   | { readonly ok: false; readonly reason:
       | "driver_access_required"
       | "tenant_context_mismatch"
@@ -21,16 +22,16 @@ export type DriverRouteAccessResult =
     };
 
 /**
- * Autoriza uma rota individual após validar identidade, membership e vínculo
- * ativo/aprovado do motorista. A atribuição deve ser buscada server-side com
- * filtros tenant_id + route_id; não confie em IDs enviados pelo cliente.
+ * Autoriza uma operação sobre uma rota individual após validar identidade,
+ * membership e vínculo ativo/aprovado do motorista. A atribuição deve vir de
+ * repositório server-side filtrado por tenant_id + route_id.
  */
 export function resolveDriverRouteAccess(input: {
   readonly context: TenantContext | null | undefined;
   readonly driver: DriverAccessResult;
   readonly route: DriverRouteAssignment | null | undefined;
   readonly requestedRouteId: string | number | null | undefined;
-  readonly operation: "view" | "arrive" | "upload_photo" | "complete";
+  readonly operation: DriverRouteOperation;
 }): DriverRouteAccessResult {
   if (!input.driver.ok) return { ok: false, reason: "driver_access_required" };
   const context = input.context;
@@ -58,5 +59,6 @@ export function resolveDriverRouteAccess(input: {
     routeId: route.routeId,
     tenantId: context.tenant.id,
     driverId: input.driver.driverId,
+    operation: input.operation,
   };
 }
