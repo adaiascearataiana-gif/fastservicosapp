@@ -190,3 +190,37 @@ test("rejeita tenant retornado com ID diferente do solicitado", async () => {
     /tenant inválido ou inconsistente/,
   );
 });
+
+
+test("falha de rede e JSON malformado não são tratados como ausência de tenant", async () => {
+  const networkFailure = createSupabaseTenantRepository({
+    supabaseUrl: "https://example.supabase.co",
+    publishableKey: "sb_publishable_test",
+    accessToken: "user-token",
+    fetchImpl: async () => { throw new TypeError("network unavailable"); },
+  });
+  await assert.rejects(
+    networkFailure.findTenantById("tenant-a"),
+    /network unavailable/,
+  );
+
+  const malformedJson = createSupabaseTenantRepository({
+    supabaseUrl: "https://example.supabase.co",
+    publishableKey: "sb_publishable_test",
+    accessToken: "user-token",
+    fetchImpl: async () => new Response("not-json", {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  });
+  await assert.rejects(malformedJson.findTenantById("tenant-a"));
+});
+
+test("consulta PostgREST usa cache no-store e sinal de timeout", async () => {
+  const { repository, calls } = setup({
+    tenants: response([{ id: "tenant-a", status: "active" }]),
+  });
+  await repository.findTenantById("tenant-a");
+  assert.equal(calls[0].init.cache, "no-store");
+  assert.ok(calls[0].init.signal instanceof AbortSignal);
+});
