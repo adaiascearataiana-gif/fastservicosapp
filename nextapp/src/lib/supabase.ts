@@ -30,7 +30,7 @@ function getSupabaseConfig() {
     throw new SupabaseConfigurationError("SUPABASE_URL precisa apontar para a raiz de um projeto HTTPS.");
   }
 
-  const url = parsed.origin.replace(/\\/$/, "");
+  const url = parsed.origin.replace(/\//$/, "");
   return { url, base: url + "/rest/v1", key };
 }
 
