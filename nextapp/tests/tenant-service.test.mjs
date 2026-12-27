@@ -119,3 +119,16 @@ test("membership devolvido para outro usuário ou tenant não cria contexto", as
   });
   assert.deepEqual(wrongTenant, { ok: false, reason: "membership_not_found" });
 });
+
+test("falha ao consultar membership também resulta em negação fechada", async () => {
+  const result = await resolveTenantContextForUser({
+    authenticatedUserId: "usuario-a",
+    requestedTenantId: "empresa-a",
+    repository: repository({
+      findMembership: async () => {
+        throw new Error("membership query failed");
+      },
+    }),
+  });
+  assert.deepEqual(result, { ok: false, reason: "repository_error" });
+});
