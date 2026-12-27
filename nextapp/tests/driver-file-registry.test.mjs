@@ -26,7 +26,8 @@ test("metadados aceitam apenas MIME permitido e tamanho geral limitado", () => {
 test("object key rejeita caminho absoluto, barra invertida e traversal", () => {
   assert.match(sql, /left\(object_key, 1\) <> '\/'/);
   assert.match(sql, /position\(chr\(92\) in object_key\) = 0/);
-  assert.match(sql, /object_key !~ '\(\^\|\/\)\\\\\.\\\\\?\(\/\|\$\)'/);
+  assert.match(sql, /position\('\/\.\.\/' in '\/' \|\| object_key \|\| '\/'\) = 0/);
+  assert.match(sql, /position\('\/\.\/' in '\/' \|\| object_key \|\| '\/'\) = 0/);
 });
 
 test("Data API não recebe privilégios diretos e RLS fica ativado", () => {
