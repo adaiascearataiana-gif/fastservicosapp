@@ -23,10 +23,29 @@ Nenhum token é colocado em `localStorage`, HTML, query string ou resposta visí
 
 Sessões antigas que possuem somente `fast_token` continuam funcionando até o token expirar. Como não existe refresh token disponível para essas sessões, o usuário precisará entrar novamente uma vez após a atualização.
 
+## Risco de concorrência identificado
+
+O proxy atual faz uma renovação independente por requisição. Duas abas ou duas requisições serverless podem ler o mesmo `fast_refresh` antes de qualquer resposta atualizar o cookie. Isso cria uma corrida de rotação:
+
+1. Requisições A e B enviam o refresh token R0 quase ao mesmo tempo.
+2. O Auth pode aceitar uma renovação e emitir R1; o tratamento da segunda chamada depende da política de reutilização configurada no projeto.
+3. Respostas podem chegar ao navegador fora de ordem. Uma resposta atrasada pode gravar um conjunto de cookies mais antigo sobre um conjunto mais novo.
+4. Um refresh token perdido/invalidado pode provocar novo login ou encerrar uma sessão que parecia válida.
+
+Não foi demonstrado que essa corrida ocorre em todas as configurações do Supabase; é um risco técnico que precisa ser reproduzido em homologação. Um mutex em memória não é correção suficiente, pois requisições Vercel podem executar em instâncias diferentes.
+
+## Estratégia de correção a validar
+
+- Reproduzir concorrência com duas chamadas simultâneas usando o mesmo refresh token em um projeto Supabase isolado e registrar status, rotação e ordem das respostas sem expor tokens nos logs.
+- Avaliar coordenação compartilhada e atômica por sessão, com armazenamento durável/compartilhado e expiração de lock, ou um broker de sessão server-side que serializa renovações. A escolha depende da configuração real e não deve armazenar tokens em texto aberto em logs.
+- Garantir que uma resposta antiga não sobrescreva uma rotação mais recente; definir comportamento de retry e recuperação quando a resposta de Auth se perde após a rotação.
+- Cobrir com testes de integração duas abas, duas instâncias, resposta fora de ordem, timeout após rotação, refresh revogado e logout concorrente.
+- Não implementar lock local como se resolvesse concorrência distribuída, nem alterar configuração de produção para contornar o teste.
+
 ## Validação necessária antes da publicação
 
 - Confirmar no projeto Supabase de homologação o comportamento de rotação, reutilização e expiração de refresh tokens.
-- Testar duas abas simultâneas e duas requisições concorrentes perto da expiração. O Supabase pode detectar reutilização de refresh token se duas renovações concorrentes forem feitas com o mesmo token; a estratégia deve ser validada com a configuração real.
+- Testar duas abas simultâneas e duas requisições concorrentes perto da expiração.
 - Testar refresh inválido, Auth indisponível, logout, sessão revogada e troca de senha.
 - Confirmar que todas as páginas protegidas e futuras rotas de API passam pela mesma política de sessão.
 
