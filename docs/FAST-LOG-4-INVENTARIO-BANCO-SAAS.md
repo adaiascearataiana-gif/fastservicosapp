@@ -188,3 +188,15 @@ Os papéis legados continuam distintos: `administrador`, `financeiro`, `atendime
 - Somente depois preparar um plano de backfill por entidade com contagens, relatório de órfãos, checksum quando aplicável e rollback verificável.
 
 **Limite desta revisão:** documentação e análise estática/read-only. Nenhuma migration, consulta de escrita, alteração de RLS, Storage, Auth, segredo, merge ou deploy de produção foi executado.
+
+
+## 9. Testes de contrato de isolamento — 27/12/2026
+
+Foi criado `nextapp/tests/tenant-isolation.test.mjs` com fixtures sintéticas independentes do Supabase real. Os cenários cobrem:
+- tentativa IDOR de trocar o tenant solicitado para uma empresa sem membership;
+- membership pertencente a outro tenant;
+- papel administrador sem grant explícito de escrita;
+- grant limitado a módulo e ação, sem herança para outras operações;
+- membership suspensa mesmo diante de tenant ativo e papel privilegiado.
+
+**Limite importante:** estes testes validam o contrato puro de contexto e grants. Ainda não demonstram isolamento de linhas em tabelas operacionais, RLS real, Storage, RPC, Realtime ou autorização de endpoints de negócio. As páginas operacionais atuais continuam bloqueadas para integração multiempresa até receberem resolução de tenant, grant e filtro de titularidade no servidor, com testes de integração em ambiente isolado.
