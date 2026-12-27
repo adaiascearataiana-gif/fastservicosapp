@@ -1,0 +1,40 @@
+# FAST Log 4.0 — identidade de motorista e vínculo multiempresa
+
+Status: auditoria de esquema; nenhuma alteração foi aplicada ao Supabase.
+
+## Evidências confirmadas no projeto legado
+
+Consulta somente leitura ao catálogo `information_schema.columns` confirmou:
+
+- `motoristas`: `id bigint`, `dados jsonb`, `updated_at timestamptz`. Não existe coluna `auth_user_id`, `tenant_id` ou `status` relacional nessa tabela.
+- `motorista_acessos`: `id bigint`, `employee_id text`, `employee_name text`, `username text`, `salt text`, `hash text`, `motorista_id bigint`, `active boolean`, `created_at timestamptz`.
+- `sequencias_itens`: `id bigint`, `rota_id bigint`, `motorista text`, `motorista_id bigint`, além de campos de entrega e comprovantes.
+- `motorista_fotos`: `id bigint`, `motorista_id bigint`, `item_id bigint`, `foto text`, `tipo text`, `processado boolean` e metadados.
+- `rotas`: `id bigint`.
+
+Não foram encontradas FKs formais entre essas tabelas. Na consulta de contagem, `motoristas` e `motorista_fotos` estavam vazias; `motorista_acessos` não foi assumida como tabela de identidade Auth.
+
+## Decisões de segurança
+
+1. Não converter `motorista_acessos.username/salt/hash` em identidade Supabase Auth automaticamente.
+2. Não assumir que `employee_id`, nome ou telefone identificam de forma única um motorista.
+3. Não criar vínculo por aproximação de nomes entre `motoristas`, `sequencias_itens` e Auth.
+4. O vínculo SaaS futuro deve ser explícito: tenant ativo + membership ativa + perfil de motorista associado a uma identidade Auth. Deve haver unicidade e trilha de auditoria.
+5. O motorista só poderá consultar/alterar entregas atribuídas a ele dentro do mesmo tenant; upload/download de comprovantes revalidará esse vínculo no servidor.
+6. A migração de contas legadas precisa de processo de convite/ativação e verificação do titular, com tratamento de duplicidades e contas órfãs.
+
+## Estado do código Next.js
+
+- `tenant-context.ts` e `tenant-service.ts` implementam contratos puros e negação por padrão; não consultam banco nem validam sessão por conta própria.
+- `supabase.ts` já valida sessão Auth e autorização FAST legada, mas ainda não carrega tenant/membership.
+- `proxy.ts` renova cookies de sessão; não é autorização multiempresa e não substitui validação nos handlers.
+- Não há handlers de API do novo fluxo de arquivos/identidade no diretório atual do app.
+- O projeto ainda não tem um repositório Supabase tenant-scoped implementado para esses contratos.
+
+## Próxima implementação segura
+
+Antes de endpoints ou policies, definir e revisar o modelo canônico `tenants`, `tenant_memberships`, `driver_profiles` e permissões por módulo/ação, incluindo FKs/índices/uniqueness. Em seguida criar um repositório server-only que obtenha `user.id` exclusivamente da sessão validada, filtre membership por `user_id + tenant_id`, e tenha testes negativos entre duas empresas. Só então ligar handlers e UI. A migration deve continuar draft até homologação isolada com backup e rollback.
+
+## CI
+
+O workflow #226 foi concluído com sucesso no commit `97809d9afc66bed01eca9dea167b8ad6bee52fa0`: Typecheck, Tests, Lint e Build concluídos com sucesso. Esse resultado pertence somente àquele SHA; commits posteriores precisam de execução própria.
