@@ -94,3 +94,34 @@ A revisão direta de `relatorio`, `pendentes`, `despesas` e `clientes` confirmou
 2. Confirmar em ambiente isolado a configuração de rotação/reutilização de refresh tokens e o comportamento de duas abas.
 3. Manter as páginas operacionais bloqueadas para lançamento multiempresa até autorização tenant e RLS passarem em homologação.
 4. Prosseguir com inventário de contratos por módulo sem criar operações de escrita com campos presumidos.
+
+
+## Verificação do commit 67a3d043 — 27/12/2026
+
+- GitHub Actions — execução #262 para o commit `67a3d043805ac66e3870e7fddf7a263e96480f29`: **success**. TypeScript, testes, ESLint e build concluídos.
+- `SESSION-REFRESH.md` agora descreve explicitamente a corrida entre renovações, a possibilidade de respostas fora de ordem e a necessidade de coordenação compartilhada; não foi introduzido lock em memória como falsa correção.
+- PR #17 permanece aberta e em rascunho. Sem merge, sem deploy de produção e sem alterações no Supabase remoto.
+
+### Auditoria direta das páginas Next.js — quatro módulos de leitura
+
+Arquivos examinados na branch:
+- `nextapp/src/app/relatorio/page.tsx`
+- `nextapp/src/app/pendentes/page.tsx`
+- `nextapp/src/app/despesas/page.tsx`
+- `nextapp/src/app/clientes/page.tsx`
+
+Resultado:
+- As quatro páginas exigem o cookie `fast_token` e chamam `validarAcessoSupabase(token)`.
+- Em seguida consultam diretamente os métodos legados `listarRotas`, `listarPendentes`, `listarDespesas` e `listarClientes`.
+- Nenhuma resolve o contexto de tenant/membership antes da consulta.
+- Nenhuma exige permissão explícita de módulo/operação antes da consulta.
+- A rota `/api/tenant/context` e o repositório server-side de tenant existem, mas não estão conectados a essas leituras.
+- O helper `validarPermissaoSupabase` não foi integrado às páginas; mesmo que fosse chamado, não substituiria a validação de tenant, membership e escopo dos registros.
+
+**Conclusão:** os quatro módulos são atualmente leituras autenticadas pelo mecanismo global legado, não módulos SaaS multiempresa. Não promover esse código para clientes nem presumir isolamento entre empresas.
+
+### Próximo bloqueio técnico
+
+Antes de alterar essas páginas, é necessário definir como cada tabela e relação legada será associada a uma empresa, como registros históricos serão atribuídos sem perda e como RLS impedirá acesso cruzado. A auditoria anterior identificou políticas permissivas nas tabelas operacionais; portanto, adicionar apenas um seletor de empresa ou filtrar no frontend seria inseguro.
+
+A próxima entrega segura é uma matriz de titularidade e autorização por tabela/operação para FAST, ROTAS, DESPESAS, CLIENTE e MOTORISTA. Nenhuma migration, backfill, policy, CRUD ou mudança de dados deve ser aplicada em produção nessa fase.
