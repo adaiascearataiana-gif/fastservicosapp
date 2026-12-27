@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { tenantRepositoryForSession } from "@/lib/tenant-repository.server";
 import { resolveTenantContextForUser } from "@/lib/tenant-service";
 
+function jsonNoStore(body: Record<string, unknown>, status: number) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store, max-age=0" } });
+}
+
 /**
  * Rota piloto somente de leitura.
  * Valida o access token no Supabase Auth antes de resolver tenant/membership.
@@ -11,18 +15,18 @@ import { resolveTenantContextForUser } from "@/lib/tenant-service";
 export async function GET(request: Request) {
   const token = (await cookies()).get("fast_token")?.value?.trim();
   if (!token) {
-    return NextResponse.json({ ok: false, reason: "unauthenticated" }, { status: 401 });
+    return jsonNoStore({ ok: false, reason: "unauthenticated" }, 401);
   }
 
   const tenantId = new URL(request.url).searchParams.get("tenantId")?.trim() ?? "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
-    return NextResponse.json({ ok: false, reason: "invalid_tenant_id" }, { status: 400 });
+    return jsonNoStore({ ok: false, reason: "invalid_tenant_id" }, 400);
   }
 
   const supabaseUrl = process.env.SUPABASE_URL?.trim();
   const publishableKey = process.env.SUPABASE_KEY?.trim();
   if (!supabaseUrl || !publishableKey) {
-    return NextResponse.json({ ok: false, reason: "configuration_unavailable" }, { status: 503 });
+    return jsonNoStore({ ok: false, reason: "configuration_unavailable" }, 503);
   }
 
   let authResponse: Response;
@@ -38,14 +42,14 @@ export async function GET(request: Request) {
       signal: AbortSignal.timeout(10000),
     });
   } catch {
-    return NextResponse.json({ ok: false, reason: "auth_unavailable" }, { status: 503 });
+    return jsonNoStore({ ok: false, reason: "auth_unavailable" }, 503);
   }
 
   if (authResponse.status === 401) {
-    return NextResponse.json({ ok: false, reason: "unauthenticated" }, { status: 401 });
+    return jsonNoStore({ ok: false, reason: "unauthenticated" }, 401);
   }
   if (!authResponse.ok) {
-    return NextResponse.json({ ok: false, reason: "auth_unavailable" }, { status: 503 });
+    return jsonNoStore({ ok: false, reason: "auth_unavailable" }, 503);
   }
 
   let userId: unknown;
@@ -56,10 +60,10 @@ export async function GET(request: Request) {
         ? (user as { id?: unknown }).id
         : undefined;
   } catch {
-    return NextResponse.json({ ok: false, reason: "invalid_auth_response" }, { status: 503 });
+    return jsonNoStore({ ok: false, reason: "invalid_auth_response" }, 503);
   }
   if (typeof userId !== "string" || !userId.trim()) {
-    return NextResponse.json({ ok: false, reason: "invalid_auth_response" }, { status: 503 });
+    return jsonNoStore({ ok: false, reason: "invalid_auth_response" }, 503);
   }
 
   try {
@@ -71,17 +75,17 @@ export async function GET(request: Request) {
 
     if (!result.ok) {
       if (result.reason === "repository_error") {
-        return NextResponse.json({ ok: false, reason: "tenant_service_unavailable" }, { status: 503 });
+        return jsonNoStore({ ok: false, reason: "tenant_service_unavailable" }, 503);
       }
-      return NextResponse.json({ ok: false, reason: "tenant_access_denied" }, { status: 403 });
+      return jsonNoStore({ ok: false, reason: "tenant_access_denied" }, 403);
     }
 
     // Resposta mínima: não expõe dados do tenant nem grants de outros módulos.
-    return NextResponse.json(
+    return jsonNoStore(
       { ok: true, tenantId: result.context.tenant.id, membership: "active" },
-      { headers: { "Cache-Control": "no-store" } },
+      200,
     );
   } catch {
-    return NextResponse.json({ ok: false, reason: "tenant_service_unavailable" }, { status: 503 });
+    return jsonNoStore({ ok: false, reason: "tenant_service_unavailable" }, 503);
   }
 }
