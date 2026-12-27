@@ -89,7 +89,7 @@ test("listarDespesas calcula a soma filtrada em consulta paginada separada", asy
     assert.equal(resultado.total, 31);
     assert.equal(resultado.soma, 124);
     assert.equal(chamadas.length, 2);
-    assert.match(chamadas[1], /order=id\\.asc/);
+    assert.ok(chamadas[1].includes("order=id.asc"));
   } finally {
     globalThis.fetch = originalFetch;
   }
