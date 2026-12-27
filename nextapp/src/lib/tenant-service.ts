@@ -1,7 +1,5 @@
 import {
   resolveTenantContext,
-  type MembershipStatus,
-  type TenantContextResult,
   type TenantIdentity,
   type TenantMembership,
 } from "./tenant-context";
@@ -12,7 +10,7 @@ export interface TenantRepository {
 }
 
 export type TenantServiceResult =
-  | TenantContextResult
+  | import("./tenant-context").TenantContextResult
   | { readonly ok: false; readonly reason: "repository_error" };
 
 /**
@@ -39,18 +37,11 @@ export async function resolveTenantContextForUser(input: {
 
   try {
     const tenant = await input.repository.findTenantById(tenantId);
-    if (!tenant) {
-      return { ok: false, reason: "tenant_not_found" };
-    }
-
-    if (tenant.status !== "active") {
-      return { ok: false, reason: "tenant_inactive" };
-    }
+    if (!tenant) return { ok: false, reason: "tenant_not_found" };
+    if (tenant.status !== "active") return { ok: false, reason: "tenant_inactive" };
 
     const membership = await input.repository.findMembership(userId, tenantId);
-    if (!membership) {
-      return { ok: false, reason: "membership_not_found" };
-    }
+    if (!membership) return { ok: false, reason: "membership_not_found" };
 
     return resolveTenantContext({
       userId,
