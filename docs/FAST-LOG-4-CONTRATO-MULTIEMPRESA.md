@@ -31,7 +31,8 @@ A tabela de grants por empresa/usuário será uma etapa própria, com FK compost
 ## RLS proposto no draft SQL
 
 - Usuário autenticado pode ler somente a própria linha de membership.
-- Usuário autenticado pode ler tenant apenas se existir membership vinculada ao seu `auth.uid()`.
+- Usuário autenticado pode ler tenant somente se existir membership `active` vinculada ao seu `auth.uid()` e o tenant também estiver `active`.
+- O usuário pode consultar a própria linha de membership mesmo quando o vínculo está `invited`, `suspended` ou `removed`, mas isso não libera leitura do tenant nem contexto operacional.
 - Não há INSERT/UPDATE/DELETE para `anon` ou `authenticated`.
 - Provisionamento de empresa, criação da membership inicial de owner, convites e alterações de estado ficam em backend confiável com credenciais protegidas.
 - O primeiro owner nunca é escolhido por autoinscrição pública.
