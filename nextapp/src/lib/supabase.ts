@@ -1,9 +1,38 @@
-// Leitura (somente GET) das rotas do FAST no Supabase.
-// A chave "publishable" já é pública no app atual; pode ser trocada por variáveis de ambiente na Vercel.
-const RAIZ = process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co";
-const BASE = RAIZ + "/rest/v1";
-const KEY =
-  process.env.SUPABASE_KEY ?? "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
+// A configuração é resolvida em tempo de requisição: o build pode ocorrer
+// sem secrets, mas nenhuma chamada pode usar um projeto implícito ou legado.
+export class SupabaseConfigurationError extends Error {
+  constructor(message = "Configure SUPABASE_URL e SUPABASE_KEY no ambiente do servidor.") {
+    super(message);
+    this.name = "SupabaseConfigurationError";
+  }
+}
+
+function getSupabaseConfig() {
+  const rawUrl = process.env.SUPABASE_URL?.trim();
+  const key = process.env.SUPABASE_KEY?.trim();
+  if (!rawUrl || !key) throw new SupabaseConfigurationError();
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new SupabaseConfigurationError("SUPABASE_URL precisa ser uma URL válida.");
+  }
+  const localHttp = parsed.protocol === "http:" &&
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  if (
+    (parsed.protocol !== "https:" && !localHttp) ||
+    !parsed.hostname ||
+    parsed.username ||
+    parsed.password ||
+    (parsed.pathname !== "/" && parsed.pathname !== "")
+  ) {
+    throw new SupabaseConfigurationError("SUPABASE_URL precisa apontar para a raiz de um projeto HTTPS.");
+  }
+
+  const url = parsed.origin.replace(/\\/$/, "");
+  return { url, base: url + "/rest/v1", key };
+}
 
 export type Rota = {
   id: number;
@@ -62,9 +91,10 @@ export async function validarPermissaoSupabase(
   modulo: ModuloFast,
   acao: AcaoFast,
 ): Promise<void> {
+  getSupabaseConfig();
   let resposta: Response;
   try {
-    resposta = await fetch(`${BASE}/rpc/fast_has_permission`, {
+    resposta = await fetch(`${getSupabaseConfig().base}/rpc/fast_has_permission`, {
       method: "POST",
       headers: headers(token, { "Content-Type": "application/json" }),
       body: JSON.stringify({ p_module: modulo, p_action: acao }),
@@ -95,10 +125,11 @@ export async function validarPermissaoSupabase(
 export async function renovarSessaoSupabase(
   refreshToken: string,
 ): Promise<SessaoSupabase | { erro: "invalido" | "temporario"; status?: number }> {
+  getSupabaseConfig();
   try {
-    const r = await fetch(`${RAIZ}/auth/v1/token?grant_type=refresh_token`, {
+    const r = await fetch(`${getSupabaseConfig().url}/auth/v1/token?grant_type=refresh_token`, {
       method: "POST",
-      headers: { apikey: KEY, "Content-Type": "application/json" },
+      headers: { apikey: getSupabaseConfig().key, "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refreshToken }),
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
@@ -132,9 +163,10 @@ export async function renovarSessaoSupabase(
 }
 
 export async function validarAcessoSupabase(token: string): Promise<void> {
+  getSupabaseConfig();
   let usuario: Response;
   try {
-    usuario = await fetch(`${RAIZ}/auth/v1/user`, {
+    usuario = await fetch(`${getSupabaseConfig().url}/auth/v1/user`, {
       method: "GET",
       headers: headers(token),
       cache: "no-store",
@@ -148,7 +180,7 @@ export async function validarAcessoSupabase(token: string): Promise<void> {
 
   let autorizacao: Response;
   try {
-    autorizacao = await fetch(`${BASE}/rpc/fast_autorizado`, {
+    autorizacao = await fetch(`${getSupabaseConfig().base}/rpc/fast_autorizado`, {
       method: "POST",
       headers: headers(token, { "Content-Type": "application/json" }),
       body: "{}",
@@ -173,7 +205,7 @@ export async function validarAcessoSupabase(token: string): Promise<void> {
 }
 
 function headers(token: string, extra?: Record<string, string>) {
-  return { apikey: KEY, Authorization: `Bearer ${token}`, ...extra };
+  return { apikey: getSupabaseConfig().key, Authorization: `Bearer ${token}`, ...extra };
 }
 
 // Login com e-mail e senha (mesmo usuário do app FAST). Só roda no servidor.
@@ -189,10 +221,11 @@ export async function entrarSupabase(
   email: string,
   senha: string,
 ): Promise<SessaoSupabase | { erro: string; status?: number }> {
+  getSupabaseConfig();
   try {
-    const r = await fetch(`${RAIZ}/auth/v1/token?grant_type=password`, {
+    const r = await fetch(`${getSupabaseConfig().url}/auth/v1/token?grant_type=password`, {
       method: "POST",
-      headers: { apikey: KEY, "Content-Type": "application/json" },
+      headers: { apikey: getSupabaseConfig().key, "Content-Type": "application/json" },
       body: JSON.stringify({ email, password: senha }),
       cache: "no-store",
       signal: AbortSignal.timeout(10000),
@@ -209,7 +242,7 @@ export async function entrarSupabase(
 
       // A autenticação do Supabase não basta para liberar o painel interno.
       // Exige também que o e-mail esteja na lista FAST de usuários autorizados.
-      const autorizacao = await fetch(`${BASE}/rpc/fast_autorizado`, {
+      const autorizacao = await fetch(`${getSupabaseConfig().base}/rpc/fast_autorizado`, {
         method: "POST",
         headers: headers(j.access_token, { "Content-Type": "application/json" }),
         body: "{}",
@@ -255,7 +288,7 @@ export async function listarRotas(token: string, f: Filtros, pagina: number) {
     `limit=${POR_PAGINA}`,
     `offset=${(pagina - 1) * POR_PAGINA}`,
   ];
-  const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
+  const r = await fetch(`${getSupabaseConfig().base}/rotas?${q.join("&")}`, {
     headers: headers(token, { Prefer: "count=exact" }),
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
@@ -278,7 +311,7 @@ export async function totais(token: string, f: Filtros) {
   // Soma todos os registros filtrados, sem truncar em 20 mil linhas.
   while (true) {
     const q = [...base, `limit=${limite}`, `offset=${offset}`];
-    const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
+    const r = await fetch(`${getSupabaseConfig().base}/rotas?${q.join("&")}`, {
       headers: headers(token),
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
@@ -312,7 +345,7 @@ export async function listarPendentes(token: string) {
   // Percorre todas as páginas; não presume que 1.000 registros representam o total.
   while (true) {
     const q = [...base, `limit=${limite}`, `offset=${offset}`];
-    const r = await fetch(`${BASE}/rotas?${q.join("&")}`, {
+    const r = await fetch(`${getSupabaseConfig().base}/rotas?${q.join("&")}`, {
       headers: headers(token),
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
@@ -341,7 +374,7 @@ export type Despesa = {
 export type Cliente = { id: number | string; nome: string; telefone: string };
 
 async function get(token: string, caminho: string, extra?: Record<string, string>) {
-  const r = await fetch(`${BASE}/${caminho}`, {
+  const r = await fetch(`${getSupabaseConfig().base}/${caminho}`, {
     headers: headers(token, extra),
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
@@ -411,8 +444,9 @@ export async function listarClientes(token: string, busca: string, pagina: numbe
 // Revoga a sessão Supabase antes de remover o cookie local. A limpeza local
 // sempre acontece no handler de saída, mesmo se a API de Auth estiver indisponível.
 export async function revogarSessaoSupabase(token: string): Promise<boolean> {
+  getSupabaseConfig();
   try {
-    const r = await fetch(`${RAIZ}/auth/v1/logout`, {
+    const r = await fetch(`${getSupabaseConfig().url}/auth/v1/logout`, {
       method: "POST",
       headers: headers(token),
       cache: "no-store",
