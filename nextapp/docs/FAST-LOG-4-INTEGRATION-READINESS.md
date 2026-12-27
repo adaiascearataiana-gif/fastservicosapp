@@ -2,7 +2,7 @@
 
 Atualizado em: 27/12/2026  
 Branch: `fast-log-4/migration-foundation`  
-Commit de referência validado: `9d887455002857066a30ccf4e6172a53a08459e9`
+Commit de referência da correção de configuração: `bcfb6936f3dcdd842ea830240b56be5ab3b619bc`
 
 ## Estado de validação do commit de referência
 
@@ -33,13 +33,14 @@ A função `validarPermissaoSupabase` existe, mas o próprio comentário no cód
 
 ### 3. Bloqueio de configuração Supabase
 
-Em `nextapp/src/lib/supabase.ts`, `SUPABASE_URL` e `SUPABASE_KEY` possuem fallback literal para o projeto legado `yhxuplhohhetzloxvgku`. Isso pode direcionar o app ao projeto antigo quando as variáveis de ambiente estiverem ausentes.
+**Correção implementada na branch:** o commit `bcfb6936f3dcdd842ea830240b56be5ab3b619bc` removeu os fallbacks literais do projeto antigo em `nextapp/src/lib/supabase.ts`. A configuração agora é validada no momento de cada operação, sem exigir secrets durante o build; ausência ou URL inválida gera erro explícito antes de qualquer chamada HTTP.
 
-Antes de homologar ou implantar a nova aplicação:
-1. identificar e confirmar o projeto Supabase de destino por ambiente;
-2. remover fallback silencioso para o projeto legado, fazendo a aplicação falhar de forma explícita quando a configuração obrigatória faltar;
-3. manter chaves secretas apenas em ambiente servidor e nunca introduzir `service_role` no navegador;
-4. testar Auth, refresh, leitura e permissões contra projeto isolado de homologação.
+- Variáveis documentadas: `SUPABASE_URL` e `SUPABASE_KEY`.
+- Criado `nextapp/.env.example` com placeholders, sem credenciais reais.
+- README atualizado: somente chave publicável/anon, nunca `service_role`; cada ambiente deve receber a URL e a chave do projeto correspondente.
+- Testes sintéticos atualizados para usar URL/chave fictícias e criado `supabase-config.test.mjs` para verificar ausência de variáveis e rejeição de URL inválida.
+
+**Ainda pendente:** confirmar qual é o projeto Supabase de destino de desenvolvimento, preview e produção; configurar essas variáveis nos ambientes correspondentes; executar CI para o commit final e testar Auth/refresh contra um projeto isolado. Não há alteração de variáveis na Vercel nem em Supabase nesta etapa.
 
 Nenhuma credencial ou valor secreto deve ser copiado para este documento.
 
