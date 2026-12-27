@@ -179,3 +179,14 @@ test("não envia token de sessão em URL nem usa chave privilegiada", async () =
   assert.equal(call.init.method, "GET");
   assert.equal(call.init.cache, "no-store");
 });
+
+
+test("rejeita tenant retornado com ID diferente do solicitado", async () => {
+  const { repository } = setup({
+    tenants: response([{ id: "tenant-b", status: "active" }]),
+  });
+  await assert.rejects(
+    repository.findTenantById("tenant-a"),
+    /tenant inválido ou inconsistente/,
+  );
+});
