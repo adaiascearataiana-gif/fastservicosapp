@@ -29,3 +29,11 @@ O draft ativa RLS e revoga acesso direto de `anon` e `authenticated`. Não há p
 7. Definir retenção, descarte e auditoria conforme LGPD.
 
 O arquivo SQL é apenas uma proposta revisável. Não aplicar em produção nem em homologação até resolver as dependências acima.
+
+## Confirmação do esquema legado (auditoria somente leitura)
+
+No projeto Supabase auditado, `rotas.id`, `sequencias_itens.id` e `sequencias_itens.rota_id` são bigint. A tabela `motorista_fotos` possui `motorista_id` bigint e `item_id` bigint, além de URL/campo `foto`. Não foram encontradas FKs formais entre essas tabelas. `motoristas` e `motorista_fotos` estavam sem registros na consulta de contagem; isso não prova ausência de arquivos nos buckets.
+
+Por isso, o draft foi ajustado para manter `route_id bigint` e `delivery_item_id bigint`, este último para associar o comprovante ao item de entrega. As constraints/FKs ficam pendentes até validar a reconciliação real entre item, rota e motorista. O limite de 8 MiB para fotos/comprovantes agora também está refletido no SQL, além do limite geral de 10 MiB para documentos.
+
+A auditoria não encontrou FKs declaradas para as relações de motorista/rota/foto. Antes de criar FKs ou migrar dados, executar relatório de órfãos e validar correspondência por IDs e registros reais. A consulta foi somente leitura; nenhuma tabela foi criada ou alterada no Supabase.
