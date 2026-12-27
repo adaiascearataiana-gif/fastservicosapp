@@ -6,9 +6,9 @@ const driverAuth = {
   scope: "driver",
   access: { ok: true, driverId: 42, tenantId: "empresa-a", authUserId: "auth-a" },
 };
-const routeAuth = {
-  scope: "route",
-  access: { ok: true, routeId: 1001, tenantId: "empresa-a", driverId: 42, operation: "upload_photo" },
+const itemAuth = {
+  scope: "delivery_item",
+  access: { ok: true, itemId: 501, tenantId: "empresa-a", routeId: 1001, driverId: 42, operation: "upload_photo" },
 };
 const document = {
   kind: "identity_document",
@@ -33,17 +33,17 @@ test("autoriza documento pessoal somente com vínculo aprovado do motorista", ()
 });
 
 test("autoriza comprovante somente com acesso à rota atribuída", () => {
-  const result = resolveDriverFilePolicy({ authorization: routeAuth, metadata: proof });
+  const result = resolveDriverFilePolicy({ authorization: itemAuth, metadata: proof });
   assert.equal(result.ok, true);
   if (result.ok) {
-    assert.equal(result.objectKeyPrefix, "tenants/empresa-a/routes/1001/proofs");
+    assert.equal(result.objectKeyPrefix, "tenants/empresa-a/delivery-items/501/proofs");
   }
 });
 
 test("nega ausência de autorização e troca indevida de escopo", () => {
   assert.deepEqual(resolveDriverFilePolicy({ authorization: null, metadata: document }),
     { ok: false, reason: "authorization_required" });
-  assert.deepEqual(resolveDriverFilePolicy({ authorization: routeAuth, metadata: document }),
+  assert.deepEqual(resolveDriverFilePolicy({ authorization: itemAuth, metadata: document }),
     { ok: false, reason: "scope_mismatch" });
   assert.deepEqual(resolveDriverFilePolicy({ authorization: driverAuth, metadata: proof }),
     { ok: false, reason: "scope_mismatch" });
@@ -64,7 +64,7 @@ test("restringe MIME e tamanho dos arquivos", () => {
     authorization: driverAuth, metadata: { ...document, sizeBytes: 10 * 1024 * 1024 + 1 },
   }), { ok: false, reason: "file_too_large" });
   assert.deepEqual(resolveDriverFilePolicy({
-    authorization: routeAuth, metadata: { ...proof, sizeBytes: 8 * 1024 * 1024 + 1 },
+    authorization: itemAuth, metadata: { ...proof, sizeBytes: 8 * 1024 * 1024 + 1 },
   }), { ok: false, reason: "file_too_large" });
   assert.deepEqual(resolveDriverFilePolicy({
     authorization: routeAuth, metadata: { ...proof, sizeBytes: 0 },
@@ -82,8 +82,8 @@ test("rejeita nome de arquivo com caminho ou traversal", () => {
 test("nega envio de comprovante quando a autorização da rota é somente leitura", () => {
   assert.deepEqual(resolveDriverFilePolicy({
     authorization: {
-      scope: "route",
-      access: { ...routeAuth.access, operation: "view" },
+      scope: "delivery_item",
+      access: { ...itemAuth.access, operation: "view" },
     },
     metadata: proof,
   }), { ok: false, reason: "route_upload_permission_required" });
@@ -92,8 +92,8 @@ test("nega envio de comprovante quando a autorização da rota é somente leitur
 test("rejeita identificadores que poderiam alterar o prefixo do objeto", () => {
   assert.deepEqual(resolveDriverFilePolicy({
     authorization: {
-      scope: "route",
-      access: { ...routeAuth.access, routeId: "../outra-rota" },
+      scope: "delivery_item",
+      access: { ...itemAuth.access, itemId: "../outro-item" },
     },
     metadata: proof,
   }), { ok: false, reason: "invalid_scope_identifier" });
