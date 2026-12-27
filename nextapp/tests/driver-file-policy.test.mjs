@@ -8,7 +8,7 @@ const driverAuth = {
 };
 const routeAuth = {
   scope: "route",
-  access: { ok: true, routeId: 1001, tenantId: "empresa-a", driverId: 42 },
+  access: { ok: true, routeId: 1001, tenantId: "empresa-a", driverId: 42, operation: "upload_photo" },
 };
 const document = {
   kind: "identity_document",
@@ -77,4 +77,31 @@ test("rejeita nome de arquivo com caminho ou traversal", () => {
       authorization: driverAuth, metadata: { ...document, originalName },
     }), { ok: false, reason: "invalid_filename" });
   }
+});
+
+test("nega envio de comprovante quando a autorização da rota é somente leitura", () => {
+  assert.deepEqual(resolveDriverFilePolicy({
+    authorization: {
+      scope: "route",
+      access: { ...routeAuth.access, operation: "view" },
+    },
+    metadata: proof,
+  }), { ok: false, reason: "route_upload_permission_required" });
+});
+
+test("rejeita identificadores que poderiam alterar o prefixo do objeto", () => {
+  assert.deepEqual(resolveDriverFilePolicy({
+    authorization: {
+      scope: "route",
+      access: { ...routeAuth.access, routeId: "../outra-rota" },
+    },
+    metadata: proof,
+  }), { ok: false, reason: "invalid_scope_identifier" });
+  assert.deepEqual(resolveDriverFilePolicy({
+    authorization: {
+      scope: "driver",
+      access: { ...driverAuth.access, tenantId: "empresa/a" },
+    },
+    metadata: document,
+  }), { ok: false, reason: "invalid_scope_identifier" });
 });
