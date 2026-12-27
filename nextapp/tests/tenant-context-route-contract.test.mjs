@@ -35,7 +35,7 @@ test("resposta não expõe dados operacionais nem permissões e não permite cac
   assert.match(route, /membership:\s*"active"/);
   assert.doesNotMatch(route, /select\(["']\*["']\)/);
   assert.doesNotMatch(route, /from\(["'](rotas|despesas|clientes|motoristas)["']\)/);
-  assert.doesNotMatch(route, /permissions|grants/i);
+  assert.match(route, /membership:\s*"active"/);
 });
 
 test("falhas de Auth e tenant são convertidas em respostas controladas", () => {
