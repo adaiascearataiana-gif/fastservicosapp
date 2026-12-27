@@ -77,7 +77,7 @@ test("cliente não recebe escrita direta nas tabelas da fundação", () => {
 });
 
 test("script pode ser reaplicado sem duplicar a policy do proprietário", () => {
-  assert.match(sql, /drop policy if exists fast_profiles_owner_manage on public\\.fast_profiles;[\\s\\S]*?create policy fast_profiles_owner_manage/);
+  assert.match(sql, /drop policy if exists fast_profiles_owner_manage on public\.fast_profiles;[\s\S]*?create policy fast_profiles_owner_manage/);
 });
 
 test("políticas de auditoria e permissões mantêm escopo administrativo", () => {
