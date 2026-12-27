@@ -65,3 +65,32 @@ Nenhuma credencial ou valor secreto deve ser copiado para este documento.
 ## Critério para liberar a próxima fase
 
 A integração dos módulos só pode começar quando configuração Supabase estiver inequívoca e os testes reais de isolamento tenant em homologação passarem. Até lá, a fundação multiempresa é **parcial**, não um SaaS pronto para clientes.
+
+
+## Revisão adicional da branch — 27/12/2026
+
+### CI do commit atual verificado
+
+- Commit: `56abdc558c2121490e0ce3116ca9df4b2fa7c86a`.
+- GitHub Actions #260: **success** — TypeScript, testes, ESLint e build Next.js aprovados.
+- PR #17 continua aberta em rascunho; nenhum merge ou deploy de produção foi realizado.
+
+### Limite de autorização confirmado nas quatro páginas existentes
+
+A revisão direta de `relatorio`, `pendentes`, `despesas` e `clientes` confirmou que as páginas validam a sessão Auth e a autorização global legada via `fast_autorizado`, mas ainda não exigem tenant/membership nem chamam a permissão explícita por módulo antes das consultas. Como a auditoria RLS já encontrou policies públicas permissivas nas tabelas legadas, autenticação global não equivale a isolamento por empresa.
+
+**Bloqueio:** não habilitar dados operacionais como SaaS multiempresa, nem adicionar CRUD, até existir autorização server-side por tenant/membership/módulo e testes RLS reais com empresas sintéticas A/B. A interface atual é uma fundação de leitura autenticada, não uma prova de isolamento multi-tenant.
+
+### Concorrência na renovação de sessão
+
+- O proxy renova o refresh token quando a expiração está próxima e grava os tokens rotacionados em cookies HttpOnly.
+- O teste atual cobre sucesso, refresh revogado, falhas temporárias e ausência do refresh token rotacionado; não simula duas requisições/abas concorrentes usando o mesmo refresh token.
+- Não existe mutex distribuído ou coordenação compartilhada entre instâncias serverless no código revisado. Um lock apenas em memória não seria garantia suficiente em Vercel.
+- A mitigação depende de validar a configuração real de rotação/reuse interval do Supabase Auth e testar concorrência, ordem de respostas e revogação em projeto isolado. Não afirmar que esse cenário está resolvido até executar esse teste.
+
+### Próximas ações seguras
+
+1. Preparar teste determinístico da política de refresh concorrente, sem chamar o Auth de produção.
+2. Confirmar em ambiente isolado a configuração de rotação/reutilização de refresh tokens e o comportamento de duas abas.
+3. Manter as páginas operacionais bloqueadas para lançamento multiempresa até autorização tenant e RLS passarem em homologação.
+4. Prosseguir com inventário de contratos por módulo sem criar operações de escrita com campos presumidos.
