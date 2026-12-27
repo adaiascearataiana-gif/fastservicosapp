@@ -1,0 +1,126 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createSupabaseTenantRepository } from "../src/lib/tenant-supabase-repository.ts";
+
+function response(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function setup(routes) {
+  const calls = [];
+  const repository = createSupabaseTenantRepository({
+    supabaseUrl: "https://example.supabase.co",
+    publishableKey: "sb_publishable_test",
+    accessToken: "user-access-token",
+    fetchImpl: async (url, init) => {
+      calls.push({ url: String(url), init });
+      const parsed = new URL(String(url));
+      const table = parsed.pathname.split("/").pop();
+      return routes[table] ?? response([]);
+    },
+  });
+  return { repository, calls };
+}
+
+test("consulta tenant pelo ID exato usando somente o token do usuário", async () => {
+  const { repository, calls } = setup({
+    tenants: response([{ id: "tenant-a", status: "active" }]),
+  });
+  assert.deepEqual(await repository.findTenantById("tenant-a"), {
+    id: "tenant-a",
+    status: "active",
+  });
+  const call = calls[0];
+  const url = new URL(call.url);
+  assert.equal(url.searchParams.get("id"), "eq.tenant-a");
+  assert.equal(url.searchParams.get("select"), "id,status");
+  assert.equal(call.init.headers.Authorization, "Bearer user-access-token");
+  assert.equal(call.init.headers.apikey, "sb_publishable_test");
+  assert.equal(call.init.method, "GET");
+});
+
+test("consulta membership sempre pelo par user_id e tenant_id", async () => {
+  const { repository, calls } = setup({
+    tenant_memberships: response([{
+      user_id: "user-a",
+      tenant_id: "tenant-a",
+      status: "active",
+      role: "owner",
+    }]),
+  });
+  assert.deepEqual(await repository.findMembership("user-a", "tenant-a"), {
+    userId: "user-a",
+    tenantId: "tenant-a",
+    status: "active",
+    role: "owner",
+  });
+  const url = new URL(calls[0].url);
+  assert.equal(url.searchParams.get("user_id"), "eq.user-a");
+  assert.equal(url.searchParams.get("tenant_id"), "eq.tenant-a");
+  assert.equal(url.searchParams.get("limit"), "2");
+});
+
+test("retorna null quando tenant ou membership não existe", async () => {
+  const { repository } = setup({});
+  assert.equal(await repository.findTenantById("missing"), null);
+  assert.equal(await repository.findMembership("user-a", "tenant-a"), null);
+});
+
+test("rejeita respostas ambíguas para tenant e membership", async () => {
+  const { repository } = setup({
+    tenants: response([
+      { id: "tenant-a", status: "active" },
+      { id: "tenant-a", status: "active" },
+    ]),
+  });
+  await assert.rejects(repository.findTenantById("tenant-a"), /Resultado ambíguo/);
+});
+
+test("rejeita status e papéis desconhecidos em vez de normalizar permissões", async () => {
+  const tenantSetup = setup({
+    tenants: response([{ id: "tenant-a", status: "pending" }]),
+  });
+  await assert.rejects(tenantSetup.repository.findTenantById("tenant-a"), /tenant inválido/);
+
+  const membershipSetup = setup({
+    tenant_memberships: response([{
+      user_id: "user-a",
+      tenant_id: "tenant-a",
+      status: "active",
+      role: "superadmin",
+    }]),
+  });
+  await assert.rejects(
+    membershipSetup.repository.findMembership("user-a", "tenant-a"),
+    /membership inválido/,
+  );
+});
+
+test("falha HTTP e JSON não-array são erros fechados", async () => {
+  const httpFailure = createSupabaseTenantRepository({
+    supabaseUrl: "https://example.supabase.co",
+    publishableKey: "sb_publishable_test",
+    accessToken: "user-token",
+    fetchImpl: async () => response({ message: "forbidden" }, 403),
+  });
+  await assert.rejects(httpFailure.findTenantById("tenant-a"), /HTTP 403/);
+
+  const malformed = createSupabaseTenantRepository({
+    supabaseUrl: "https://example.supabase.co",
+    publishableKey: "sb_publishable_test",
+    accessToken: "user-token",
+    fetchImpl: async () => response({ id: "tenant-a", status: "active" }),
+  });
+  await assert.rejects(malformed.findTenantById("tenant-a"), /Resposta inválida/);
+});
+
+test("não constrói repositório sem token, URL ou chave", () => {
+  assert.throws(() => createSupabaseTenantRepository({
+    supabaseUrl: "https://example.supabase.co",
+    publishableKey: "sb_publishable_test",
+    accessToken: " ",
+  }), /incompleta/);
+});
