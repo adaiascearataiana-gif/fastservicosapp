@@ -1,5 +1,6 @@
 import type { DriverAccessResult } from "./driver-access.ts";
 import type { DriverRouteAccessResult } from "./driver-route-access.ts";
+import type { DriverDeliveryItemAccessResult } from "./driver-delivery-item-access.ts";
 
 export type DriverFileKind = "identity_document" | "vehicle_document" | "delivery_photo" | "delivery_receipt";
 export type DriverFileMime = "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
@@ -13,7 +14,8 @@ export interface DriverFileMetadata {
 
 export type DriverFileAuthorization =
   | { readonly scope: "driver"; readonly access: DriverAccessResult }
-  | { readonly scope: "route"; readonly access: DriverRouteAccessResult };
+  | { readonly scope: "route"; readonly access: DriverRouteAccessResult }
+  | { readonly scope: "delivery_item"; readonly access: DriverDeliveryItemAccessResult };
 
 export type DriverFilePolicyResult =
   | { readonly ok: true; readonly objectKeyPrefix: string; readonly maxBytes: number; readonly signedUrlTtlSeconds: 600 }
@@ -63,7 +65,7 @@ export function resolveDriverFilePolicy(input: {
     if (auth.scope !== "driver") return { ok: false, reason: "scope_mismatch" };
     if (!auth.access.ok) return { ok: false, reason: "authorization_required" };
   } else {
-    if (auth.scope !== "route") return { ok: false, reason: "scope_mismatch" };
+    if (auth.scope !== "delivery_item") return { ok: false, reason: "scope_mismatch" };
     if (!auth.access.ok) return { ok: false, reason: "authorization_required" };
     if (auth.access.operation !== "upload_photo") {
       return { ok: false, reason: "route_upload_permission_required" };
@@ -83,13 +85,13 @@ export function resolveDriverFilePolicy(input: {
   const tenantId = auth.access.tenantId;
   const resourceId = isDocument
     ? String(auth.scope === "driver" && auth.access.ok ? auth.access.driverId : "")
-    : String(auth.scope === "route" && auth.access.ok ? auth.access.routeId : "");
+    : String(auth.scope === "delivery_item" && auth.access.ok ? auth.access.itemId : "");
   if (!safePathSegment(tenantId) || !safePathSegment(resourceId)) {
     return { ok: false, reason: "invalid_scope_identifier" };
   }
 
   const prefix = isDocument
     ? `tenants/${tenantId}/drivers/${resourceId}/documents`
-    : `tenants/${tenantId}/routes/${resourceId}/proofs`;
+    : `tenants/${tenantId}/delivery-items/${resourceId}/proofs`;
   return { ok: true, objectKeyPrefix: prefix, maxBytes, signedUrlTtlSeconds: 600 };
 }
