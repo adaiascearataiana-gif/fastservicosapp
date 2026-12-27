@@ -16,10 +16,11 @@ create table if not exists public.fast_driver_files (
   -- FK será adicionada somente após a tabela canônica de tenants ser definida.
   tenant_id uuid not null,
 
-  -- Motorista legado usa PK bigint; route_id permanece text até validar
-  -- o identificador definitivo das rotas e sequencias_itens.
+  -- PKs legadas confirmadas como bigint. delivery_item_id aponta para
+  -- sequencias_itens.id; route_id aponta para rotas.id quando disponível.
   driver_id bigint not null,
-  route_id text null,
+  route_id bigint null,
+  delivery_item_id bigint null,
 
   owner_auth_user_id uuid not null references auth.users(id) on delete restrict,
   file_kind text not null check (
@@ -34,8 +35,8 @@ create table if not exists public.fast_driver_files (
   size_bytes bigint not null check (size_bytes > 0 and size_bytes <= 10485760),
   original_name text not null check (
     length(original_name) between 1 and 160
-    and original_name not like '%/%'
-    and original_name not like '%\\%'
+    and position('/' in original_name) = 0
+    and position(chr(92) in original_name) = 0
   ),
   sha256_hex text null check (
     sha256_hex is null or sha256_hex ~ '^[0-9a-f]{64}$'
@@ -52,9 +53,12 @@ create table if not exists public.fast_driver_files (
 
   constraint fast_driver_files_bucket_key_unique unique (bucket_id, object_key),
   constraint fast_driver_files_route_kind_check check (
-    (file_kind in ('delivery_photo','delivery_receipt') and route_id is not null)
+    (file_kind in ('delivery_photo','delivery_receipt') and delivery_item_id is not null)
     or
-    (file_kind in ('identity_document','vehicle_document') and route_id is null)
+    (file_kind in ('identity_document','vehicle_document') and route_id is null and delivery_item_id is null)
+  ),
+  constraint fast_driver_files_delivery_size_check check (
+    file_kind not in ('delivery_photo','delivery_receipt') or size_bytes <= 8388608
   )
 );
 
@@ -63,8 +67,8 @@ create index if not exists fast_driver_files_tenant_driver_idx
   where status = 'active';
 
 create index if not exists fast_driver_files_tenant_route_idx
-  on public.fast_driver_files (tenant_id, route_id, created_at desc)
-  where status = 'active' and route_id is not null;
+  on public.fast_driver_files (tenant_id, route_id, delivery_item_id, created_at desc)
+  where status = 'active' and delivery_item_id is not null;
 
 create index if not exists fast_driver_files_owner_idx
   on public.fast_driver_files (owner_auth_user_id, created_at desc)
