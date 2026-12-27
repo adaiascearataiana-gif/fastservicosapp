@@ -62,3 +62,53 @@ Inspeção direta de `app-motorista/index.html` confirmou um fluxo distinto do c
 O módulo Motorista não pode ser considerado migrado enquanto a autenticação operacional depender de `motorista_acessos.salt/hash`, sessão em `localStorage` e filtragem de atribuição no navegador. Exigir teste negativo com usuário adulterando `motorista_id` e `item_id`, além de acesso cruzado entre tenants, antes de qualquer cutover.
 
 Esta atualização é documental, baseada no código da branch. Nenhuma tabela, credencial, policy, sessão ou dado foi alterado.
+
+## Contrato canônico de identidade do Motorista — 27/12/2026
+
+### Identidade e perfil
+
+- `auth.users.id` é a única identidade de autenticação; e-mail/telefone são contatos, não chaves de autorização.
+- Entidade futura `driver_profiles` (nome provisório): `id uuid`, `tenant_id uuid`, `user_id uuid`, referências legadas nullable `legacy_motorista_id bigint` e `legacy_access_id bigint`, `display_name`, status (`invited|active|suspended|removed`), campos de aprovação auditáveis e timestamps.
+- Restrições propostas: unicidade de `(tenant_id,user_id)`; unicidade parcial de referências legadas dentro do tenant; índices por tenant/status e user_id. Desligamento é mudança de status, não exclusão física.
+- Uma pessoa pode ter perfis separados em empresas distintas. Não associar automaticamente por nome, username, telefone ou employee_id.
+
+### Convite e ativação
+
+1. Administrador com grant explícito solicita convite.
+2. Backend valida sessão, tenant, membership e autorização de gestão.
+3. Convite Supabase Auth é enviado pelo servidor; cliente não escolhe user_id, tenant_id, papel ou status.
+4. Perfil permanece convidado até confirmação e aprovação operacional.
+5. Cada requisição revalida membership e perfil ativos; suspensão não depende de expiração do token.
+6. Recuperação e troca de senha usam Supabase Auth; senha temporária nunca é registrada ou armazenada em texto claro.
+
+### Autorização por requisição
+
+Validar token no Auth; derivar user_id da resposta Auth; resolver tenant/membership; resolver perfil do motorista no mesmo tenant; validar grant explícito; validar atribuição do registro por IDs estáveis; executar com RLS real. Valores enviados pelo navegador (`tenant_id`, `user_id`, `motorista_id`, `item_id`) são seletores não confiáveis, nunca prova de autorização. Não usar comparação de nome como controle.
+
+### Reconciliação legada
+
+- `motorista_acessos` é fonte legada temporária, não identidade Auth.
+- Nunca copiar `salt/hash` para perfis, metadata Auth ou logs.
+- Reconciliar `motoristas.id`, `motorista_acessos.motorista_id`, `sequencias_itens.motorista_id` e texto `sequencias_itens.motorista` com relatório de duplicidades/órfãos e revisão manual.
+- Preservar IDs e histórico na primeira migração; não reescrever dados históricos.
+- Manter o login antigo até homologação e rollback aprovados.
+
+### Critérios de aceite
+
+- Testar sessão ausente/inválida/expirada, Auth indisponível, membership e perfil ausentes/inativos, tenant suspenso e tenant cruzado.
+- Testar adulteração de tenant_id, user_id, motorista_id, item_id e IDs de fotos.
+- Testar motoristas diferentes, nomes iguais em tenants diferentes, upload/download com bucket privado e RLS real.
+- Homologar em Supabase isolado com duas empresas e ao menos quatro usuários.
+- Regressão obrigatória: fila offline, sincronização, GPS, conclusão e comprovantes.
+
+### Sequência
+
+1. Revisar convite/aprovação.
+2. Criar migration draft e testes RLS isolados.
+3. Implementar repositório server-only de perfis e endpoint de sessão.
+4. Migrar leitura, mutações e arquivos em etapas.
+5. Executar dry-run de reconciliação e revisar órfãos/duplicidades.
+6. Homologar regressões, rollback e grupo piloto.
+7. Só então planejar desligamento do login antigo.
+
+Esta definição é documental. Não cria usuários, não altera Supabase, policies, credenciais, dados operacionais ou deploy.
