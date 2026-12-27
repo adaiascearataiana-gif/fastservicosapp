@@ -38,6 +38,12 @@ test("resposta não expõe dados operacionais nem permissões e não permite cac
   assert.match(route, /membership:\s*"active"/);
 });
 
+test("todas as respostas da rota desabilitam cache", () => {
+  assert.match(route, /function jsonNoStore\([\s\S]*?Cache-Control.*no-store, max-age=0/);
+  assert.equal((route.match(/NextResponse\.json\(/g) ?? []).length, 1, "NextResponse.json deve ficar centralizado no helper sem cache");
+  assert.ok((route.match(/jsonNoStore\(/g) ?? []).length >= 8, "respostas de sucesso e erro devem usar o helper");
+});
+
 test("falhas de Auth e tenant são convertidas em respostas controladas", () => {
   assert.match(route, /auth_unavailable/);
   assert.match(route, /invalid_auth_response/);
