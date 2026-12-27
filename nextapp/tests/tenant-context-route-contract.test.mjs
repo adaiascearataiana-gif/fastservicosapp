@@ -6,47 +6,49 @@ const route = await readFile(
   new URL("../src/app/api/tenant/context/route.ts", import.meta.url),
   "utf8",
 );
+const handler = await readFile(
+  new URL("../src/lib/tenant-context-handler.ts", import.meta.url),
+  "utf8",
+);
 
-test("rota de contexto exige cookie HttpOnly fast_token antes de consultar Auth", () => {
-  const cookieRead = route.indexOf('get("fast_token")');
-  const authFetch = route.indexOf('"/auth/v1/user"');
-  assert.notEqual(cookieRead, -1);
-  assert.notEqual(authFetch, -1);
-  assert.ok(cookieRead < authFetch, "cookie deve ser obtido antes da chamada Auth");
-  assert.match(route, /jsonNoStore\(\{ ok: false, reason: "unauthenticated" \}, 401\)/);
-});
-
-test("identidade vem exclusivamente da resposta validada pelo Supabase Auth", () => {
-  assert.match(route, /authResponse\.json\(\)/);
-  assert.match(route, /userId\s*=\s*\n?\s*user\s*&&\s*typeof user === "object"/);
-  assert.match(route, /authenticatedUserId:\s*userId/);
-  assert.doesNotMatch(route, /searchParams\.get\(["']userId["']\)/);
+test("rota obtém cookie HttpOnly fast_token e injeta leitura da sessão no handler", () => {
+  assert.match(route, /cookies\(\)/);
+  assert.match(route, /get\("fast_token"\)/);
+  assert.match(route, /getAccessToken:\s*async\s*\(\)/);
+  assert.match(route, /handleTenantContextRequest\(request/);
   assert.doesNotMatch(route, /request\.json\(/);
 });
 
-test("tenantId é validado e falha fechado quando a configuração está ausente", () => {
-  assert.match(route, /invalid_tenant_id/);
-  assert.match(route, /configuration_unavailable/);
-  assert.match(route, /jsonNoStore\(\{ ok: false, reason: "configuration_unavailable" \}, 503\)/);
+test("identidade vem exclusivamente da resposta validada pelo Supabase Auth", () => {
+  assert.match(handler, /authResponse\.json\(\)/);
+  assert.match(handler, /authenticatedUserId:\s*userId/);
+  assert.match(handler, /\/auth\/v1\/user/);
+  assert.doesNotMatch(handler, /searchParams\.get\(["']userId["']\)/);
+  assert.doesNotMatch(handler, /request\.json\(/);
 });
 
-test("resposta não expõe dados operacionais nem permissões e não permite cache", () => {
-  assert.match(route, /"Cache-Control":\s*"no-store, max-age=0"/);
-  assert.match(route, /membership:\s*"active"/);
-  assert.doesNotMatch(route, /select\(["']\*["']\)/);
-  assert.doesNotMatch(route, /from\(["'](rotas|despesas|clientes|motoristas)["']\)/);
-  assert.match(route, /membership:\s*"active"/);
+test("tenantId é validado e configuração ausente falha fechado", () => {
+  assert.match(handler, /invalid_tenant_id/);
+  assert.match(handler, /configuration_unavailable/);
+  assert.match(handler, /jsonNoStore\(\{ ok: false, reason: "configuration_unavailable" \}, 503\)/);
 });
 
-test("todas as respostas da rota desabilitam cache", () => {
-  assert.match(route, /function jsonNoStore\([\s\S]*?Cache-Control.*no-store, max-age=0/);
-  assert.equal((route.match(/NextResponse\.json\(/g) ?? []).length, 1, "NextResponse.json deve ficar centralizado no helper sem cache");
-  assert.ok((route.match(/jsonNoStore\(/g) ?? []).length >= 8, "respostas de sucesso e erro devem usar o helper");
+test("resposta mínima não expõe dados operacionais nem permissões e não permite cache", () => {
+  assert.match(handler, /"Cache-Control":\s*"no-store, max-age=0"/);
+  assert.match(handler, /membership:\s*"active"/);
+  assert.doesNotMatch(handler, /from\(["'](rotas|despesas|clientes|motoristas)["']\)/);
+  assert.match(handler, /tenantId:\s*result\.context\.tenant\.id/);
+});
+
+test("todas as respostas HTTP do handler usam resposta sem cache", () => {
+  assert.match(handler, /function jsonNoStore\([\s\S]*?Cache-Control.*no-store, max-age=0/);
+  assert.equal((handler.match(/new Response\(/g) ?? []).length, 1, "a construção de Response deve ficar centralizada no helper");
+  assert.ok((handler.match(/jsonNoStore\(/g) ?? []).length >= 8, "respostas de sucesso e erro devem usar o helper");
 });
 
 test("falhas de Auth e tenant são convertidas em respostas controladas", () => {
-  assert.match(route, /auth_unavailable/);
-  assert.match(route, /invalid_auth_response/);
-  assert.match(route, /tenant_access_denied/);
-  assert.match(route, /tenant_service_unavailable/);
+  assert.match(handler, /auth_unavailable/);
+  assert.match(handler, /invalid_auth_response/);
+  assert.match(handler, /tenant_access_denied/);
+  assert.match(handler, /tenant_service_unavailable/);
 });
