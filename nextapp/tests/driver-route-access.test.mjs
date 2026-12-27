@@ -79,3 +79,18 @@ test("só permite concluir rota em andamento", () => {
     requestedRouteId: 1001, operation: "complete",
   }), { ok: false, reason: "route_not_operable" });
 });
+
+test("nega membership suspensa ou inconsistente mesmo com motorista informado como autorizado", () => {
+  assert.deepEqual(resolveDriverRouteAccess({
+    context: { ...context, membership: { ...context.membership, status: "suspended" } },
+    driver, route, requestedRouteId: 1001, operation: "view",
+  }), { ok: false, reason: "tenant_context_mismatch" });
+  assert.deepEqual(resolveDriverRouteAccess({
+    context: { ...context, membership: { ...context.membership, tenantId: "empresa-b" } },
+    driver, route, requestedRouteId: 1001, operation: "view",
+  }), { ok: false, reason: "tenant_context_mismatch" });
+  assert.deepEqual(resolveDriverRouteAccess({
+    context: { ...context, membership: { ...context.membership, userId: "auth-b" } },
+    driver, route, requestedRouteId: 1001, operation: "view",
+  }), { ok: false, reason: "tenant_context_mismatch" });
+});
