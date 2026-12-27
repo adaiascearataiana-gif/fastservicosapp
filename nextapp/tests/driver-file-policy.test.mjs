@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resolveDriverFilePolicy } from "../src/lib/driver-file-policy.ts";
+
+const driverAuth = {
+  scope: "driver",
+  access: { ok: true, driverId: 42, tenantId: "empresa-a", authUserId: "auth-a" },
+};
+const routeAuth = {
+  scope: "route",
+  access: { ok: true, routeId: 1001, tenantId: "empresa-a", driverId: 42 },
+};
+const document = {
+  kind: "identity_document",
+  mimeType: "image/jpeg",
+  sizeBytes: 1024,
+  originalName: "cnh-frente.jpg",
+};
+const proof = {
+  kind: "delivery_photo",
+  mimeType: "image/webp",
+  sizeBytes: 2048,
+  originalName: "entrega.webp",
+};
+
+test("autoriza documento pessoal somente com vínculo aprovado do motorista", () => {
+  const result = resolveDriverFilePolicy({ authorization: driverAuth, metadata: document });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.objectKeyPrefix, "tenants/empresa-a/drivers/42/documents");
+    assert.equal(result.signedUrlTtlSeconds, 600);
+  }
+});
+
+test("autoriza comprovante somente com acesso à rota atribuída", () => {
+  const result = resolveDriverFilePolicy({ authorization: routeAuth, metadata: proof });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.objectKeyPrefix, "tenants/empresa-a/routes/1001/proofs");
+  }
+});
+
+test("nega ausência de autorização e troca indevida de escopo", () => {
+  assert.deepEqual(resolveDriverFilePolicy({ authorization: null, metadata: document }),
+    { ok: false, reason: "authorization_required" });
+  assert.deepEqual(resolveDriverFilePolicy({ authorization: routeAuth, metadata: document }),
+    { ok: false, reason: "scope_mismatch" });
+  assert.deepEqual(resolveDriverFilePolicy({ authorization: driverAuth, metadata: proof }),
+    { ok: false, reason: "scope_mismatch" });
+});
+
+test("nega autorização negada", () => {
+  assert.deepEqual(resolveDriverFilePolicy({
+    authorization: { scope: "driver", access: { ok: false, reason: "driver_not_approved" } },
+    metadata: document,
+  }), { ok: false, reason: "authorization_required" });
+});
+
+test("restringe MIME e tamanho dos arquivos", () => {
+  assert.deepEqual(resolveDriverFilePolicy({
+    authorization: driverAuth, metadata: { ...document, mimeType: "text/html" },
+  }), { ok: false, reason: "unsupported_mime" });
+  assert.deepEqual(resolveDriverFilePolicy({
+    authorization: driverAuth, metadata: { ...document, sizeBytes: 10 * 1024 * 1024 + 1 },
+  }), { ok: false, reason: "file_too_large" });
+  assert.deepEqual(resolveDriverFilePolicy({
+    authorization: routeAuth, metadata: { ...proof, sizeBytes: 8 * 1024 * 1024 + 1 },
+  }), { ok: false, reason: "file_too_large" });
+  assert.deepEqual(resolveDriverFilePolicy({
+    authorization: routeAuth, metadata: { ...proof, sizeBytes: 0 },
+  }), { ok: false, reason: "invalid_size" });
+});
+
+test("rejeita nome de arquivo com caminho ou traversal", () => {
+  for (const originalName of ["../segredo.pdf", "pasta\\arquivo.pdf", "", ".."]) {
+    assert.deepEqual(resolveDriverFilePolicy({
+      authorization: driverAuth, metadata: { ...document, originalName },
+    }), { ok: false, reason: "invalid_filename" });
+  }
+});
