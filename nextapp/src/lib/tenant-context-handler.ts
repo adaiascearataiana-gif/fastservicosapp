@@ -26,14 +26,14 @@ export async function handleTenantContextRequest(
   request: Request,
   dependencies: TenantContextHandlerDependencies,
 ): Promise<Response> {
-  const token = (await dependencies.getAccessToken())?.trim();
-  if (!token) {
-    return jsonNoStore({ ok: false, reason: "unauthenticated" }, 401);
-  }
-
   const tenantId = new URL(request.url).searchParams.get("tenantId")?.trim() ?? "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
     return jsonNoStore({ ok: false, reason: "invalid_tenant_id" }, 400);
+  }
+
+  const token = (await dependencies.getAccessToken())?.trim();
+  if (!token) {
+    return jsonNoStore({ ok: false, reason: "unauthenticated" }, 401);
   }
 
   const supabaseUrl = dependencies.supabaseUrl?.trim();
