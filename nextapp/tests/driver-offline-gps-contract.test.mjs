@@ -21,7 +21,7 @@ test("CHEGUEI e conclusão mantêm timestamps e campos operacionais", () => {
 });
 
 test("fila de ações reenvia em série e conserva ações que falharam", () => {
-  const match = source.match(/function tentarEnvios\(\) \{([\s\S]*?)\n\}\n\n\/\* ---------- CÂMERA/);
+  const match = source.match(/function tentarEnvios\(\)\s*\{([\s\S]*?)\n\}\s*\/\* ---------- CÂMERA/);
   assert.ok(match, "fila de ações offline precisa existir");
   assert.match(match[1], /chain=chain\.then/);
   assert.match(match[1], /catch\(function\(\)\{restantes\.push\(a\)\}\)/);
@@ -29,7 +29,7 @@ test("fila de ações reenvia em série e conserva ações que falharam", () => 
 });
 
 test("fotos ficam persistidas e só saem da fila após resposta HTTP bem-sucedida", () => {
-  const match = source.match(/function enviarFotoPendente\(rec\) \{([\s\S]*?)\n\}\nfunction tentarEnviosFotos/);
+  const match = source.match(/function enviarFotoPendente\(rec\)\s*\{([\s\S]*?)\n\}\s*function tentarEnviosFotos/);
   assert.ok(match, "rotina de envio de foto precisa existir");
   assert.match(match[1], /fila\[ix\]\.status='enviando';jset\(K_FILA,fila\)/);
   assert.match(match[1], /if\(!r\.ok\)/);
@@ -45,12 +45,12 @@ test("GPS respeita a preferência, interrompe watch e limita frequência de envi
 });
 
 test("contrato deixa explícitos os limites do legado que não podem ser copiados", () => {
-  const patch = source.match(/function patchRota\(item,patchObj\) \{([\s\S]*?)\n\}/);
+  const patch = source.match(/function patchRota\(item,patchObj\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(patch);
   assert.match(patch[1], /sequencias_itens\?id=eq\./);
   assert.match(patch[1], /data_seq=eq\./);
   assert.doesNotMatch(patch[1], /tenant_id|motorista_id|auth\.uid/);
-  const index = source.match(/function baixarIndiceRede\(\) \{([\s\S]*?)\n\}/);
+  const index = source.match(/function baixarIndiceRede\(\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(index);
   assert.match(index[1], /sequencias_itens\?select=id,data_seq,motorista,motorista_id,status/);
   assert.doesNotMatch(index[1], /tenant_id=eq|motorista_id=eq/);
