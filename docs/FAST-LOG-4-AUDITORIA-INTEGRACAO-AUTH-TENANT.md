@@ -54,3 +54,12 @@ Implementar primeiro o repositório Supabase server-only e testes unitários com
 - Não comprova estado de deploy nem comportamento do ambiente Vercel.
 - Não houve conexão ou alteração no Supabase nesta etapa.
 - Não houve merge, deploy de produção, alteração de secrets ou migração de dados.
+
+
+## Atualização — adaptador e contrato de schema (27/12/2026)
+
+- O repositório Supabase concreto foi adicionado em `tenant-supabase-repository.ts`; o wrapper server-only está em `tenant-repository.server.ts`. O adaptador usa access token do usuário e consulta tenant/membership via PostgREST.
+- Testes unitários sintéticos do adaptador foram adicionados. CI #232 aprovou TypeScript, testes, ESLint e build para o commit `8a4b472`.
+- Foi criado o draft `nextapp/sql/fastlog4-tenant-schema.draft.sql` e o contrato `docs/FAST-LOG-4-CONTRATO-MULTIEMPRESA.md`.
+- O schema é proposta para homologação; tabelas continuam não provisionadas. Nenhuma página está integrada, nenhuma tabela operacional tem tenant_id e nenhum backfill foi executado.
+- Próxima etapa: revisão estática do draft, testes RLS em projeto isolado e provisionamento transacional sintético de tenant + owner. Não aplicar em produção.
