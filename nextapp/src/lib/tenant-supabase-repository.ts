@@ -72,8 +72,8 @@ export function createSupabaseTenantRepository(options: RepositoryOptions): Tena
       if (!result.length) return null;
       const status = requiredText(result[0].status);
       const returnedId = requiredText(result[0].id);
-      if (!returnedId || !status || !TENANT_STATUSES.has(status)) {
-        throw new Error("Registro de tenant inválido.");
+      if (returnedId !== id || !status || !TENANT_STATUSES.has(status)) {
+        throw new Error("Registro de tenant inválido ou inconsistente.");
       }
       return { id: returnedId, status: status as TenantIdentity["status"] };
     },
