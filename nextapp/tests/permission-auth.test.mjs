@@ -126,7 +126,7 @@ test("permissão FAST envia módulo e ação ao RPC server-side", async () => {
   };
   try {
     await validarPermissaoSupabase("token-teste", "logistica", "view");
-    assert.match(requisicao.url, /\\/rpc\\/fast_has_permission$/);
+    assert.ok(requisicao.url.endsWith("/rpc/fast_has_permission"));
     assert.equal(requisicao.init.method, "POST");
     assert.equal(requisicao.init.headers.Authorization, "Bearer token-teste");
     assert.deepEqual(JSON.parse(requisicao.init.body), {
