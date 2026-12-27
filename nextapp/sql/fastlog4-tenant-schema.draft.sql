@@ -60,6 +60,8 @@ using (
     from public.tenant_memberships m
     where m.tenant_id = tenants.id
       and m.user_id = (select auth.uid())
+      and m.status = 'active'
+      and tenants.status = 'active'
   )
 );
 
@@ -78,7 +80,8 @@ commit;
 -- 5. Alterar tenant_id/user_id na URL PostgREST não contorna RLS.
 -- 6. anon não lê nem grava; authenticated não insere, atualiza ou exclui.
 -- 7. status suspended/closed e membership invited/suspended/removed
---    são devolvidos ao serviço, que deve negar contexto ativo.
+--    não liberam leitura de tenant nem contexto operacional; memberships
+--    próprias ainda podem ser consultadas para exibir o estado do vínculo.
 -- 8. Testar concorrência, índices, slug duplicado e referências Auth.
 -- 9. Provisionamento inicial do tenant + owner é feito por backend confiável;
 --    nunca permitir que o primeiro usuário se autoproclame owner.
