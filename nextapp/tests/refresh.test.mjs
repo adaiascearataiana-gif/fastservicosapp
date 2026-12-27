@@ -1,3 +1,6 @@
+process.env.SUPABASE_URL ??= "https://unit-test.supabase.co";
+process.env.SUPABASE_KEY ??= "unit-test-publishable-key";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renovarSessaoSupabase } from "../src/lib/supabase.ts";
