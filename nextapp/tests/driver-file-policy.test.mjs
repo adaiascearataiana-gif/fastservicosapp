@@ -32,7 +32,7 @@ test("autoriza documento pessoal somente com vínculo aprovado do motorista", ()
   }
 });
 
-test("autoriza comprovante somente com acesso à rota atribuída", () => {
+test("autoriza comprovante somente com autorização do item de entrega", () => {
   const result = resolveDriverFilePolicy({ authorization: itemAuth, metadata: proof });
   assert.equal(result.ok, true);
   if (result.ok) {
@@ -67,7 +67,7 @@ test("restringe MIME e tamanho dos arquivos", () => {
     authorization: itemAuth, metadata: { ...proof, sizeBytes: 8 * 1024 * 1024 + 1 },
   }), { ok: false, reason: "file_too_large" });
   assert.deepEqual(resolveDriverFilePolicy({
-    authorization: routeAuth, metadata: { ...proof, sizeBytes: 0 },
+    authorization: itemAuth, metadata: { ...proof, sizeBytes: 0 },
   }), { ok: false, reason: "invalid_size" });
 });
 
