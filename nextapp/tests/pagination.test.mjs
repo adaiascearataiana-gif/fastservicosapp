@@ -1,3 +1,6 @@
+process.env.SUPABASE_URL ??= "https://unit-test.supabase.co";
+process.env.SUPABASE_KEY ??= "unit-test-publishable-key";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -86,7 +89,7 @@ test("listarDespesas calcula a soma filtrada em consulta paginada separada", asy
     assert.equal(resultado.total, 31);
     assert.equal(resultado.soma, 124);
     assert.equal(chamadas.length, 2);
-    assert.match(chamadas[1], /order=id\.asc/);
+    assert.match(chamadas[1], /order=id\\.asc/);
   } finally {
     globalThis.fetch = originalFetch;
   }
