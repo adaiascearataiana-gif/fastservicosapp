@@ -63,3 +63,12 @@ Implementar primeiro o repositório Supabase server-only e testes unitários com
 - Foi criado o draft `nextapp/sql/fastlog4-tenant-schema.draft.sql` e o contrato `docs/FAST-LOG-4-CONTRATO-MULTIEMPRESA.md`.
 - O schema é proposta para homologação; tabelas continuam não provisionadas. Nenhuma página está integrada, nenhuma tabela operacional tem tenant_id e nenhum backfill foi executado.
 - Próxima etapa: revisão estática do draft, testes RLS em projeto isolado e provisionamento transacional sintético de tenant + owner. Não aplicar em produção.
+
+
+## Atualização — revisão estática de RLS do schema multiempresa (27/12/2026)
+
+- CI #235 concluiu com sucesso para o HEAD `6a3a7e326dffa45792f21248cb51761653dd0409`; TypeScript, testes, lint e build concluíram sem falhas.
+- A revisão identificou que a policy de leitura de tenant aceitava qualquer membership, inclusive `removed`, e tenant suspenso/fechado. O serviço já negava o contexto, mas a policy foi reforçada para permitir SELECT do tenant somente quando tenant e membership estão `active`.
+- A leitura da própria linha de membership continua disponível inclusive para estados inativos, permitindo à aplicação explicar o estado do vínculo sem conceder acesso ao tenant.
+- A alteração permanece somente no arquivo draft da branch; não houve execução SQL nem conexão de escrita ao Supabase.
+- Próximo passo: validar o comportamento real das policies em projeto isolado com usuários Auth sintéticos. Sem ambiente isolado disponível, manter o draft sem aplicação.
