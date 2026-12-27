@@ -124,3 +124,58 @@ test("não constrói repositório sem token, URL ou chave", () => {
     accessToken: " ",
   }), /incompleta/);
 });
+
+
+test("rejeita membership ambígua com mais de um registro", async () => {
+  const { repository } = setup({
+    tenant_memberships: response([
+      { user_id: "user-a", tenant_id: "tenant-a", status: "active", role: "owner" },
+      { user_id: "user-a", tenant_id: "tenant-a", status: "active", role: "viewer" },
+    ]),
+  });
+  await assert.rejects(
+    repository.findMembership("user-a", "tenant-a"),
+    /Resultado ambíguo/,
+  );
+});
+
+test("rejeita linha de membership retornada para outro usuário ou tenant", async () => {
+  const wrongUser = setup({
+    tenant_memberships: response([{
+      user_id: "user-b",
+      tenant_id: "tenant-a",
+      status: "active",
+      role: "owner",
+    }]),
+  });
+  await assert.rejects(
+    wrongUser.repository.findMembership("user-a", "tenant-a"),
+    /membership inválido/,
+  );
+
+  const wrongTenant = setup({
+    tenant_memberships: response([{
+      user_id: "user-a",
+      tenant_id: "tenant-b",
+      status: "active",
+      role: "owner",
+    }]),
+  });
+  await assert.rejects(
+    wrongTenant.repository.findMembership("user-a", "tenant-a"),
+    /membership inválido/,
+  );
+});
+
+test("não envia token de sessão em URL nem usa chave privilegiada", async () => {
+  const { repository, calls } = setup({
+    tenants: response([{ id: "tenant-a", status: "active" }]),
+  });
+  await repository.findTenantById("tenant-a");
+  const call = calls[0];
+  assert.equal(new URL(call.url).searchParams.has("access_token"), false);
+  assert.equal(call.init.headers.Authorization, "Bearer user-access-token");
+  assert.equal(call.init.headers.apikey, "sb_publishable_test");
+  assert.equal(call.init.method, "GET");
+  assert.equal(call.init.cache, "no-store");
+});
