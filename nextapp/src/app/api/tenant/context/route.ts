@@ -3,9 +3,6 @@ import { NextResponse } from "next/server";
 import { tenantRepositoryForSession } from "@/lib/tenant-repository.server";
 import { resolveTenantContextForUser } from "@/lib/tenant-service";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 /**
  * Rota piloto somente de leitura.
  * Valida o access token no Supabase Auth antes de resolver tenant/membership.
