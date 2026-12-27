@@ -13,7 +13,7 @@ test("rota de contexto exige cookie HttpOnly fast_token antes de consultar Auth"
   assert.notEqual(cookieRead, -1);
   assert.notEqual(authFetch, -1);
   assert.ok(cookieRead < authFetch, "cookie deve ser obtido antes da chamada Auth");
-  assert.match(route, /status:\s*401/);
+  assert.match(route, /jsonNoStore\(\{ ok: false, reason: "unauthenticated" \}, 401\)/);
 });
 
 test("identidade vem exclusivamente da resposta validada pelo Supabase Auth", () => {
@@ -27,11 +27,11 @@ test("identidade vem exclusivamente da resposta validada pelo Supabase Auth", ()
 test("tenantId é validado e falha fechado quando a configuração está ausente", () => {
   assert.match(route, /invalid_tenant_id/);
   assert.match(route, /configuration_unavailable/);
-  assert.match(route, /status:\s*503/);
+  assert.match(route, /jsonNoStore\(\{ ok: false, reason: "configuration_unavailable" \}, 503\)/);
 });
 
 test("resposta não expõe dados operacionais nem permissões e não permite cache", () => {
-  assert.match(route, /"Cache-Control":\s*"no-store"/);
+  assert.match(route, /"Cache-Control":\s*"no-store, max-age=0"/);
   assert.match(route, /membership:\s*"active"/);
   assert.doesNotMatch(route, /select\(["']\*["']\)/);
   assert.doesNotMatch(route, /from\(["'](rotas|despesas|clientes|motoristas)["']\)/);
