@@ -82,3 +82,14 @@ Implementar primeiro o repositório Supabase server-only e testes unitários com
 - Criado `docs/FAST-LOG-4-ROTEIRO-HOMOLOGACAO-RLS.md` com pré-condições, usuários sintéticos, matriz de acesso, chamadas PostgREST e critérios de aprovação.
 - O roteiro ainda não foi executado: não há evidência de homologação real RLS nesta etapa. A próxima dependência é um projeto Supabase isolado e usuários Auth sintéticos.
 - Nenhum SQL foi aplicado, nenhum dado alterado, sem merge e sem deploy.
+
+
+## Atualização — primeira rota piloto de contexto (27/12/2026)
+
+- Adicionada `GET /api/tenant/context?tenantId=<uuid>` em `nextapp/src/app/api/tenant/context/route.ts`.
+- A rota exige o cookie HttpOnly `fast_token`, valida o token no endpoint `/auth/v1/user` do Supabase Auth e deriva o `userId` exclusivamente da resposta Auth; não aceita identidade do cliente.
+- Em seguida, resolve tenant e membership pelo repositório server-only usando o mesmo access token do usuário. A resposta positiva é mínima e marcada `no-store`; ausência de vínculo resulta em 403, sessão inválida em 401 e falha de serviço/configuração em 503.
+- A rota é somente leitura: não consulta nem altera `rotas`, `despesas`, `clientes` ou qualquer outra tabela operacional; não cria tenants, não executa migrations e não concede permissões por módulo.
+- A rota depende das tabelas `tenants` e `tenant_memberships` do schema draft. Como não há evidência de provisionamento em projeto isolado, a integração real ainda não foi homologada e deve responder indisponibilidade até que o ambiente de teste esteja preparado.
+- Ainda faltam testes HTTP de integração da rota e execução RLS real com usuários sintéticos. O CI do commit que introduziu esta rota precisa ser confirmado separadamente.
+- Nenhuma chamada de escrita ao Supabase, nenhuma migration aplicada, sem alteração de dados, sem merge e sem deploy.
