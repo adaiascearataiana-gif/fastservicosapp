@@ -40,14 +40,18 @@ export function createSupabaseTenantRepository(options: RepositoryOptions): Tena
   const token = requiredText(options.accessToken);
   if (!base || !key || !token) throw new Error("Configuração de sessão Supabase incompleta.");
 
+  // Captura valores já validados em constantes não anuláveis para uso nas closures.
+  const supabaseBase: string = base;
+  const anonKey: string = key;
+  const bearerToken: string = token;
   const fetcher = options.fetchImpl ?? fetch;
 
   async function rows(table: "tenants" | "tenant_memberships", filters: Record<string, string>) {
-    const response = await fetcher(endpoint(base, table, filters), {
+    const response = await fetcher(endpoint(supabaseBase, table, filters), {
       method: "GET",
       headers: {
-        apikey: key,
-        Authorization: `Bearer ${token}`,
+        apikey: anonKey,
+        Authorization: `Bearer ${bearerToken}`,
         Accept: "application/json",
       },
       cache: "no-store",
