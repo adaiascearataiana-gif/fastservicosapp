@@ -137,3 +137,89 @@ test("converte falha do repositório em 503 sem liberar acesso", async () => {
   assert.equal(response.status, 503);
   assert.deepEqual(await body(response), { ok: false, reason: "tenant_service_unavailable" });
 });
+
+
+test("converte HTTP 5xx do Supabase Auth em indisponibilidade", async () => {
+  const { dependencies } = makeDependencies({
+    fetchImpl: async () => new Response("temporarily unavailable", { status: 500 }),
+  });
+  const response = await handleTenantContextRequest(request(), dependencies);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await body(response), { ok: false, reason: "auth_unavailable" });
+});
+
+test("nega resposta JSON malformada do Supabase Auth", async () => {
+  const { dependencies } = makeDependencies({
+    fetchImpl: async () => new Response("{invalid-json", {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    }),
+  });
+  const response = await handleTenantContextRequest(request(), dependencies);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await body(response), { ok: false, reason: "invalid_auth_response" });
+});
+
+test("nega tenant inexistente ou suspenso sem consultar membership", async () => {
+  for (const candidate of [null, { id: tenantId, status: "suspended" }]) {
+    let membershipLookups = 0;
+    const { dependencies } = makeDependencies({
+      createRepository: () => ({
+        findTenantById: async () => candidate,
+        findMembership: async () => {
+          membershipLookups += 1;
+          return membership;
+        },
+      }),
+    });
+    const response = await handleTenantContextRequest(request(), dependencies);
+    assert.equal(response.status, 403);
+    assert.deepEqual(await body(response), { ok: false, reason: "tenant_access_denied" });
+    assert.equal(membershipLookups, 0);
+  }
+});
+
+test("nega membership ausente", async () => {
+  const { dependencies } = makeDependencies({
+    createRepository: () => ({
+      findTenantById: async () => tenant,
+      findMembership: async () => null,
+    }),
+  });
+  const response = await handleTenantContextRequest(request(), dependencies);
+  assert.equal(response.status, 403);
+  assert.deepEqual(await body(response), { ok: false, reason: "tenant_access_denied" });
+});
+
+test("ignora userId forjado na query e no body e usa somente a identidade Auth", async () => {
+  let resolvedUserId = null;
+  const { dependencies } = makeDependencies({
+    createRepository: () => ({
+      findTenantById: async () => tenant,
+      findMembership: async (userId) => {
+        resolvedUserId = userId;
+        return membership;
+      },
+    }),
+  });
+  const forgedRequest = new Request(
+    `https://fastlog.example/api/tenant/context?tenantId=${tenantId}&userId=attacker-user`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: "attacker-user" }),
+    },
+  );
+  const response = await handleTenantContextRequest(forgedRequest, dependencies);
+  assert.equal(response.status, 200);
+  assert.equal(resolvedUserId, "auth-user-1");
+});
+
+test("todas as respostas de erro impedem cache compartilhado", async () => {
+  const { dependencies } = makeDependencies({
+    getAccessToken: async () => null,
+  });
+  const response = await handleTenantContextRequest(request(), dependencies);
+  assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
+  assert.match(response.headers.get("content-type") ?? "", /application\/json/);
+});
