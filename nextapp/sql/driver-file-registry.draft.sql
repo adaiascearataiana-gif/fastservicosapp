@@ -26,8 +26,13 @@ create table if not exists public.fast_driver_files (
   file_kind text not null check (
     file_kind in ('identity_document','vehicle_document','delivery_photo','delivery_receipt')
   ),
-  bucket_id text not null,
-  object_key text not null,
+  bucket_id text not null check (length(bucket_id) between 1 and 100),
+  object_key text not null check (
+    length(object_key) between 1 and 1024
+    and left(object_key, 1) <> '/'
+    and position(chr(92) in object_key) = 0
+    and object_key !~ '(^|/)\\.\\.?(/|$)'
+  ),
 
   mime_type text not null check (
     mime_type in ('image/jpeg','image/png','image/webp','application/pdf')
