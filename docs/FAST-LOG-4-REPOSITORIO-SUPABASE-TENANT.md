@@ -35,3 +35,10 @@ O inventário anterior não encontrou essas tabelas canônicas no schema atual. 
 3. Escrever policies RLS que permitam ao usuário ler apenas tenants e memberships próprios.
 4. Testar usuários sintéticos em duas empresas, incluindo adulteração de tenant_id e falhas HTTP.
 5. Só então integrar o serviço a uma rota piloto sem alterar o fluxo legado de produção.
+
+
+## Atualização — schema draft (27/12/2026)
+
+Foi adicionado `nextapp/sql/fastlog4-tenant-schema.draft.sql`, com tabelas `tenants` e `tenant_memberships`, constraints de estados/papéis, índices e políticas SELECT limitadas por `auth.uid()`. Escrita direta pelo navegador é revogada; criação de tenant, membership e convites ficam para backend confiável.
+
+O contrato detalhado está em `docs/FAST-LOG-4-CONTRATO-MULTIEMPRESA.md`. O draft não foi aplicado. A validação de RLS requer um projeto isolado e usuários sintéticos em duas empresas. A integração do adaptador com páginas e qualquer backfill continuam bloqueados até essa homologação.
