@@ -1,0 +1,66 @@
+# FAST Log 4.0 — gate de integração multiempresa
+
+Atualizado em: 27/12/2026  
+Branch: `fast-log-4/migration-foundation`  
+Commit de referência validado: `9d887455002857066a30ccf4e6172a53a08459e9`
+
+## Estado de validação do commit de referência
+
+- GitHub Actions — workflow `FAST Log 4 - Next.js CI`, execução #250: **success**.
+- Verificações incluídas no CI: TypeScript, testes, lint e build.
+- Status Vercel no mesmo SHA: **success**.
+- A aprovação acima vale para o SHA indicado; deve ser repetida após qualquer commit posterior.
+- PR #17 permanece como trilha de migração gradual; este documento não autoriza merge ou deploy de produção.
+
+## Auditoria de integração encontrada no código
+
+### 1. Contexto multiempresa: fundação implementada, ainda não operacional nos módulos
+
+- `tenant-context.ts` define os contratos de tenant, membership e permissão explícita.
+- `tenant-service.ts` resolve tenant e membership usando o ID autenticado.
+- `tenant-context-handler.ts` valida o token no Supabase Auth e retorna somente o contexto mínimo.
+- `tenant-supabase-repository.ts` consulta `tenants` e `tenant_memberships` com o token da sessão.
+- A rota `/api/tenant/context` usa o cookie HttpOnly `fast_token`.
+- A fundação não cria tenants, não concede permissões de módulo e não isola por si só os dados das tabelas operacionais.
+
+### 2. Bloqueio: páginas operacionais ainda não exigem tenant/permissão
+
+Na revisão de `relatorio`, `pendentes`, `despesas` e `clientes`, as páginas chamam `validarAcessoSupabase(token)` e depois consultam os repositórios legados. Não foi encontrada chamada a `validarPermissaoSupabase` nem resolução obrigatória de tenant antes dessas leituras.
+
+A função `validarPermissaoSupabase` existe, mas o próprio comentário no código diz que sua ativação depende de RPC SQL aplicada e homologada. Além disso, essa RPC de permissão FAST não substitui o vínculo tenant + membership + autorização por módulo.
+
+**Regra de segurança:** não conectar nem liberar essas páginas como SaaS multiempresa até que tenant ativo, membership ativa, permissão explícita e escopo tenant dos dados sejam validados no servidor em cada operação de leitura e escrita.
+
+### 3. Bloqueio de configuração Supabase
+
+Em `nextapp/src/lib/supabase.ts`, `SUPABASE_URL` e `SUPABASE_KEY` possuem fallback literal para o projeto legado `yhxuplhohhetzloxvgku`. Isso pode direcionar o app ao projeto antigo quando as variáveis de ambiente estiverem ausentes.
+
+Antes de homologar ou implantar a nova aplicação:
+1. identificar e confirmar o projeto Supabase de destino por ambiente;
+2. remover fallback silencioso para o projeto legado, fazendo a aplicação falhar de forma explícita quando a configuração obrigatória faltar;
+3. manter chaves secretas apenas em ambiente servidor e nunca introduzir `service_role` no navegador;
+4. testar Auth, refresh, leitura e permissões contra projeto isolado de homologação.
+
+Nenhuma credencial ou valor secreto deve ser copiado para este documento.
+
+### 4. SQL e dados
+
+- `fastlog4-tenant-schema.draft.sql` é um rascunho; não foi aplicado nem homologado.
+- `fastlog4-security-foundation.draft.sql` é um rascunho separado; não foi aplicado nem homologado.
+- Não adicionar `tenant_id` às tabelas legadas nem criar policies operacionais antes de mapear titularidade, relacionamentos, consumidores legados, backfill e estratégia de rollback.
+- Não executar migrations, backfill, alteração de RLS, buckets, secrets ou permissões no projeto de produção nesta etapa.
+
+## Próxima sequência segura
+
+1. Confirmar o projeto Supabase de destino por ambiente e eliminar fallback legado silencioso.
+2. Criar ambiente Supabase isolado de homologação e provisionar somente o schema draft revisado, após aprovação explícita específica.
+3. Criar tenants e usuários sintéticos A/B, com memberships e permissões distintas.
+4. Testar isolamento RLS por tabela e por operação, inclusive acesso cruzado, usuário removido, tenant suspenso, sessão expirada e falhas de rede.
+5. Mapear cada tabela operacional e suas relações para tenant, preservando IDs, dados históricos e tombstones.
+6. Implementar camada server-side de autorização tenant por módulo/operação; adicionar testes negativos antes de migrar páginas.
+7. Migrar um módulo de cada vez, começando por leitura somente após os testes de isolamento passarem.
+8. Preparar backup, plano de rollback e homologação funcional antes de qualquer rollout.
+
+## Critério para liberar a próxima fase
+
+A integração dos módulos só pode começar quando configuração Supabase estiver inequívoca e os testes reais de isolamento tenant em homologação passarem. Até lá, a fundação multiempresa é **parcial**, não um SaaS pronto para clientes.
