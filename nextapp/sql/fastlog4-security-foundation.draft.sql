@@ -197,6 +197,7 @@ on public.fast_profiles for select to authenticated
 using (user_id = (select auth.uid()) or (select public.fast_is_admin()));
 
 drop policy if exists fast_profiles_admin_manage on public.fast_profiles;
+drop policy if exists fast_profiles_owner_manage on public.fast_profiles;
 create policy fast_profiles_owner_manage
 on public.fast_profiles for all to authenticated
 using ((select public.fast_is_owner()))
