@@ -25,7 +25,7 @@ test("permite visualizar e operar somente rota atribuída ao motorista", () => {
     assert.deepEqual(resolveDriverRouteAccess({
       context, driver, route, requestedRouteId: 1001, operation,
     }), {
-      ok: true, routeId: 1001, tenantId: "empresa-a", driverId: 42,
+      ok: true, routeId: 1001, tenantId: "empresa-a", driverId: 42, operation,
     });
   }
 });
