@@ -31,7 +31,8 @@ create table if not exists public.fast_driver_files (
     length(object_key) between 1 and 1024
     and left(object_key, 1) <> '/'
     and position(chr(92) in object_key) = 0
-    and object_key !~ '(^|/)\\.\\.?(/|$)'
+    and position('/../' in '/' || object_key || '/') = 0
+    and position('/./' in '/' || object_key || '/') = 0
   ),
 
   mime_type text not null check (
