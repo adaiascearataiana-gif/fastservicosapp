@@ -2,7 +2,7 @@ import {
   resolveTenantContext,
   type TenantIdentity,
   type TenantMembership,
-} from "./tenant-context";
+} from "./tenant-context.ts";
 
 export interface TenantRepository {
   findTenantById(tenantId: string): Promise<TenantIdentity | null>;
