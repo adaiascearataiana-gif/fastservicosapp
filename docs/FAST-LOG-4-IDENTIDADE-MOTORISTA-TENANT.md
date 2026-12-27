@@ -38,3 +38,27 @@ Antes de endpoints ou policies, definir e revisar o modelo canônico `tenants`, 
 ## CI
 
 O workflow #226 foi concluído com sucesso no commit `97809d9afc66bed01eca9dea167b8ad6bee52fa0`: Typecheck, Tests, Lint e Build concluídos com sucesso. Esse resultado pertence somente àquele SHA; commits posteriores precisam de execução própria.
+
+## Auditoria complementar do login legado — 27/12/2026
+
+Inspeção direta de `app-motorista/index.html` confirmou um fluxo distinto do cadastro por Supabase Auth descrito em partes do contrato:
+
+- O login operacional consulta `motorista_acessos` via REST do Supabase e recebe `employee_id`, `username`, `salt`, `hash`, `active` e `motorista_id`.
+- O navegador deriva PBKDF2 com SHA-256, 600.000 iterações e compara o resultado com o hash recebido pelo cliente.
+- Após autenticar, grava em `localStorage` um objeto de sessão contendo identificador, username, nome, motorista_id e timestamp. A opção “lembrar” persiste esse objeto.
+- A autorização de itens no cliente usa `motorista_id` e, como fallback, comparação de nome do motorista. Isso é filtro de interface e não constitui controle de acesso no servidor.
+- As chamadas REST visíveis nesse fluxo usam a chave pública do projeto como bearer; portanto a senha derivada no navegador não cria uma sessão Auth nem prova identidade perante RLS.
+
+### Consequências para a migração
+
+1. O login legado não deve ser descrito como Supabase Auth/OTP para a sessão operacional. O cadastro/recuperação pode ter outro fluxo; separar os dois no inventário.
+2. Não é seguro apenas trocar o armazenamento local ou esconder `salt/hash`: a tabela e as operações REST precisam deixar de expor credenciais e dados a clientes não confiáveis.
+3. O destino deve autenticar com Supabase Auth, resolver o perfil de motorista no servidor e validar tenant, membership, aprovação e atribuição do item em cada operação.
+4. Durante a transição, manter o app legado funcionando até existir fluxo de ativação de contas, reconciliação de motoristas e testes de duas empresas; não revogar policies nem apagar credenciais em produção nesta etapa.
+5. A comparação por nome não pode ser critério de autorização no novo fluxo. IDs explícitos e vínculo validado no servidor são obrigatórios.
+
+### Bloqueio de aceite adicional
+
+O módulo Motorista não pode ser considerado migrado enquanto a autenticação operacional depender de `motorista_acessos.salt/hash`, sessão em `localStorage` e filtragem de atribuição no navegador. Exigir teste negativo com usuário adulterando `motorista_id` e `item_id`, além de acesso cruzado entre tenants, antes de qualquer cutover.
+
+Esta atualização é documental, baseada no código da branch. Nenhuma tabela, credencial, policy, sessão ou dado foi alterado.
