@@ -200,3 +200,40 @@ Foi criado `nextapp/tests/tenant-isolation.test.mjs` com fixtures sintéticas in
 - membership suspensa mesmo diante de tenant ativo e papel privilegiado.
 
 **Limite importante:** estes testes validam o contrato puro de contexto e grants. Ainda não demonstram isolamento de linhas em tabelas operacionais, RLS real, Storage, RPC, Realtime ou autorização de endpoints de negócio. As páginas operacionais atuais continuam bloqueadas para integração multiempresa até receberem resolução de tenant, grant e filtro de titularidade no servidor, com testes de integração em ambiente isolado.
+
+
+## 10. Evidência de consumidores legados — Motorista e Portal Cliente (27/12/2026)
+
+Leitura dos arquivos da branch `fast-log-4/migration-foundation` confirmou os seguintes contratos de implementação. A análise foi somente leitura; nenhum endpoint ou dado foi alterado.
+
+### 10.1 Autenticação legada do Motorista
+
+Arquivos confirmados:
+- `motorista.html`
+- `app-motorista/index.html`
+- `linux/src/renderer/motorista.html`
+
+Nos três arquivos, o navegador consulta diretamente `motorista_acessos?select=*&username=eq.<usuário>`, recebe o registro e calcula localmente o hash da senha usando `salt`, comparando com `hash`. A sessão operacional resultante é montada no cliente com `id`, `username`, nome e `motorista_id`, e pode ser persistida no armazenamento local.
+
+Consequências para a migração:
+1. Não replicar esse mecanismo no FAST Log 4.0 nem expor `salt`/`hash` em endpoint novo.
+2. Não tratar a sessão local legada como identidade autenticada do Supabase Auth.
+3. Inventariar todos os consumidores e versões distribuídas antes de restringir a tabela legada; uma mudança prematura pode interromper instalações antigas.
+4. Migrar a identidade para autenticação validada no servidor, com vínculo explícito entre usuário Auth, motorista e tenant; prever redefinição de credencial e revogação de sessões.
+5. A tabela legada estava vazia no snapshot de 25/12/2026, mas isso não elimina o risco de exposição futura nem prova que instalações externas não dependam dela.
+
+### 10.2 Portal Cliente — preços e pagamento
+
+Arquivo confirmado: `app-cliente/index.html`.
+
+O portal lê `precos_publicos` para apresentar destino/valor ao cliente e consulta `pagamento_config` para compor instruções de pagamento. Esses dados não devem ser agrupados automaticamente com cobrança de assinatura SaaS.
+
+Decisões pendentes:
+- Definir se `precos_publicos` é catálogo global da plataforma, catálogo de cada empresa ou catálogo com vigência por tenant.
+- Definir se `pagamento_config` pertence à empresa operadora e quais campos podem ser exibidos publicamente; chaves, tokens e credenciais devem ficar exclusivamente no servidor/cofre.
+- Manter separados pagamentos de entregas/serviços do cliente e pagamentos de assinatura da plataforma.
+- Validar vínculo do cliente e autorização no servidor antes de disponibilizar histórico, comprovantes ou valores individualizados.
+
+### 10.3 Gate para a próxima implementação
+
+A próxima etapa segura não é habilitar CRUD nem trocar as policies em produção. É criar um contrato de autenticação do motorista e uma matriz de leitura do Portal Cliente com fixtures sintéticas, cobrindo usuário sem vínculo, vínculo revogado, tenant suspenso, motorista não atribuído, cliente de outra empresa e tentativa de acesso a recibos alheios. Só depois desses testes e da homologação RLS/Storage deve ser selecionado o primeiro endpoint operacional.
