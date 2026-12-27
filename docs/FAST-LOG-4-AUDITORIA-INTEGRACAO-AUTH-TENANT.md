@@ -72,3 +72,13 @@ Implementar primeiro o repositório Supabase server-only e testes unitários com
 - A leitura da própria linha de membership continua disponível inclusive para estados inativos, permitindo à aplicação explicar o estado do vínculo sem conceder acesso ao tenant.
 - A alteração permanece somente no arquivo draft da branch; não houve execução SQL nem conexão de escrita ao Supabase.
 - Próximo passo: validar o comportamento real das policies em projeto isolado com usuários Auth sintéticos. Sem ambiente isolado disponível, manter o draft sem aplicação.
+
+
+## Atualização — homologação RLS preparada (27/12/2026)
+
+- CI #235 concluiu com sucesso no SHA `6a3a7e326dffa45792f21248cb51761653dd0409`; todos os passos do job TypeScript, testes, lint e build passaram.
+- CI #236 concluiu com sucesso no SHA `ee5bc34b175693cde2d3a67af1c1660e0ed7dbba`; TypeScript, testes, ESLint e build passaram.
+- A policy `tenants_select_member` foi restringida a membership ativa e tenant ativo; a consulta da própria membership permanece possível para exibir seu estado.
+- Criado `docs/FAST-LOG-4-ROTEIRO-HOMOLOGACAO-RLS.md` com pré-condições, usuários sintéticos, matriz de acesso, chamadas PostgREST e critérios de aprovação.
+- O roteiro ainda não foi executado: não há evidência de homologação real RLS nesta etapa. A próxima dependência é um projeto Supabase isolado e usuários Auth sintéticos.
+- Nenhum SQL foi aplicado, nenhum dado alterado, sem merge e sem deploy.
