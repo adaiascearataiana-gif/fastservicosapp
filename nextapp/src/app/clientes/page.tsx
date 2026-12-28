@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Menu from "@/components/Menu";
+import { EmptyState, ErrorState, LoadingState } from "@/components/StatusState";
 import { listarClientes, NaoAutorizado, POR_PAGINA, paginaSegura, validarAcessoSupabase } from "@/lib/supabase";
 
 // Esta página depende de sessão e parâmetros da requisição; não deve ser pré-renderizada estaticamente.
@@ -24,7 +25,7 @@ async function Lista({ searchParams }: { searchParams: SP }) {
     d = await listarClientes(token, busca, pagina);
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
-    return <p className="erro">Não foi possível carregar: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.</p>;
+    return <ErrorState titulo="Não foi possível carregar os clientes" descricao="O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador." />;
   }
   const paginas = Math.max(1, Math.ceil(d.total / POR_PAGINA));
   const link = (p: number) =>
@@ -38,7 +39,7 @@ async function Lista({ searchParams }: { searchParams: SP }) {
         <table>
           <thead><tr><th>Nome</th><th>Telefone</th></tr></thead>
           <tbody>
-            {d.linhas.length === 0 && <tr><td colSpan={2} className="vazio">Nenhum cliente encontrado.</td></tr>}
+            {d.linhas.length === 0 && <tr><td colSpan={2}><EmptyState titulo="Nenhum cliente encontrado" descricao="Ajuste a busca ou volte mais tarde para consultar novos clientes." /></td></tr>}
             {d.linhas.map((c) => (
               <tr key={String(c.id)}>
                 <td><b>{c.nome || "-"}</b></td>
@@ -68,7 +69,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <button type="submit">Buscar</button>
         <Link href="/clientes">Limpar</Link>
       </form>
-      <Suspense fallback={<p className="carregando">Carregando…</p>}>
+      <Suspense fallback={<LoadingState titulo="Carregando clientes" />}>
         <Lista searchParams={searchParams} />
       </Suspense>
     </main>
