@@ -26,6 +26,12 @@ export async function handleTenantContextRequest(
   request: Request,
   dependencies: TenantContextHandlerDependencies,
 ): Promise<Response> {
+  if (request.method !== "GET") {
+    const response = jsonNoStore({ ok: false, reason: "method_not_allowed" }, 405);
+    response.headers.set("Allow", "GET");
+    return response;
+  }
+
   const tenantId = new URL(request.url).searchParams.get("tenantId")?.trim() ?? "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
     return jsonNoStore({ ok: false, reason: "invalid_tenant_id" }, 400);
