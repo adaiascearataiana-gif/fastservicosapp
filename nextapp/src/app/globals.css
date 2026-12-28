@@ -96,3 +96,14 @@ body{background:var(--fast-bg);color:var(--fast-ink);font-family:Inter,ui-sans-s
 body:not(:has(.fast-shell)) .rel{max-width:520px;margin:0 auto;padding:clamp(28px,8vh,84px) 22px}
 body:not(:has(.fast-shell)) .rel .filtros{display:grid;grid-template-columns:1fr}
 body:not(:has(.fast-shell)) .rel .filtros input,body:not(:has(.fast-shell)) .rel .filtros button{width:100%;min-height:46px}
+
+
+/* Estados compartilhados: carregamento, vazio, erro, offline e sucesso. */
+.fast-state{display:flex;align-items:flex-start;gap:13px;margin:14px 0;padding:17px 18px;border:1px solid var(--fast-line);border-radius:13px;background:var(--fast-white);color:var(--fast-ink);box-shadow:0 2px 8px #19365c08}
+.fast-state-mark{flex:0 0 9px;width:9px;height:9px;margin-top:5px;border-radius:50%;background:#7b91ad;box-shadow:0 0 0 4px #7b91ad18}
+.fast-state-copy{min-width:0}.fast-state-copy strong{display:block;font-size:13px;font-weight:750}.fast-state-copy p{margin:5px 0 0;color:var(--fast-muted);font-size:12px;line-height:1.55}
+.fast-state-action{margin-top:10px}.fast-state-action a,.fast-state-action button{color:var(--fast-blue);font:inherit;font-size:12px;font-weight:750}
+.fast-state[role="alert"]{border-color:#f3caca;background:#fffafa}.fast-state[role="alert"] .fast-state-mark{background:#d34b4b;box-shadow:0 0 0 4px #d34b4b18}
+.fast-state[aria-live="polite"] .fast-state-mark{animation:fast-state-pulse 1.8s ease-in-out infinite}
+@keyframes fast-state-pulse{50%{opacity:.45;box-shadow:0 0 0 7px #7b91ad10}}
+@media(prefers-reduced-motion:reduce){.fast-state[aria-live="polite"] .fast-state-mark{animation:none}}
