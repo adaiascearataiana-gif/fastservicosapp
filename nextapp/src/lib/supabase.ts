@@ -1,9 +1,16 @@
 // Leitura (somente GET) das rotas do FAST no Supabase.
 // A chave "publishable" já é pública no app atual; pode ser trocada por variáveis de ambiente na Vercel.
-const RAIZ = process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co";
+// Aceita SUPABASE_URL com ou sem "/rest/v1" no final (o exemplo do .env usa com).
+export const RAIZ = (
+  process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co"
+)
+  .replace(/\/+$/, "")
+  .replace(/\/rest\/v1$/, "");
 const BASE = RAIZ + "/rest/v1";
-const KEY =
-  process.env.SUPABASE_KEY ?? "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
+export const KEY =
+  process.env.SUPABASE_KEY ??
+  process.env.SUPABASE_ANON_KEY ??
+  "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
 
 export type Rota = {
   id: number;

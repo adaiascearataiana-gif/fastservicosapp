@@ -31,3 +31,9 @@ body{margin:0;background:#fff;color:#171717}
 .dia h2 small{font-weight:600;color:#64748b;margin-left:6px}
 .menu{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 14px;font-size:14px}
 .menu a{color:#6366f1;font-weight:700}
+.qr{margin-top:22px;padding-top:14px;border-top:1px solid #e2e8f0;max-width:300px}
+.qr h2{font-size:15px;margin:0 0 8px}
+.qr p{font-size:13px;color:#64748b}
+.qr button{padding:8px 12px;border:1px solid #6366f1;background:#6366f1;color:#fff;border-radius:8px;font-weight:700}
+.qrimg{background:#fff;padding:6px;border-radius:8px;width:252px;height:252px}
+.qrimg svg{width:240px;height:240px}
