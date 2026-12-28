@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import Menu from "@/components/Menu";
+import { EmptyState, ErrorState, LoadingState } from "@/components/StatusState";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -48,9 +49,10 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
     return (
-      <p className="erro">
-        Não foi possível carregar o relatório: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.
-      </p>
+      <ErrorState
+        titulo="Não foi possível carregar o relatório"
+        descricao="O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador."
+      />
     );
   }
 
@@ -80,7 +82,7 @@ async function Relatorio({ searchParams }: { searchParams: SP }) {
           </thead>
           <tbody>
             {dados.linhas.length === 0 && (
-              <tr><td colSpan={7} className="vazio">Nenhuma rota encontrada.</td></tr>
+              <tr><td colSpan={7}><EmptyState titulo="Nenhuma rota encontrada" descricao="Ajuste os filtros ou volte mais tarde para consultar novas rotas." /></td></tr>
             )}
             {dados.linhas.map((r) => (
               <tr key={r.id}>
@@ -139,7 +141,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <Link href="/relatorio">Limpar</Link>
         <Link href="/pendentes">Pendentes</Link>
       </form>
-      <Suspense fallback={<p className="carregando">Carregando relatório…</p>}>
+      <Suspense fallback={<LoadingState titulo="Carregando relatório" />}>
         <Relatorio searchParams={searchParams} />
       </Suspense>
     </main>
