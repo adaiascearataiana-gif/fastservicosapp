@@ -203,3 +203,11 @@ Revisão read-only da implementação Next.js no commit de referência da PR #17
 5. Manter as páginas operacionais bloqueadas para lançamento multiempresa até tenant/membership/grants e RLS real serem homologados.
 
 Esta revisão é documental e não altera dados, configurações, integrações, nem o aplicativo legado.
+
+
+### Entrega incremental — estados compartilhados de interface (28/12/2026)
+
+- Criado `nextapp/src/components/StatusState.tsx` com componentes reutilizáveis `LoadingState`, `EmptyState`, `ErrorState`, `OfflineState` e `SuccessState`.
+- Criado estilo compartilhado em `nextapp/src/app/globals.css`, com anúncio acessível de estado, alerta assertivo para erro e respeito a `prefers-reduced-motion`.
+- Criado teste estático `nextapp/tests/status-state.test.mjs` para verificar cobertura dos estados, semântica ARIA e estilos.
+- Os componentes ainda não foram conectados às páginas operacionais. Essa integração será feita módulo a módulo, após validar autorização, persistência e comportamento real; não exibir sucesso antes de confirmação do servidor.
