@@ -174,3 +174,32 @@ O inventário read-only encontrou triggers ativos que precisam entrar nos contra
 - rotas e sequencias_itens atualizam ts via fast_set_updated_at('ts') em INSERT/UPDATE.
 
 Esses comportamentos precisam ser testados antes de substituir qualquer gravação por APIs novas. Não desabilitar triggers para facilitar importação, CRUD ou sincronização. As policies públicas também confirmam que a nova aplicação deve concentrar leitura e escrita em endpoints server-side com identidade e autorização verificadas; não expor tabelas operacionais via chave anon.
+
+## Revisão da entrada e do shell visual — 28/12/2026
+
+Revisão read-only da implementação Next.js no commit de referência da PR #17.
+
+### O que está implementado
+
+- A rota raiz `/` verifica a presença do cookie `fast_token` e redireciona para `/relatorio` ou `/login`. A validação efetiva da sessão ocorre na página protegida; a mera presença do cookie não é autenticação.
+- O login usa Server Action, grava access/refresh/expiração em cookies HttpOnly, SameSite=Lax e Secure em produção.
+- O menu comum oferece quatro destinos: Visão geral/Relatório, Rotas pendentes, Despesas e Clientes. Há sidebar desktop e navegação inferior mobile.
+- O CSS já contém uma primeira direção visual FAST Log 4.0, com sidebar escura, azul logístico, superfícies claras, filtros, indicadores e tabela responsiva.
+
+### Lacunas verificadas
+
+- O shell atual é um primeiro painel de leitura, não a navegação completa definida no sistema de design. Ainda não há entradas funcionais para Motorista, Rotas do Dia, Portal Cliente, RH, Financeiro completo, integrações, auditoria e configurações.
+- O menu usa símbolos tipográficos como ícones e o identificador visual "F"; a logo original fornecida ainda precisa ser integrada sem alteração quando o ativo correto estiver disponível no projeto.
+- A página de login é funcional, mas ainda não demonstra o fluxo final de recuperação de senha, biometria, manter conectado e splash definidos para a experiência completa.
+- A rota raiz decide pelo cookie presente, sem validar o token nessa etapa; isso só deve ser tratado como conveniência de navegação, nunca como gate de autorização.
+- A interface atual não implementa ainda os estados completos de sincronização/offline, auditoria visual, permissões por módulo ou CRUD. Os quatro módulos existentes continuam em leitura.
+
+### Próxima execução segura
+
+1. Consolidar tokens e componentes compartilhados sem alterar os contratos de dados existentes.
+2. Construir estados reutilizáveis de carregamento, vazio, erro, sem conexão e confirmação de persistência.
+3. Expandir a navegação somente quando cada rota tiver autorização server-side e funcionalidade real; não criar links decorativos.
+4. Integrar a logo original somente a partir do arquivo versionado confirmado, preservando proporção e cores.
+5. Manter as páginas operacionais bloqueadas para lançamento multiempresa até tenant/membership/grants e RLS real serem homologados.
+
+Esta revisão é documental e não altera dados, configurações, integrações, nem o aplicativo legado.
