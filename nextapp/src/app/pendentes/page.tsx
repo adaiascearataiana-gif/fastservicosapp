@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import Menu from "@/components/Menu";
+import { EmptyState, ErrorState, LoadingState } from "@/components/StatusState";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { listarPendentes, NaoAutorizado, validarAcessoSupabase, type Rota } from "@/lib/supabase";
@@ -19,7 +20,7 @@ async function Pendentes() {
     rotas = await listarPendentes(token);
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
-    return <p className="erro">Não foi possível carregar: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.</p>;
+    return <ErrorState titulo="Não foi possível carregar as rotas pendentes" descricao="O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador." />;
   }
 
   const porDia = new Map<string, Rota[]>();
@@ -40,7 +41,7 @@ async function Pendentes() {
         <div><span>Valor das pendentes</span><b>{brl(totalValor)}</b></div>
         <div><span>A receber</span><b>{brl(aReceber)}</b></div>
       </div>
-      {dias.length === 0 && <p className="vazio">Nenhuma rota pendente na nuvem. 🎉</p>}
+      {dias.length === 0 && <EmptyState titulo="Nenhuma rota pendente" descricao="Todas as rotas consultadas estão em dia. Novas pendências aparecerão aqui." />}
       {dias.map((d) => (
         <section key={d} className="dia">
           <h2>{dataBR(d)} <small>{porDia.get(d)!.length} rota(s)</small></h2>
@@ -76,7 +77,7 @@ export default function Page() {
       <h1>Rotas pendentes <small>na nuvem · somente leitura</small></h1>
       <Menu />
       <p><Link href="/relatorio">← Relatório</Link></p>
-      <Suspense fallback={<p className="carregando">Carregando…</p>}>
+      <Suspense fallback={<LoadingState titulo="Carregando rotas pendentes" />}>
         <Pendentes />
       </Suspense>
     </main>
