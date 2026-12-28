@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Menu from "@/components/Menu";
+import { EmptyState, ErrorState, LoadingState } from "@/components/StatusState";
 import { listarDespesas, NaoAutorizado, POR_PAGINA, paginaSegura, validarAcessoSupabase } from "@/lib/supabase";
 
 // Esta página depende de sessão e parâmetros da requisição; não deve ser pré-renderizada estaticamente.
@@ -26,7 +27,7 @@ async function Lista({ searchParams }: { searchParams: SP }) {
     d = await listarDespesas(token, f, pagina);
   } catch (e) {
     if (e instanceof NaoAutorizado) redirect("/login");
-    return <p className="erro">Não foi possível carregar: O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador.</p>;
+    return <ErrorState titulo="Não foi possível carregar as despesas" descricao="O serviço não conseguiu concluir a consulta. Tente novamente; se persistir, contate o administrador." />;
   }
   const paginas = Math.max(1, Math.ceil(d.total / POR_PAGINA));
   const link = (p: number) => {
@@ -46,7 +47,7 @@ async function Lista({ searchParams }: { searchParams: SP }) {
         <table>
           <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Local</th><th>Valor</th></tr></thead>
           <tbody>
-            {d.linhas.length === 0 && <tr><td colSpan={5} className="vazio">Nenhuma despesa encontrada.</td></tr>}
+            {d.linhas.length === 0 && <tr><td colSpan={5}><EmptyState titulo="Nenhuma despesa encontrada" descricao="Ajuste os filtros ou volte mais tarde para consultar novas despesas." /></td></tr>}
             {d.linhas.map((x) => (
               <tr key={x.id}>
                 <td>{dataBR(x.data)}</td>
@@ -81,7 +82,7 @@ export default async function Page({ searchParams }: { searchParams: SP }) {
         <button type="submit">Filtrar</button>
         <Link href="/despesas">Limpar</Link>
       </form>
-      <Suspense fallback={<p className="carregando">Carregando…</p>}>
+      <Suspense fallback={<LoadingState titulo="Carregando despesas" />}>
         <Lista searchParams={searchParams} />
       </Suspense>
     </main>
