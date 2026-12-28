@@ -1,5 +1,14 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Configuração do Supabase
+
+Configure no ambiente do servidor (local e Vercel):
+
+- `SUPABASE_URL`: URL raiz do projeto Supabase destinado àquele ambiente.
+- `SUPABASE_KEY`: chave publicável/anon do mesmo projeto.
+
+Não use a chave `service_role` neste app. Desenvolvimento, preview e produção devem receber configurações explícitas do projeto correspondente. O app não possui fallback para projeto antigo: sem essas variáveis, as operações Supabase falham explicitamente. Nunca inclua valores reais de chaves em arquivos versionados.
+
 ## Getting Started
 
 First, run the development server:

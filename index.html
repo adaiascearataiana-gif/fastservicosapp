@@ -14830,19 +14830,19 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
     }
     // --- Sincronizar agora (bidirecional: baixa, mescla, envia) ---
     async function sincronizarAgora() {
-      if (syncEmAndamento) return;
+      if (syncEmAndamento) return false;
       // Verificar se o Supabase está disponível (tabelas existem)
       if (!supabaseVerificado) {
         const ok = await verificarSupabase();
         if (!ok) {
           const faltando = (supabaseTabelasFaltando || []).join(', ') || 'tabelas';
           atualizarStatusSync('error', 'Falta criar: ' + faltando + ' — rode o SQL');
-          return;
+          return false;
         }
       } else if (!supabaseDisponivel) {
         const faltando = (supabaseTabelasFaltando || []).join(', ') || 'tabelas';
         atualizarStatusSync('error', 'Falta criar: ' + faltando + ' — rode o SQL');
-        return;
+        return false;
       }
       syncEmAndamento = true;
       const revisaoNoInicio = fastMutationRevision;
@@ -14859,6 +14859,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
           }
           if (typeof renderizar === 'function') renderizar();
           if (typeof carregarSequenciaDia === 'function') carregarSequenciaDia();
+          return ok === true;
         } else {
         // 1. Baixar dados da nuvem
         const dadosNuvem = await baixarDaNuvem();
@@ -15057,6 +15058,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         //    (garante que rotas do dia recém-adicionadas apareçam nos totalizadores)
         if (typeof renderizar === 'function') renderizar();
         if (typeof carregarSequenciaDia === 'function') carregarSequenciaDia();
+        return ok === true;
         }
       } catch(e) {
         console.error('Erro na sincronização Supabase:', e);
@@ -15080,6 +15082,7 @@ CREATE POLICY "biometria_del" ON biometria FOR DELETE USING (auth.role() = 'auth
         } else {
           atualizarStatusSync('error', 'Erro: ' + e.message);
         }
+        return false;
       } finally {
         syncEmAndamento = false;
         // Uma edição/exclusão feita durante uma requisição em andamento nunca

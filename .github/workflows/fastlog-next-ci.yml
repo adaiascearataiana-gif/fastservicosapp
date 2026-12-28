@@ -1,0 +1,42 @@
+name: FAST Log 4 - Next.js CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "nextapp/**"
+      - ".github/workflows/fastlog-next-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fastlog-next-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: TypeScript, lint e build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextapp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nextapp/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Tests
+        run: npm test
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
