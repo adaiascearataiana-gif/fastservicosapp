@@ -50,6 +50,25 @@ async function body(response) {
   return response.json();
 }
 
+
+test("rejeita métodos diferentes de GET antes de consultar sessão ou Auth", async () => {
+  const { dependencies, calls } = makeDependencies();
+  const response = await handleTenantContextRequest(
+    new Request(`https://fastlog.example/api/tenant/context?tenantId=${tenantId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tenantId }),
+    }),
+    dependencies,
+  );
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET");
+  assert.deepEqual(await body(response), { ok: false, reason: "method_not_allowed" });
+  assert.equal(calls.auth, 0);
+  assert.deepEqual(calls.tenant, []);
+  assert.deepEqual(calls.membership, []);
+});
+
 test("retorna 401 sem sessão e não chama Auth", async () => {
   const { dependencies, calls } = makeDependencies({
     getAccessToken: async () => null,
