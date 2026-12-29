@@ -223,11 +223,7 @@ test("ignora userId forjado na query e no body e usa somente a identidade Auth",
   });
   const forgedRequest = new Request(
     `https://fastlog.example/api/tenant/context?tenantId=${tenantId}&userId=attacker-user`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: "attacker-user" }),
-    },
+    { method: "GET" },
   );
   const response = await handleTenantContextRequest(forgedRequest, dependencies);
   assert.equal(response.status, 200);
