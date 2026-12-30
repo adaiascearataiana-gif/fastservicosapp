@@ -224,3 +224,44 @@ test("consulta PostgREST usa cache no-store e sinal de timeout", async () => {
   assert.equal(calls[0].init.cache, "no-store");
   assert.ok(calls[0].init.signal instanceof AbortSignal);
 });
+
+
+test("aceita somente URL HTTPS de projeto (ou localhost HTTP em desenvolvimento)", () => {
+  const valid = (supabaseUrl) => createSupabaseTenantRepository({
+    supabaseUrl,
+    publishableKey: "sb_publishable_test",
+    accessToken: "user-token",
+    fetchImpl: async () => response([]),
+  });
+
+  assert.doesNotThrow(() => valid("https://project.supabase.co"));
+  assert.doesNotThrow(() => valid("https://project.supabase.co/"));
+  assert.doesNotThrow(() => valid("http://localhost:54321"));
+  assert.doesNotThrow(() => valid("http://127.0.0.1:54321"));
+
+  for (const url of [
+    "http://project.supabase.co",
+    "https://user:password@project.supabase.co",
+    "https://project.supabase.co/custom-path",
+    "https://project.supabase.co?redirect=attacker",
+    "not-a-url",
+  ]) {
+    assert.throws(() => valid(url), /URL do Supabase/);
+  }
+});
+
+test("normaliza a origem e não envia token para caminho arbitrário", async () => {
+  const calls = [];
+  const repository = createSupabaseTenantRepository({
+    supabaseUrl: "https://project.supabase.co/",
+    publishableKey: "sb_publishable_test",
+    accessToken: "user-token",
+    fetchImpl: async (url) => {
+      calls.push(String(url));
+      return response([]);
+    },
+  });
+  await repository.findTenantById("tenant-a");
+  assert.equal(new URL(calls[0]).origin, "https://project.supabase.co");
+  assert.equal(new URL(calls[0]).pathname, "/rest/v1/tenants");
+});
