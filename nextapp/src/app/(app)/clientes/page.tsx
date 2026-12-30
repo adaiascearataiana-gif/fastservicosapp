@@ -231,7 +231,7 @@ function ModalCliente({
 }: {
   cliente: Cliente | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Record<string, unknown>) => void;
 }) {
   const [form, setForm] = useState({
     nome: cliente?.nome ?? "",
