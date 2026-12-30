@@ -18,8 +18,38 @@ function requiredText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/**
+ * A URL do projeto vem exclusivamente da configuração do servidor.
+ * Ainda assim, rejeitamos esquemas inseguros, credenciais e caminhos
+ * inesperados para impedir que uma configuração incorreta direcione
+ * tokens de sessão para um destino não-Supabase.
+ */
+function validatedSupabaseOrigin(value: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error("URL do Supabase inválida.");
+  }
+  const localHttp =
+    parsed.protocol === "http:" &&
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  if (
+    (parsed.protocol !== "https:" && !localHttp) ||
+    !parsed.hostname ||
+    parsed.username ||
+    parsed.password ||
+    (parsed.pathname !== "/" && parsed.pathname !== "") ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error("URL do Supabase deve ser a origem HTTPS de um projeto.");
+  }
+  return parsed.origin;
+}
+
 function endpoint(base: string, table: string, filters: Record<string, string>) {
-  const url = new URL(`/rest/v1/${table}`, base.endsWith("/") ? base : `${base}/`);
+  const url = new URL(`/rest/v1/${table}`, base);
   for (const [key, value] of Object.entries(filters)) url.searchParams.set(key, value);
   url.searchParams.set("select", table === "tenants" ? "id,status" : "tenant_id,user_id,status,role");
   url.searchParams.set("limit", "2");
@@ -41,7 +71,7 @@ export function createSupabaseTenantRepository(options: RepositoryOptions): Tena
   if (!base || !key || !token) throw new Error("Configuração de sessão Supabase incompleta.");
 
   // Captura valores já validados em constantes não anuláveis para uso nas closures.
-  const supabaseBase: string = base;
+  const supabaseBase: string = validatedSupabaseOrigin(base);
   const anonKey: string = key;
   const bearerToken: string = token;
   const fetcher = options.fetchImpl ?? fetch;
