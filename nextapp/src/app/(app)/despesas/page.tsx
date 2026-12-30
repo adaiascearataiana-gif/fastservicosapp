@@ -204,7 +204,7 @@ function ModalDespesa({
 }: {
   despesa: Despesa | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Record<string, unknown>) => void;
 }) {
   const [form, setForm] = useState({
     id: despesa?.id ?? 0,
