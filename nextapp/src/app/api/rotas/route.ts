@@ -12,19 +12,19 @@ export async function GET() {
       demo,
       testeSupabase: { ok: true, total: rows.length },
     });
-  } catch (e: any) {
+  } catch (e: unknown) {
     const { rotas, demo } = await fetchRotas();
     return NextResponse.json({
       rotas,
       demo,
-      erro: String(e?.message ?? e),
+      erro: e instanceof Error ? e.message : String(e),
     });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as Record<string, any>;
+    const body = (await req.json()) as Record<string, unknown>;
     const cliente = String(body.cliente ?? "").trim();
     if (!cliente) {
       return NextResponse.json({ erro: "Cliente é obrigatório" }, { status: 400 });
@@ -40,9 +40,9 @@ export async function POST(req: Request) {
       valor: Number(body.valor) || 0,
     });
     return NextResponse.json({ rota: linha, ok: true }, { status: 201 });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { erro: String(e?.message ?? e) },
+      { erro: e instanceof Error ? e.message : String(e) },
       { status: 500 },
     );
   }
