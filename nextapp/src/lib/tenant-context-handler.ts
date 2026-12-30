@@ -8,6 +8,30 @@ export interface TenantContextHandlerDependencies {
   createRepository: (accessToken: string) => TenantRepository;
 }
 
+function validatedSupabaseOrigin(value: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return null;
+  }
+  const localHttp =
+    parsed.protocol === "http:" &&
+    (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+  if (
+    (parsed.protocol !== "https:" && !localHttp) ||
+    !parsed.hostname ||
+    parsed.username ||
+    parsed.password ||
+    (parsed.pathname !== "/" && parsed.pathname !== "") ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    return null;
+  }
+  return parsed.origin;
+}
+
 function jsonNoStore(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -42,15 +66,16 @@ export async function handleTenantContextRequest(
     return jsonNoStore({ ok: false, reason: "unauthenticated" }, 401);
   }
 
-  const supabaseUrl = dependencies.supabaseUrl?.trim();
+  const configuredUrl = dependencies.supabaseUrl?.trim();
   const publishableKey = dependencies.publishableKey?.trim();
-  if (!supabaseUrl || !publishableKey) {
+  const supabaseOrigin = configuredUrl ? validatedSupabaseOrigin(configuredUrl) : null;
+  if (!supabaseOrigin || !publishableKey) {
     return jsonNoStore({ ok: false, reason: "configuration_unavailable" }, 503);
   }
 
   let authResponse: Response;
   try {
-    authResponse = await (dependencies.fetchImpl ?? fetch)(new URL("/auth/v1/user", supabaseUrl), {
+    authResponse = await (dependencies.fetchImpl ?? fetch)(new URL("/auth/v1/user", supabaseOrigin), {
       method: "GET",
       headers: {
         apikey: publishableKey,
