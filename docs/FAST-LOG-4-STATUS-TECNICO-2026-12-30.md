@@ -58,3 +58,22 @@ Na branch `fast-log-4/migration-foundation`, a fundação multiempresa existente
 - Não foi localizada execução GitHub Actions do workflow `fastlog-next-ci.yml` associada a esse HEAD; portanto, typecheck, testes, lint e build ainda precisam de confirmação por CI. O ambiente local desta sessão não tem dependências do projeto nem PostgreSQL/Docker para executar os testes localmente.
 
 **Limites:** a rota de contexto é piloto somente de leitura; não protege automaticamente os módulos operacionais FAST, ROTAS, DESPESAS, CLIENTE e MOTORISTA. O schema multiempresa ainda é documentado como não provisionado. Não aplicar SQL draft nem ativar permissões antes da homologação completa.
+
+
+## Revisão adicional do QR e contrato de sessão — 30/12/2026
+
+A branch `fast-log-4/migration-foundation` não contém os arquivos QR de `main`; por isso, não foi feito cherry-pick nem portabilidade parcial. A inspeção de `main` encontrou:
+
+- `nextapp/QR-LOGIN.sql`: tabela `public.qr_logins` com RLS habilitada e sem policies para `anon`/ `authenticated`; operações são feitas no servidor com chave de serviço.
+- `nextapp/src/lib/qr.ts`: `gerarTokenHash` usa o endpoint Admin `generate_link`; `trocarPorSessao` retorna somente `access_token` e `expires_in`, descartando `refresh_token`.
+- `nextapp/src/app/api/qr/estado/route.ts`: faz PATCH condicional de `aprovado` para `usado` e apaga `token_hash` **antes** de chamar `trocarPorSessao`. Se a troca falhar temporariamente, o QR fica consumido sem sessão emitida.
+- A rota grava apenas o cookie `fast_token`; não cria o par access/refresh nem segue o contrato de renovação documentado na branch de migração.
+- `nextapp/src/app/api/qr/aprovar/route.ts`: verifica o token atual do aprovador e gera magic link; não foi encontrado rate limiting explícito nos arquivos inspecionados.
+
+**Decisão:** não portar esse fluxo até existir uma transição de consumo recuperável/atômica (incluindo falhas e concorrência), contrato de sessão único com refresh, validação de origem/CSRF e limitação de tentativas. O endpoint piloto de tenant permanece apenas leitura e não é uma autorização para ativar QR.
+
+Nenhum token, segredo, banco, SQL ou dado real foi acessado para gravação. A revisão de QR foi estática no código de `main`.
+
+## CI da branch — 30/12/2026
+
+O workflow `fastlog-next-ci.yml` executou no HEAD `81eb52756c098b9ddb4822185f3bf31e88a2a16f` (run `52830476408`) e concluiu com sucesso em Typecheck, Tests, Lint e Build. Isso valida a branch atual, mas não homologa os endpoints operacionais que ainda não foram integrados.
