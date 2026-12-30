@@ -188,7 +188,7 @@ function ModalMotorista({
 }: {
   motorista: Motorista | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Record<string, unknown>) => void;
 }) {
   const [form, setForm] = useState({
     id: motorista?.id ?? 0,
