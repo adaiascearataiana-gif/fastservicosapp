@@ -48,3 +48,20 @@ O delta inclui páginas agrupadas sob `nextapp/src/app/(app)/`, APIs de clientes
 ## Resultado desta revisão
 
 Foi identificado um bloqueio de segurança concreto no SQL de `main`, além do bloqueio já conhecido no fluxo QR. Nenhuma alteração de banco, produção ou branch `main` foi realizada.
+
+
+## Verificação adicional das APIs do delta
+
+Foram lidas as rotas de clientes, despesas, motoristas, rotas e upload em `main`, além do cliente Supabase.
+
+- `GET/POST/PATCH /api/clientes`, `/api/despesas`, `/api/motoristas` e `/api/rotas` não resolvem sessão nem verificam usuário/perfil antes de ler ou gravar.
+- As rotas de escrita chamam helpers PostgREST com a chave pública anon fixa; o helper não recebe token de usuário nem escopo de empresa.
+- `POST /api/upload` aceita multipart e envia para bucket público usando a mesma chave pública, sem autenticação da sessão.
+- A rota de rotas devolve detalhes do erro Supabase na resposta de fallback, o que deve ser substituído por erro interno genérico e log redigido.
+- O script `rls-writes.sql` concede grants amplos a `anon` e policies permissivas. A combinação com endpoints sem sessão significa que não existe autorização de usuário na camada API nem isolamento de tenant nesses fluxos.
+
+**Bloqueio ampliado:** não liberar essas APIs para produção nem aplicar `rls-writes.sql`. A solução correta depende de uma sessão server-side verificável, autorização por função e tenant, queries escopadas e políticas RLS mínimas. Não basta esconder a chave anon — ela é pública por definição. Também não se deve adicionar service-role key no browser.
+
+## Decisão de integração
+
+As telas e componentes de main podem servir como referência funcional/visual, mas suas rotas de dados não podem ser transplantadas sem refazer a camada de identidade, autorização, validação e persistência. Nenhum dado real foi consultado ou alterado nesta revisão.
