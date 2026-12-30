@@ -238,7 +238,7 @@ test("matriz SQL preserva os cinco papéis legados como valores distintos", () =
 
 test("permissões individuais explícitas prevalecem sobre o padrão do papel", () => {
   assert.match(sqlPermissoes, /select a\.allowed[\s\S]*?from public\.fast_permissions a[\s\S]*?select rp\.allowed[\s\S]*?from public\.fast_role_permissions rp[\s\S]*?false/s);
-  assert.match(sqlPermissoes, /on conflict \(legacy_role, module, action\) do update/);
+  assert.match(sqlPermissoes, /on conflict \(legacy_role, module, action\) do nothing/);
 });
 
 test("catálogo de permissões por papel tem RLS e não concede escrita", () => {
