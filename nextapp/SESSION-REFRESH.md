@@ -50,3 +50,39 @@ Não foi demonstrado que essa corrida ocorre em todas as configurações do Supa
 - Confirmar que todas as páginas protegidas e futuras rotas de API passam pela mesma política de sessão.
 
 A implementação ainda não foi validada end-to-end em uma prévia Vercel ou em um projeto Supabase isolado. Não considerar a renovação homologada em produção.
+
+
+## Decisão técnica — coordenação entre instâncias (30/12/2026)
+
+A inspeção do código confirma que `src/proxy.ts` chama `renovarSessaoSupabase(refresh)` diretamente em cada requisição que chega perto da expiração. Não existe lock, identificador de sessão, versão de rotação ou coordenação compartilhada no repositório. O timeout de 10 segundos limita a espera, mas não evita duas chamadas simultâneas.
+
+### Por que não adicionar um mutex em memória
+
+A Vercel pode atender requisições do mesmo navegador em instâncias diferentes. Um `Map`, variável global, promise compartilhada ou mutex dentro do processo só serializaria chamadas na mesma instância; não garante exclusão mútua distribuída. Portanto, não é uma correção aceitável.
+
+### Requisitos mínimos para uma solução distribuída
+
+1. Identificar cada sessão com um ID aleatório não derivado de access/refresh token e não exposto ao navegador.
+2. Guardar o estado de coordenação em armazenamento compartilhado e durável, com TTL/lease, versão monotônica e operação atômica de adquirir/renovar/liberar.
+3. Apenas o detentor do lease pode usar o refresh token corrente; as demais requisições aguardam ou recebem estado recuperável, sem reutilizar o token antigo.
+4. Persistir a nova geração antes de disponibilizar o novo cookie ao navegador. Impedir que uma resposta atrasada grave cookies de geração anterior.
+5. Definir recuperação quando o Supabase rotaciona o token, mas a resposta se perde ou a gravação compartilhada falha. Não assumir que repetir o refresh antigo é seguro.
+6. Nunca registrar tokens, armazená-los em texto aberto sem avaliação de risco, ou devolver refresh token em JSON/HTML/logs.
+7. Fazer logout/revogação invalidar a geração e impedir que um refresh em andamento ressuscite a sessão.
+8. Ter testes de integração com duas instâncias independentes, duas abas, respostas fora de ordem, timeout pós-rotação, lease expirado, logout concorrente e falha do armazenamento.
+
+### Alternativas a avaliar em homologação
+
+- **Broker server-side de sessão:** mantém refresh token no servidor, em armazenamento protegido, e entrega ao navegador apenas cookie opaco HttpOnly. É a opção arquitetural mais robusta, mas requer migração coordenada de login, proxy, logout, APIs e gestão de sessão.
+- **Coordenador compartilhado de rotação:** mantém cookies atuais e usa armazenamento compartilhado com operação atômica para serializar o refresh. Exige desenho cuidadoso para não persistir tokens em claro nem deixar a resposta antiga sobrescrever a nova.
+- **Sem coordenação:** manter como está não resolve a corrida; não deve ser declarado homologado para uso concorrente.
+
+Nenhuma dessas opções foi implementada nesta etapa porque o repositório não contém um armazenamento compartilhado apropriado nem um ambiente Supabase isolado para validar rotação/reutilização. Não é seguro escolher e introduzir um serviço pago ou alterar o banco de produção por inferência.
+
+### Próxima sequência segura
+
+1. Confirmar se há armazenamento compartilhado já contratado e disponível para o projeto, sem expor credenciais.
+2. Se não houver, documentar custo e impacto antes de propor serviço novo.
+3. Implementar primeiro o contrato de sessão e os testes com adaptador falso/armazenamento local de teste.
+4. Homologar a semântica real de rotação no projeto isolado.
+5. Só então ativar o coordenador no fluxo de login, proxy e logout.
