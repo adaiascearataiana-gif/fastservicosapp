@@ -44,3 +44,17 @@ Não fazer cherry-pick, merge ou rebase automático. A branch está divergente. 
 ## Estado de segurança e execução
 
 Nenhuma API de produção foi chamada para gravação; nenhum banco, segredo, RLS, Storage, dado real, merge ou deploy foi alterado. A PR #17 continua aberta, draft e não mergeável.
+
+
+## Hardening do handler de contexto multiempresa — 30/12/2026
+
+Na branch `fast-log-4/migration-foundation`, a fundação multiempresa existente foi revisada diretamente. A rota piloto `/api/tenant/context` obtém `fast_token` do cookie HttpOnly, valida a sessão em `/auth/v1/user`, deriva o usuário exclusivamente da resposta Auth e consulta tenant/membership pelo token do próprio usuário. O repositório PostgREST usa filtros simultâneos `user_id` + `tenant_id`, chave publishable e `cache: no-store`; não usa service_role. Há testes de IDOR, identidade forjada, membership cruzada, configuração inválida, respostas malformadas e isolamento por módulo.
+
+**Correção desta rodada:** `handleTenantContextRequest` agora captura falha ao ler o cookie de sessão e responde `503 session_unavailable`, em vez de deixar a exceção escapar do handler. Foi acrescentado teste que confirma que Auth e repositório não são chamados nessa condição.
+
+- Commit do handler: `c891380a25ed21eeebe2b2b10dbcfe2e1a0d72bf`.
+- Commit do teste: `7b9207c1f76c21cc402f02119926e2c409673cf0`.
+- O status Vercel para o HEAD consultado está verde.
+- Não foi localizada execução GitHub Actions do workflow `fastlog-next-ci.yml` associada a esse HEAD; portanto, typecheck, testes, lint e build ainda precisam de confirmação por CI. O ambiente local desta sessão não tem dependências do projeto nem PostgreSQL/Docker para executar os testes localmente.
+
+**Limites:** a rota de contexto é piloto somente de leitura; não protege automaticamente os módulos operacionais FAST, ROTAS, DESPESAS, CLIENTE e MOTORISTA. O schema multiempresa ainda é documentado como não provisionado. Não aplicar SQL draft nem ativar permissões antes da homologação completa.
