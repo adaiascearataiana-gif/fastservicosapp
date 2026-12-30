@@ -61,7 +61,12 @@ export async function handleTenantContextRequest(
     return jsonNoStore({ ok: false, reason: "invalid_tenant_id" }, 400);
   }
 
-  const token = (await dependencies.getAccessToken())?.trim();
+  let token: string | undefined;
+  try {
+    token = (await dependencies.getAccessToken())?.trim();
+  } catch {
+    return jsonNoStore({ ok: false, reason: "session_unavailable" }, 503);
+  }
   if (!token) {
     return jsonNoStore({ ok: false, reason: "unauthenticated" }, 401);
   }
