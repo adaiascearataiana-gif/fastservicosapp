@@ -2,6 +2,12 @@ name: FAST Log 4 - Next.js CI
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - "fast-log-4/migration-foundation"
+    paths:
+      - "nextapp/**"
+      - ".github/workflows/fastlog-next-ci.yml"
   pull_request:
     paths:
       - "nextapp/**"
