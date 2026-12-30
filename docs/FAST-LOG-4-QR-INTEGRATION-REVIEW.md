@@ -63,3 +63,18 @@ A inspeção direta dos arquivos confirmou:
 A revisão de sessão da branch também confirmou testes unitários para rotação do refresh token, refresh revogado, falha temporária e resposta sem refresh token. Esses testes são contratos isolados; não comprovam o fluxo QR ponta a ponta.
 
 **Decisão mantida:** não integrar nem ativar QR nesta etapa. Primeiro corrigir consumo recuperável/atômico, origem confiável, limitação de tentativas e emissão dos três cookies da sessão migrada; depois adicionar testes de integração em ambiente isolado. Nenhuma alteração foi feita na main ou no Supabase.
+
+
+## Divergência de histórico reavaliada — 30/12/2026
+
+A comparação atualizada após o commit `72ec19a186f1e0410fc7070339729aef40827a19` informa `diverged`, com 352 commits exclusivos da branch de migração e 1 commit exclusivo de `main`. O único commit ausente na branch é `feb05bdf42370f739ed69524fefd77945edb672d` (`painel next: login por QR Code`), cujo pai é o merge-base `21fa70d1c41c6df68010932bfd7c0a8c36f252cd`.
+
+O diff desse único commit toca 12 caminhos: adiciona `nextapp/QR-LOGIN.sql`, três rotas `/api/qr/*`, a página `/aprovar`, `login/QrLogin.tsx` e `lib/qr.ts`; altera `login/page.tsx`, `globals.css`, `lib/supabase.ts`, `package.json` e `package-lock.json`. Portanto, a divergência de um commit é precisamente o fluxo QR já classificado como não pronto para integração; não é uma correção genérica de infraestrutura que deva ser mesclada automaticamente.
+
+A revisão do diff reforça três bloqueios concretos:
+
+- `trocarPorSessao` só retorna o access token e a duração, sem refresh token, incompatível com a sessão de três cookies da branch.
+- `/api/qr/estado` altera o estado para usado e zera `token_hash` antes de validar a troca do magic-link; falha transitória pode deixar o usuário sem sessão e sem QR reutilizável.
+- `/api/qr/criar` constrói a URL usando `x-forwarded-host` e `x-forwarded-proto` sem validação explícita contra origem canônica configurada; os endpoints também não demonstram rate limiting.
+
+**Decisão de integração:** não fazer merge, cherry-pick ou rebase automático desse commit. A divergência deve permanecer documentada até que o fluxo QR seja reimplementado/adaptado com sessão rotativa, consumo recuperável e atômico, origem allowlisted, rate limiting e testes de integração. Esta conclusão não altera o estado da PR nem o código de produção.
