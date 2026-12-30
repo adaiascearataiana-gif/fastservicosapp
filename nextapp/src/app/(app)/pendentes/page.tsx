@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import Menu from "@/components/Menu";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { listarPendentes, NaoAutorizado, type Rota } from "@/lib/supabase";
@@ -72,6 +73,7 @@ export default function Page() {
   return (
     <main className="rel">
       <h1>Rotas pendentes <small>na nuvem · somente leitura</small></h1>
+      <Menu />
       <p><Link href="/relatorio">← Relatório</Link></p>
       <Suspense fallback={<p className="carregando">Carregando…</p>}>
         <Pendentes />
