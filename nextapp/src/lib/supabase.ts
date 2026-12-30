@@ -1,16 +1,23 @@
-// Leitura (somente GET) das rotas do FAST no Supabase.
-// A chave "publishable" já é pública no app atual; pode ser trocada por variáveis de ambiente na Vercel.
-// Aceita SUPABASE_URL com ou sem "/rest/v1" no final (o exemplo do .env usa com).
-export const RAIZ = (
-  process.env.SUPABASE_URL ?? "https://yhxuplhohhetzloxvgku.supabase.co"
-)
-  .replace(/\/+$/, "")
-  .replace(/\/rest\/v1$/, "");
+// Cliente Supabase (PostgREST + auth) do FAST.
+// Chaves públicas; prefere variáveis de ambiente (SUPABASE_URL / SUPABASE_KEY) quando definidas.
+
+// URL base do projeto Supabase "fastservicos".
+// Aceita SUPABASE_URL com ou sem "/rest/v1" no final; só usa env se for uma URL válida.
+const SUPABASE_URL_RAW = /^https?:\/\//.test(process.env.SUPABASE_URL ?? "")
+  ? process.env.SUPABASE_URL!
+  : "https://yhxuplhohhetzloxvgku.supabase.co";
+// Normaliza: remove "/rest/v1" e barras finais.
+export const RAIZ = SUPABASE_URL_RAW.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "");
 const BASE = RAIZ + "/rest/v1";
+
+// Chaves do projeto (ambas públicas/anon). Prefere env, senão a publishable.
 export const KEY =
   process.env.SUPABASE_KEY ??
   process.env.SUPABASE_ANON_KEY ??
   "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
+// JWT legacy anon usado para escrita quando a publishable não permite writes.
+const LEGACY_ANON =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InloeHVwbGhvaGhldHpsb3h2Z2t1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NzE5NjEsImV4cCI6MjEwMzM0Nzk2MX0.hDrwukZjj74gPR_tX1dl3nWMj5I1snXQl0_JvIukdRs";
 
 export type Rota = {
   id: number;
@@ -131,6 +138,113 @@ export async function listarPendentes(token: string) {
   if (r.status === 401 || r.status === 403) throw new NaoAutorizado();
   if (!r.ok) throw new Error(`Supabase respondeu ${r.status}`);
   return (await r.json()) as Rota[];
+}
+
+// ============================================================
+// Leitura via PostgREST — função usada pelos API Routes e Server Components.
+// ============================================================
+export async function supabaseGet(table: string, params = "select=*"): Promise<any[]> {
+  const url = `${BASE}/${table}?${params}`;
+
+  async function tentar(chave: string) {
+    return fetch(url, {
+      method: "GET",
+      headers: {
+        apikey: chave,
+        Authorization: `Bearer ${chave}`,
+        "Content-Type": "application/json",
+        "Prefer": "count=exact",
+      },
+      cache: "no-store",
+    });
+  }
+
+  // Tenta a chave publishable; se 401, tenta a legacy anon (JWT).
+  let resp = await tentar(KEY);
+  if (resp.status === 401) {
+    resp = await tentar(LEGACY_ANON);
+  }
+
+  if (!resp.ok) {
+    const corpo = await resp.text().catch(() => "");
+    throw new Error(
+      `Supabase GET ${table}: HTTP ${resp.status} — ${corpo.slice(0, 300)}`,
+    );
+  }
+  return (await resp.json()) as any[];
+}
+
+// ============================================================
+// Escrita (INSERT/UPDATE/DELETE) — só funciona se a política RLS
+// do projeto permitir writes para a chave anon. Em caso de falha,
+// a API devolve o erro para o cliente exibir.
+// ============================================================
+export async function supabaseInsert(
+  table: string,
+  linha: Record<string, any>,
+): Promise<any> {
+  const url = `${BASE}/${table}`;
+  const corpo = JSON.stringify(linha);
+  const resp = await fetch(url, {
+    method: "POST",
+    headers: {
+      apikey: LEGACY_ANON,
+      Authorization: `Bearer ${LEGACY_ANON}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: corpo,
+    cache: "no-store",
+  });
+  if (!resp.ok) {
+    const corpoErro = await resp.text().catch(() => "");
+    throw new Error(`Supabase POST ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
+  }
+  const linhas = (await resp.json()) as any[];
+  return linhas[0] ?? linha;
+}
+
+export async function supabaseUpdate(
+  table: string,
+  id: number,
+  linha: Record<string, any>,
+): Promise<any> {
+  const url = `${BASE}/${table}?id=eq.${id}`;
+  const corpo = JSON.stringify(linha);
+  const resp = await fetch(url, {
+    method: "PATCH",
+    headers: {
+      apikey: LEGACY_ANON,
+      Authorization: `Bearer ${LEGACY_ANON}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: corpo,
+    cache: "no-store",
+  });
+  if (!resp.ok) {
+    const corpoErro = await resp.text().catch(() => "");
+    throw new Error(`Supabase PATCH ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
+  }
+  const linhas = (await resp.json()) as any[];
+  return linhas[0] ?? linha;
+}
+
+export async function supabaseDelete(table: string, id: number): Promise<void> {
+  const url = `${BASE}/${table}?id=eq.${id}`;
+  const resp = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      apikey: LEGACY_ANON,
+      Authorization: `Bearer ${LEGACY_ANON}`,
+      "Content-Type": "application/json",
+    },
+    cache: "no-store",
+  });
+  if (!resp.ok) {
+    const corpoErro = await resp.text().catch(() => "");
+    throw new Error(`Supabase DELETE ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
+  }
 }
 
 // ---------- Despesas e clientes (somente leitura) ----------
