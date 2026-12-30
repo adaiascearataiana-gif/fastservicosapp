@@ -79,6 +79,18 @@ test("retorna 401 sem sessão e não chama Auth", async () => {
   assert.equal(calls.auth, 0);
 });
 
+test("retorna 503 quando a leitura do cookie de sessão falha", async () => {
+  const { dependencies, calls } = makeDependencies({
+    getAccessToken: async () => { throw new Error("cookie store unavailable"); },
+  });
+  const response = await handleTenantContextRequest(request(), dependencies);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await body(response), { ok: false, reason: "session_unavailable" });
+  assert.equal(calls.auth, 0);
+  assert.deepEqual(calls.tenant, []);
+  assert.deepEqual(calls.membership, []);
+});
+
 test("retorna 400 para tenantId inválido antes de chamar Auth", async () => {
   const { dependencies, calls } = makeDependencies();
   const response = await handleTenantContextRequest(request("nao-e-uuid"), dependencies);
