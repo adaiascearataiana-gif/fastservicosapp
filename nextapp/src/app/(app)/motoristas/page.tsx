@@ -29,7 +29,6 @@ export default function MotoristasPage() {
   const [editando, setEditando] = useState<Motorista | null>(null);
 
   async function carregar() {
-    setCarregando(true);
     try {
       const resp = await fetch("/api/motoristas", { cache: "no-store" });
       if (!resp.ok) throw new Error();
