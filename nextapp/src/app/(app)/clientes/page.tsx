@@ -32,7 +32,6 @@ export default function ClientesPage() {
   const [editando, setEditando] = useState<Cliente | null>(null);
 
   async function carregar() {
-    setCarregando(true);
     try {
       const resp = await fetch("/api/clientes", { cache: "no-store" });
       if (!resp.ok) throw new Error();

@@ -34,7 +34,6 @@ export default function DespesasPage() {
   const [editando, setEditando] = useState<Despesa | null>(null);
 
   async function carregar() {
-    setCarregando(true);
     try {
       const resp = await fetch("/api/despesas", { cache: "no-store" });
       if (!resp.ok) throw new Error();
