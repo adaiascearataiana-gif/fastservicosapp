@@ -238,3 +238,42 @@ test("todas as respostas de erro impedem cache compartilhado", async () => {
   assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
   assert.match(response.headers.get("content-type") ?? "", /application\/json/);
 });
+
+
+test("rejeita URL Supabase insegura antes de enviar token de sessão", async () => {
+  for (const supabaseUrl of [
+    "http://remote.example",
+    "https://user:pass@example.supabase.co",
+    "https://example.supabase.co/attacker-path",
+    "https://example.supabase.co?redirect=attacker",
+    "not-a-url",
+  ]) {
+    let authCalls = 0;
+    const { dependencies } = makeDependencies({
+      supabaseUrl,
+      fetchImpl: async () => {
+        authCalls += 1;
+        return Response.json({ id: "auth-user-1" });
+      },
+    });
+    const response = await handleTenantContextRequest(request(), dependencies);
+    assert.equal(response.status, 503, supabaseUrl);
+    assert.deepEqual(await body(response), {
+      ok: false,
+      reason: "configuration_unavailable",
+    });
+    assert.equal(authCalls, 0, supabaseUrl);
+  }
+});
+
+test("aceita HTTP somente em localhost para ambiente de desenvolvimento", async () => {
+  const { dependencies } = makeDependencies({
+    supabaseUrl: "http://localhost:54321/",
+    fetchImpl: async (url) => {
+      assert.equal(String(url), "http://localhost:54321/auth/v1/user");
+      return Response.json({ id: "auth-user-1" });
+    },
+  });
+  const response = await handleTenantContextRequest(request(), dependencies);
+  assert.equal(response.status, 200);
+});
