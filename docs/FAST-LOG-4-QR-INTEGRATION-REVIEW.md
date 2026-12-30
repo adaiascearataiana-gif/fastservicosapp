@@ -44,3 +44,22 @@ A implementação de `trocarPorSessao` na main retorna apenas `access_token` e `
 ## Decisão desta revisão
 
 Não copiar o fluxo da main diretamente e não ativar QR nesta etapa. A integração fica bloqueada até a correção do ciclo de consumo/troca, rate limiting, dependências reproduzíveis e testes. Nenhum SQL foi aplicado; nenhuma configuração, tabela ou dado do Supabase foi alterado; main e produção permanecem intocadas.
+
+
+## Revalidação da integração — 30/12/2026
+
+Nova comparação entre `main` e `fast-log-4/migration-foundation` confirmou que a divergência persiste: a branch de migração está 348 commits à frente e 1 atrás, com estado `diverged`. O HEAD de `main` consultado é `feb05bdf42370f739ed69524fefd77945edb672d`; o merge-base é `21fa70d1c41c6df68010932bfd7c0a8c36f252cd`.
+
+A inspeção direta dos arquivos confirmou:
+
+- A tela de login da main importa `./QrLogin`; a tela de login da branch não importa nem renderiza QR.
+- `nextapp/src/lib/qr.ts`, `QrLogin.tsx` e as rotas `/api/qr/*` não existem na branch de migração.
+- O `package.json` da main inclui `qrcode` e `@types/qrcode`; o da branch não inclui essas dependências.
+- A função `trocarPorSessao` da main lê somente `access_token` e `expires_in`, enquanto a branch exige refresh token rotacionado e mantém três cookies HttpOnly.
+- A rota `/api/qr/estado` marca a linha como usada e apaga `token_hash` antes de chamar `trocarPorSessao`; se a troca falhar, não há recuperação do QR.
+- A rota `/api/qr/aprovar` depende de usuário autenticado e gera magic-link via API administrativa, mas não há rate limiting explícito no código inspecionado.
+- A criação do QR usa `x-forwarded-host`/`x-forwarded-proto` para formar o link. A origem precisa ser validada contra uma URL pública configurada, em vez de confiar cegamente em cabeçalhos encaminhados.
+
+A revisão de sessão da branch também confirmou testes unitários para rotação do refresh token, refresh revogado, falha temporária e resposta sem refresh token. Esses testes são contratos isolados; não comprovam o fluxo QR ponta a ponta.
+
+**Decisão mantida:** não integrar nem ativar QR nesta etapa. Primeiro corrigir consumo recuperável/atômico, origem confiável, limitação de tentativas e emissão dos três cookies da sessão migrada; depois adicionar testes de integração em ambiente isolado. Nenhuma alteração foi feita na main ou no Supabase.
