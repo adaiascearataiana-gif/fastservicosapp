@@ -57,6 +57,12 @@ A revisão foi textual. Não houve parser PostgreSQL, execução de migration, t
 - Não habilitar escrita direta pelo navegador nas tabelas de identidade e permissões.
 - Preservar as RPCs públicas de rastreamento e suporte até que haja substituição testada.
 
+## Correção aplicada somente ao rascunho
+
+Após a revisão, o seed de `fast_role_permissions` foi alterado para `ON CONFLICT ... DO NOTHING`, evitando que uma reaplicação redefina overrides administrativos existentes. Isso reduz o risco de sobrescrita, mas ainda exige teste de instalação e uma estratégia explícita para futuras mudanças da matriz padrão. A alteração está apenas no arquivo draft, não foi aplicada ao banco.
+
+Commit da correção: `974b3a3dc6054bb2d016ae9dcf62b77bcc541de2`.
+
 ## Estado de homologação e PR
 
 A branch Supabase não pôde ser criada porque o plano atual não oferece Branching; nenhum custo de branch foi iniciado. A PR #17 permanece em rascunho e não deve ser mesclada enquanto os conflitos/divergência com `main`, a integração do login QR e os bloqueios de segurança não forem resolvidos.
