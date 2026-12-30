@@ -65,3 +65,29 @@ Foram lidas as rotas de clientes, despesas, motoristas, rotas e upload em `main`
 ## Decisão de integração
 
 As telas e componentes de main podem servir como referência funcional/visual, mas suas rotas de dados não podem ser transplantadas sem refazer a camada de identidade, autorização, validação e persistência. Nenhum dado real foi consultado ou alterado nesta revisão.
+
+
+## Revisão individual dos 14 commits exclusivos de main — 30/12/2026
+
+A API de comparação completa confirmou exatamente 14 commits entre o merge-base e `main`. Foram conferidos os 14 SHAs, mensagens, datas, relações de parentesco e arquivos/patches disponíveis. A classificação funcional e de risco é:
+
+| SHA abreviado | Mudança identificada | Avaliação |
+|---|---|---|
+| `044e00d6` | `.env.example` e ajuste do `.gitignore` | A chave `sb_publishable` é chave pública, não service-role. O padrão de ignore agora cobre `.env.local` e `.env.*.local`, mas não ignora todo arquivo `.env`; revisar antes de novos commits para evitar inclusão acidental de credenciais locais. |
+| `43f79a99` | Primeira integração Next.js: design system, telas, APIs e Supabase | Grande conjunto funcional; endpoints novos não estabelecem sessão/tenant. Requer refazer a camada server-side antes de reutilizar APIs. |
+| `c77f38c4` | Expõe erro de conexão na API de rotas | Diagnóstico útil em desenvolvimento, mas mensagem interna não deve ser devolvida ao cliente em produção. |
+| `28bd93a6` | Normaliza URL e unifica chave Supabase | Corrige configuração/conectividade; precisa manter URL canônica e configuração por ambiente, sem credenciais divergentes hardcoded. |
+| `3000c6c4` | Troca para chave publishable | Adequado usar chave pública no cliente, mas ela não autentica usuários nem substitui autorização/RLS. |
+| `eb7e9fc7` | Fallback para URL Supabase correta | Ajuda a tolerar variável inválida, porém fallback silencioso pode mascarar ambiente configurado incorretamente; preferir validação explícita no startup. |
+| `5f46cc54` | Fallback para chave anon legacy após 401 | Cria múltiplas fontes de configuração e pode ocultar credencial/ambiente incompatível; não resolve 401 por sessão nem autorização. |
+| `ad60b4b2` | Inclui corpo da resposta Supabase no erro | Risco de exposição de detalhes internos; manter apenas logs redigidos no servidor e resposta genérica. |
+| `d7ef54a1` | Portabilidade de recibos, rastreio, relatórios e CRUDs | Aumenta cobertura funcional, mas as rotas de dados precisam de autenticação, autorização por papel e filtro de tenant. |
+| `528641c3` | Feature parity declarada com o app original | Aumenta superfície funcional e de dados; não é evidência de paridade homologada ou segurança. Necessita testes funcionais e de isolamento. |
+| `61e4cc6f` | GRANT de sequências no SQL de RLS | Alteração de privilégios diretamente relacionada ao risco do script `rls-writes.sql`; não executar o script amplo. |
+| `feb05bdf` | Login por QR Code | Fluxo útil, mas consumo antecipado de token e contrato de sessão incompleto permanecem bloqueadores. |
+| `9e82d5df` | Merge da feature parity com QR/RLS | Commit de integração com conflitos resolvidos em vários arquivos centrais; não deve ser cherry-picked como unidade sem reauditoria de auth, APIs e dependências. |
+| `e025f933` | Merge do PR #18 em main | Confirma que o conjunto chegou a `main`; não equivale a homologação de segurança ou autorização para integrá-lo à branch de migração. |
+
+**Conclusão dos 14 commits:** a avaliação de histórico e de impacto está concluída (14/14 classificados). A leitura técnica dos arquivos críticos já confirma os bloqueios de RLS, APIs sem sessão/tenant e QR descritos acima. Isso não significa revisão linha a linha de todo o patch de todos os commits: os diffs extensos foram resumidos pelo serviço GitHub, e a revisão aprofundada deve continuar nos arquivos críticos antes de qualquer proposta de integração.
+
+**Decisão mantida:** nenhum dos 14 commits será incorporado automaticamente. Reaproveitar apenas componentes/telas após validação, e reimplementar a camada de dados com identidade server-side, tenant scoping, grants mínimos, RLS e testes isolados.
