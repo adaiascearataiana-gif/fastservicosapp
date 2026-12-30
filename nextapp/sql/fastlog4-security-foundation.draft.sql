@@ -79,8 +79,7 @@ values
   ('entregador','logistica','view',true),
   ('motorista','inicio','view',true),
   ('motorista','logistica','view',true)
-on conflict (legacy_role, module, action) do update
-set allowed = excluded.allowed;
+on conflict (legacy_role, module, action) do nothing;
 
 create table if not exists public.fast_audit_logs (
   id bigint generated always as identity primary key,
