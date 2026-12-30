@@ -5,7 +5,6 @@ export function Input({
   label,
   className = "",
   containerClassName = "",
-  children,
   ...props
 }: {
   label?: ReactNode;
