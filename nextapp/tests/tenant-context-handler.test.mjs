@@ -210,7 +210,7 @@ test("nega membership ausente", async () => {
   assert.deepEqual(await body(response), { ok: false, reason: "tenant_access_denied" });
 });
 
-test("ignora userId forjado na query e no body e usa somente a identidade Auth", async () => {
+test("ignora userId forjado na query e usa somente a identidade Auth", async () => {
   let resolvedUserId = null;
   const { dependencies } = makeDependencies({
     createRepository: () => ({
