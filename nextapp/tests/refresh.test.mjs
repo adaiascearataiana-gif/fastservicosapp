@@ -103,3 +103,24 @@ test("proxy persiste o refresh token novo retornado pelo Auth", () => {
   assert.match(proxySource, /COOKIE\.access,[\s\S]*?renovada\.token/);
   assert.match(proxySource, /COOKIE\.expires,[\s\S]*?Date\.now\(\) \+ renovada\.expiraEm/);
 });
+
+
+import { readFileSync as readSource } from "node:fs";
+const loginSource = readSource(new URL("../src/app/login/page.tsx", import.meta.url), "utf8");
+const logoutSource = readSource(new URL("../src/app/sair/route.ts", import.meta.url), "utf8");
+
+test("login grava os três cookies de sessão como HttpOnly e SameSite=Lax", () => {
+  for (const cookie of ["fast_token", "fast_refresh", "fast_expira_em"]) {
+    assert.ok(loginSource.includes(`jar.set("${cookie}"`), `login não grava ${cookie}`);
+  }
+  assert.match(loginSource, /httpOnly:\s*true/);
+  assert.match(loginSource, /sameSite:\s*"lax"/);
+  assert.match(loginSource, /secure:\s*process\.env\.NODE_ENV === "production"/);
+});
+
+test("logout valida a origem e remove todos os cookies de sessão", () => {
+  assert.match(logoutSource, /if \(!origem \|\| origem !== origemEsperada\)/);
+  for (const cookie of ["fast_token", "fast_refresh", "fast_expira_em"]) {
+    assert.ok(logoutSource.includes(`jar.delete("${cookie}")`), `logout não remove ${cookie}`);
+  }
+});
