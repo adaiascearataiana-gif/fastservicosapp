@@ -262,7 +262,9 @@ export function normalizePix(row: Row): PixCobranca {
     qrCode: texto(row.qr_code),
     criadoEm: texto(row.criado_em),
     pagoEm: texto(row.pago_em),
-    rotaIds: Array.isArray(row.rota_ids) ? row.rota_ids.map(numero) : [],
+    rotaIds: Array.isArray(row.rota_ids)
+      ? row.rota_ids.map(numero).filter((id) => Number.isInteger(id) && id > 0)
+      : [],
   };
 }
 
