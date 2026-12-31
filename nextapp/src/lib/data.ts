@@ -251,6 +251,16 @@ export interface PixCobranca {
 }
 
 /** Mapeia uma linha da tabela `pix_cobrancas` para o formato do app. */
+function positiveIntegerId(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (typeof value !== "string" || !/^\\d+$/.test(value.trim())) return null;
+  const parsed = Number(value.trim());
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/** Normaliza a cobrança PIX e mantém somente IDs de rota inteiros e seguros. */
 export function normalizePix(row: Row): PixCobranca {
   return {
     id: numero(row.id),
@@ -263,7 +273,9 @@ export function normalizePix(row: Row): PixCobranca {
     criadoEm: texto(row.criado_em),
     pagoEm: texto(row.pago_em),
     rotaIds: Array.isArray(row.rota_ids)
-      ? row.rota_ids.map(numero).filter((id) => Number.isInteger(id) && id > 0)
+      ? row.rota_ids
+          .map(positiveIntegerId)
+          .filter((id): id is number => id !== null)
       : [],
   };
 }
