@@ -143,7 +143,7 @@ export async function listarPendentes(token: string) {
 // ============================================================
 // Leitura via PostgREST — função usada pelos API Routes e Server Components.
 // ============================================================
-export async function supabaseGet(table: string, params = "select=*"): Promise<any[]> {
+export async function supabaseGet(table: string, params = "select=*"): Promise<Record<string, unknown>[]> {
   const url = `${BASE}/${table}?${params}`;
 
   async function tentar(chave: string) {
@@ -171,7 +171,7 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<a
       `Supabase GET ${table}: HTTP ${resp.status} — ${corpo.slice(0, 300)}`,
     );
   }
-  return (await resp.json()) as any[];
+  return (await resp.json()) as Record<string, unknown>[];
 }
 
 // ============================================================
@@ -181,8 +181,8 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<a
 // ============================================================
 export async function supabaseInsert(
   table: string,
-  linha: Record<string, any>,
-): Promise<any> {
+  linha: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const url = `${BASE}/${table}`;
   const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
