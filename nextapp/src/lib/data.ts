@@ -26,9 +26,12 @@ export type StatusRota = "em rota" | "pendente" | "concluída";
 
 /** Normaliza o status/statusexecucao bruto do Supabase para uma das 3 categorias. */
 export function normalizeStatus(status: string, statusExecucao: string): StatusRota {
-  const s = `${status || ""} ${statusExecucao || ""}`.toLowerCase();
-  if (/conclui|final|done/i.test(s)) return "concluída";
-  if (/em rota|em_rota|executando|running|ativo/i.test(s)) return "em rota";
+  const s = `${status || ""} ${statusExecucao || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (/conclui|final|done/.test(s)) return "concluída";
+  if (/em rota|em_rota|executando|running|ativo/.test(s)) return "em rota";
   return "pendente";
 }
 
@@ -248,6 +251,16 @@ export interface PixCobranca {
 }
 
 /** Mapeia uma linha da tabela `pix_cobrancas` para o formato do app. */
+function positiveIntegerId(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+  if (typeof value !== "string" || !/^\d+$/.test(value.trim())) return null;
+  const parsed = Number(value.trim());
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/** Normaliza a cobrança PIX e mantém somente IDs de rota inteiros e seguros. */
 export function normalizePix(row: Row): PixCobranca {
   return {
     id: numero(row.id),
@@ -259,7 +272,11 @@ export function normalizePix(row: Row): PixCobranca {
     qrCode: texto(row.qr_code),
     criadoEm: texto(row.criado_em),
     pagoEm: texto(row.pago_em),
-    rotaIds: Array.isArray(row.rota_ids) ? row.rota_ids.map(numero) : [],
+    rotaIds: Array.isArray(row.rota_ids)
+      ? row.rota_ids
+          .map(positiveIntegerId)
+          .filter((id): id is number => id !== null)
+      : [],
   };
 }
 

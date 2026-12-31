@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - "fast-log-4/nextapp-ci-after-feature-parity"
+      - "fast-log-4/functional-contract-tests-20261231"
     paths:
       - "nextapp/**"
       - ".github/workflows/fastlog-next-ci.yml"
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   validate:
-    name: TypeScript, lint e build
+    name: TypeScript, testes, lint e build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -40,6 +41,8 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: Functional contract tests
+        run: npm test
       - name: Lint
         run: npm run lint
       - name: Build
