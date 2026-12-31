@@ -5,15 +5,14 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
-import { formatarBRL, type Rota, type Despesa, type ResumoRelatorios } from "@/lib/data";
-import { Info, TrendingUp, TrendingDown, Wallet, Route, CheckCircle2, Clock, Banknote } from "lucide-react";
+import { formatarBRL, type Rota, type ResumoRelatorios } from "@/lib/data";
+import { Info, TrendingUp, Wallet, Route, CheckCircle2, Clock, Banknote } from "lucide-react";
 
 type Filtro = "todas" | "concluída" | "pendente";
 
 export default function RelatorioPage() {
   const [resumo, setResumo] = useState<ResumoRelatorios | null>(null);
   const [rotas, setRotas] = useState<Rota[]>([]);
-  const [despesas, setDespesas] = useState<Despesa[]>([]);
   const [demo, setDemo] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [filtro, setFiltro] = useState<Filtro>("todas");
@@ -28,7 +27,6 @@ export default function RelatorioPage() {
       const json = await resp.json();
       setResumo(json.resumo);
       setRotas(json.rotas || []);
-      setDespesas(json.despesas || []);
       setDemo(!!json.demo);
     } catch {
       setDemo(true);
@@ -38,7 +36,8 @@ export default function RelatorioPage() {
   }
 
   useEffect(() => {
-    carregar();
+    const id = window.setTimeout(() => { void carregar(); }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   const lista = useMemo(() => {
