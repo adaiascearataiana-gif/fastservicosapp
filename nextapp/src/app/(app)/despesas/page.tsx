@@ -66,7 +66,8 @@ export default function DespesasPage() {
   }
 
   useEffect(() => {
-    carregar();
+    const id = window.setTimeout(() => { void carregar(); }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   const total = useMemo(() => despesas.reduce((s, d) => s + d.valor, 0), [despesas]);
