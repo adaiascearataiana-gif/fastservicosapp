@@ -122,3 +122,18 @@ test("normalizePix discards invalid, zero, negative and fractional route identif
   });
   assert.deepEqual(pix.rotaIds, [2, 4]);
 });
+
+test("normalizeCliente filters malformed entries in nested document and photo lists", () => {
+  const cliente = data.normalizeCliente({
+    id: 10,
+    dados: {
+      nome: "Cliente E",
+      documentos: [{ nome: "Contrato", link: "/contrato.pdf" }, null, "inválido", 7],
+      fotos: [{ nome: "Comprovante", url: "/foto.jpg" }, false, {}],
+    },
+  });
+  assert.equal(cliente.documentos.length, 1);
+  assert.equal(cliente.documentos[0].nome, "Contrato");
+  assert.equal(cliente.fotos.length, 2);
+  assert.equal(cliente.fotos[0].nome, "Comprovante");
+});
