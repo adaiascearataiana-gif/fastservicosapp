@@ -146,3 +146,42 @@ test("normalizePix rejects coerced booleans, objects, unsafe and non-integer rou
   });
   assert.deepEqual(pix.rotaIds, [6, 7]);
 });
+
+
+test("normalizeStatus ignores accents and gives completion precedence", () => {
+  assert.equal(data.normalizeStatus("Pendente", "CONCLUIDA"), "concluída");
+  assert.equal(data.normalizeStatus("Em rota", "FINALIZADA"), "concluída");
+  assert.equal(data.normalizeStatus("Pendente", "EM RÓTA"), "em rota");
+});
+
+test("normalizeDadosEmpresa maps company registration and contact fields", () => {
+  const empresa = data.normalizeDadosEmpresa({
+    emp_razaosocial: "FAST Serviços Logística Ltda.",
+    emp_nomefantasia: "FAST Log",
+    emp_cnpj: "00.000.000/0001-00",
+    emp_endereco: "Rua A",
+    emp_numero: "100",
+    emp_bairro: "Centro",
+    emp_cep: "60000-000",
+    emp_cidade: "Fortaleza",
+    emp_uf: "CE",
+    emp_telefone: "8530000000",
+    emp_whatsapp: "85999990000",
+    emp_email: "contato@example.test",
+    emp_logourl: "/logo.png",
+  });
+
+  assert.equal(empresa.razaoSocial, "FAST Serviços Logística Ltda.");
+  assert.equal(empresa.nomeFantasia, "FAST Log");
+  assert.equal(empresa.cnpj, "00.000.000/0001-00");
+  assert.equal(empresa.endereco, "Rua A");
+  assert.equal(empresa.numero, "100");
+  assert.equal(empresa.bairro, "Centro");
+  assert.equal(empresa.cep, "60000-000");
+  assert.equal(empresa.cidade, "Fortaleza");
+  assert.equal(empresa.uf, "CE");
+  assert.equal(empresa.telefone, "8530000000");
+  assert.equal(empresa.whatsapp, "85999990000");
+  assert.equal(empresa.email, "contato@example.test");
+  assert.equal(empresa.logoUrl, "/logo.png");
+});
