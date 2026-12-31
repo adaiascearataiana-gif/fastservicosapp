@@ -137,3 +137,12 @@ test("normalizeCliente filters malformed entries in nested document and photo li
   assert.equal(cliente.fotos.length, 2);
   assert.equal(cliente.fotos[0].nome, "Comprovante");
 });
+
+
+test("normalizePix rejects coerced booleans, objects, unsafe and non-integer route IDs", () => {
+  const pix = data.normalizePix({
+    id: 10,
+    rota_ids: [true, false, {}, null, "5.2", "1e2", " 6 ", Number.MAX_SAFE_INTEGER + 1, 7],
+  });
+  assert.deepEqual(pix.rotaIds, [6, 7]);
+});
