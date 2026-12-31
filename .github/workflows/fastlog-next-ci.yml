@@ -6,6 +6,7 @@ on:
     branches:
       - "fast-log-4/nextapp-ci-after-feature-parity"
       - "fast-log-4/functional-contract-tests-20261231"
+      - "fast-log-4-finite-number-normalization-20261231"
     paths:
       - "nextapp/**"
       - ".github/workflows/fastlog-next-ci.yml"

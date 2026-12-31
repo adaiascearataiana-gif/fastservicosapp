@@ -19,7 +19,10 @@ function texto(value: unknown, fallback = ""): string {
 }
 
 function numero(value: unknown): number {
-  return Number(value) || 0;
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (typeof value !== "string" || value.trim() === "") return 0;
+  const parsed = Number(value.trim());
+  return Number.isFinite(parsed) ? parsed : 0;
 }
 
 export type StatusRota = "em rota" | "pendente" | "concluída";

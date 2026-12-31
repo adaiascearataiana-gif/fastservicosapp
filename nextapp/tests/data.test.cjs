@@ -185,3 +185,28 @@ test("normalizeDadosEmpresa maps company registration and contact fields", () =>
   assert.equal(empresa.email, "contato@example.test");
   assert.equal(empresa.logoUrl, "/logo.png");
 });
+
+
+test("numeric normalizers reject non-finite and coerced non-numeric values", () => {
+  const rota = data.normalizeRota({
+    id: true,
+    valor: "Infinity",
+    status: "Recebido",
+    statusexecucao: "CONCLUÍDA",
+  });
+  assert.equal(rota.id, 0);
+  assert.equal(rota.valor, 0);
+
+  const rastreamento = data.normalizeRastreamento({
+    motorista_id: {},
+    lat: "NaN",
+    lng: "-Infinity",
+    precisao: true,
+    velocidade: "  ",
+  });
+  assert.equal(rastreamento.motoristaId, 0);
+  assert.equal(rastreamento.lat, 0);
+  assert.equal(rastreamento.lng, 0);
+  assert.equal(rastreamento.precisao, 0);
+  assert.equal(rastreamento.velocidade, 0);
+});
