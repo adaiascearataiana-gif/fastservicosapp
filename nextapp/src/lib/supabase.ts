@@ -200,15 +200,15 @@ export async function supabaseInsert(
     const corpoErro = await resp.text().catch(() => "");
     throw new Error(`Supabase POST ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
-  const linhas = (await resp.json()) as any[];
+  const linhas = (await resp.json()) as Record<string, unknown>[];
   return linhas[0] ?? linha;
 }
 
 export async function supabaseUpdate(
   table: string,
   id: number,
-  linha: Record<string, any>,
-): Promise<any> {
+  linha: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   const url = `${BASE}/${table}?id=eq.${id}`;
   const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
@@ -259,7 +259,7 @@ export type Despesa = {
 
 export type Cliente = { id: number | string; nome: string; telefone: string };
 
-async function get<T>(token: string, caminho: string, extra?: Record<string, string>) {
+async function get(token: string, caminho: string, extra?: Record<string, string>) {
   const r = await fetch(`${BASE}/${caminho}`, {
     headers: headers(token, extra),
     cache: "no-store",
