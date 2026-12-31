@@ -83,7 +83,7 @@ test("normalizePix converts route identifiers and preserves payment status", () 
   });
   assert.equal(pix.id, 8);
   assert.equal(pix.mpStatus, "pending");
-  assert.deepEqual(pix.rotaIds, [3, 4, 0]);
+  assert.deepEqual(pix.rotaIds, [3, 4]);
 });
 
 test("normalizeRastreamento and normalizeDestino map tracking and destination fields", () => {
@@ -113,4 +113,12 @@ test("normalizers tolerate malformed nested collections without throwing", () =>
 
 test("formatarBRL uses Brazilian currency formatting", () => {
   assert.equal(data.formatarBRL(1234.5), "R$ 1.234,50");
+});
+
+test("normalizePix discards invalid, zero, negative and fractional route identifiers", () => {
+  const pix = data.normalizePix({
+    id: 9,
+    rota_ids: ["2", "invalid", 0, -1, 3.5, "4"],
+  });
+  assert.deepEqual(pix.rotaIds, [2, 4]);
 });
