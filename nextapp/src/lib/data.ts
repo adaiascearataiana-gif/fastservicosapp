@@ -1,5 +1,27 @@
 // Tipos e normalização dos dados do Supabase para o formato de exibição do app.
 
+type Row = Record<string, unknown>;
+
+function isRow(value: unknown): value is Row {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asRow(value: unknown): Row {
+  return isRow(value) ? value : {};
+}
+
+function asRows(value: unknown): Row[] {
+  return Array.isArray(value) ? value.filter(isRow) : [];
+}
+
+function texto(value: unknown, fallback = ""): string {
+  return value ? String(value) : fallback;
+}
+
+function numero(value: unknown): number {
+  return Number(value) || 0;
+}
+
 export type StatusRota = "em rota" | "pendente" | "concluída";
 
 /** Normaliza o status/statusexecucao bruto do Supabase para uma das 3 categorias. */
@@ -10,9 +32,6 @@ export function normalizeStatus(status: string, statusExecucao: string): StatusR
   return "pendente";
 }
 
-// ============================================================
-// Rotas
-// ============================================================
 export interface Rota {
   id: number;
   cliente: string;
@@ -27,24 +46,23 @@ export interface Rota {
 }
 
 /** Mapeia uma linha bruta da tabela `rotas` para o formato do app. */
-export function normalizeRota(row: any): Rota {
+export function normalizeRota(row: Row): Rota {
+  const status = texto(row.status);
+  const statusExecucao = texto(row.statusexecucao);
   return {
-    id: Number(row.id) || 0,
-    cliente: row.cliente || "—",
-    origem: row.origem || "—",
-    destino: row.destino || "—",
-    data: row.data || "",
-    status: normalizeStatus(row.status || "", row.statusexecucao || ""),
-    statusBruto: row.status || "",
-    statusExecucaoBruto: row.statusexecucao || "",
-    pagamento: row.pagamento || "—",
-    valor: Number(row.valor) || 0,
+    id: numero(row.id),
+    cliente: texto(row.cliente, "—"),
+    origem: texto(row.origem, "—"),
+    destino: texto(row.destino, "—"),
+    data: texto(row.data),
+    status: normalizeStatus(status, statusExecucao),
+    statusBruto: status,
+    statusExecucaoBruto: statusExecucao,
+    pagamento: texto(row.pagamento, "—"),
+    valor: numero(row.valor),
   };
 }
 
-// ============================================================
-// Clientes (com documentos/fotos do jsonb `dados`)
-// ============================================================
 export interface Cliente {
   id: number;
   nome: string;
@@ -65,41 +83,38 @@ export interface Cliente {
 }
 
 /** Mapeia uma linha da tabela `clientes` (coluna JSON `dados`) para o app. */
-export function normalizeCliente(row: any): Cliente {
-  const dados = row.dados || {};
-  const documentos = Array.isArray(dados.documentos) ? dados.documentos : [];
-  const fotos = Array.isArray(dados.fotos) ? dados.fotos : [];
+export function normalizeCliente(row: Row): Cliente {
+  const dados = asRow(row.dados);
+  const documentos = asRows(dados.documentos);
+  const fotos = asRows(dados.fotos);
   return {
-    id: Number(row.id) || 0,
-    nome: dados.nome || row.nome || "—",
-    apelido: dados.apelido || "",
-    documento: dados.doc || dados.cpf || dados.cnpj || "",
-    tipoPessoa: dados.tipoPessoa || "PF",
-    email: dados.email || "",
-    telefone: dados.telefone || row.telefone || "",
-    whatsapp: dados.whatsapp || "",
-    endereco: dados.endereco || "",
-    obs: dados.obs || "",
-    responsavel: dados.responsavel || "",
-    codigoCliente: dados.codigoCliente || "",
-    dadosCadastro: dados.dataCadastro || row.updated_at || "",
-    pagamento: dados.pagamento || "",
-    documentos: documentos.map((d: any) => ({
-      nome: d.nome || "documento",
-      url: d.url || d.link || "",
-      data: d.data || d.dataCriacao || "",
+    id: numero(row.id),
+    nome: texto(dados.nome || row.nome, "—"),
+    apelido: texto(dados.apelido),
+    documento: texto(dados.doc || dados.cpf || dados.cnpj),
+    tipoPessoa: texto(dados.tipoPessoa, "PF"),
+    email: texto(dados.email),
+    telefone: texto(dados.telefone || row.telefone),
+    whatsapp: texto(dados.whatsapp),
+    endereco: texto(dados.endereco),
+    obs: texto(dados.obs),
+    responsavel: texto(dados.responsavel),
+    codigoCliente: texto(dados.codigoCliente),
+    dadosCadastro: texto(dados.dataCadastro || row.updated_at),
+    pagamento: texto(dados.pagamento),
+    documentos: documentos.map((d) => ({
+      nome: texto(d.nome, "documento"),
+      url: texto(d.url || d.link),
+      data: texto(d.data || d.dataCriacao),
     })),
-    fotos: fotos.map((f: any) => ({
-      nome: f.nome || "foto",
-      url: f.url || f.link || "",
-      data: f.data || f.dataCriacao || "",
+    fotos: fotos.map((f) => ({
+      nome: texto(f.nome, "foto"),
+      url: texto(f.url || f.link),
+      data: texto(f.data || f.dataCriacao),
     })),
   };
 }
 
-// ============================================================
-// Motoristas (dados dentro do jsonb `dados`)
-// ============================================================
 export interface Motorista {
   id: number;
   nome: string;
@@ -118,41 +133,38 @@ export interface Motorista {
   fotos: { nome: string; url: string; data: string }[];
 }
 
-/** Mapeia uma linha da tabela `motoristas` (coluna JSON `dados`) para o app. */
-export function normalizeMotorista(row: any): Motorista {
-  const dados = row.dados || {};
-  const documentos = Array.isArray(dados.documentos) ? dados.documentos : [];
-  const fotos = Array.isArray(dados.fotos) ? dados.fotos : [];
+/** Mapeia uma linha da tabela `motoristas` (dados dentro do JSON `dados`) para o app. */
+export function normalizeMotorista(row: Row): Motorista {
+  const dados = asRow(row.dados);
+  const documentos = asRows(dados.documentos);
+  const fotos = asRows(dados.fotos);
   return {
-    id: Number(row.id) || 0,
-    nome: dados.nome || row.nome || "—",
-    apelido: dados.apelido || "",
-    telefone: dados.telefone || row.telefone || "",
-    whatsapp: dados.whatsapp || "",
-    email: dados.email || "",
-    documento: dados.doc || dados.cpf || dados.cnpj || "",
-    endereco: dados.endereco || "",
-    obs: dados.obs || "",
-    placa: dados.placa || "",
-    modelo: dados.modelo || dados.veiculo || "",
+    id: numero(row.id),
+    nome: texto(dados.nome || row.nome, "—"),
+    apelido: texto(dados.apelido),
+    telefone: texto(dados.telefone || row.telefone),
+    whatsapp: texto(dados.whatsapp),
+    email: texto(dados.email),
+    documento: texto(dados.doc || dados.cpf || dados.cnpj),
+    endereco: texto(dados.endereco),
+    obs: texto(dados.obs),
+    placa: texto(dados.placa),
+    modelo: texto(dados.modelo || dados.veiculo),
     ativo: dados.ativo !== false,
-    dadosCadastro: dados.dataCadastro || row.updated_at || "",
-    documentos: documentos.map((d: any) => ({
-      nome: d.nome || "documento",
-      url: d.url || d.link || "",
-      data: d.data || d.dataCriacao || "",
+    dadosCadastro: texto(dados.dataCadastro || row.updated_at),
+    documentos: documentos.map((d) => ({
+      nome: texto(d.nome, "documento"),
+      url: texto(d.url || d.link),
+      data: texto(d.data || d.dataCriacao),
     })),
-    fotos: fotos.map((f: any) => ({
-      nome: f.nome || "foto",
-      url: f.url || f.link || "",
-      data: f.data || f.dataCriacao || "",
+    fotos: fotos.map((f) => ({
+      nome: texto(f.nome, "foto"),
+      url: texto(f.url || f.link),
+      data: texto(f.data || f.dataCriacao),
     })),
   };
 }
 
-// ============================================================
-// Despesas (com documentos, forma de pagamento, etc.)
-// ============================================================
 export interface Despesa {
   id: number;
   descricao: string;
@@ -166,28 +178,25 @@ export interface Despesa {
 }
 
 /** Mapeia uma linha bruta da tabela `despesas` para o formato do app. */
-export function normalizeDespesa(row: any): Despesa {
-  const documentos = Array.isArray(row.documentos) ? row.documentos : [];
+export function normalizeDespesa(row: Row): Despesa {
+  const documentos = asRows(row.documentos);
   return {
-    id: Number(row.id) || 0,
-    descricao: row.descricao || "—",
-    local: row.local || "",
-    categoria: row.categoria || "Geral",
-    data: row.data || "",
-    valor: Number(row.valor) || 0,
-    formaPgto: row.forma_pgto || row.formaPgto || "—",
-    nomeCartao: row.nome_cartao || row.nomeCartao || "",
-    documentos: documentos.map((d: any) => ({
-      nome: d.nome || "documento",
-      url: d.url || d.link || "",
-      data: d.data || d.dataCriacao || "",
+    id: numero(row.id),
+    descricao: texto(row.descricao, "—"),
+    local: texto(row.local),
+    categoria: texto(row.categoria, "Geral"),
+    data: texto(row.data),
+    valor: numero(row.valor),
+    formaPgto: texto(row.forma_pgto || row.formaPgto, "—"),
+    nomeCartao: texto(row.nome_cartao || row.nomeCartao),
+    documentos: documentos.map((d) => ({
+      nome: texto(d.nome, "documento"),
+      url: texto(d.url || d.link),
+      data: texto(d.data || d.dataCriacao),
     })),
   };
 }
 
-// ============================================================
-// Recibos / PIX (pagamentos_clientes + pix_cobrancas)
-// ============================================================
 export interface Recibo {
   id: number;
   clienteNome: string;
@@ -203,24 +212,24 @@ export interface Recibo {
 }
 
 /** Mapeia uma linha da tabela `pagamentos_clientes` para o formato do app. */
-export function normalizeRecibo(row: any): Recibo {
-  const rotas = Array.isArray(row.rotas) ? row.rotas : [];
-  const recibo = row.recibo || {};
+export function normalizeRecibo(row: Row): Recibo {
+  const rotas = asRows(row.rotas);
+  const recibo = asRow(row.recibo);
   return {
-    id: Number(row.id) || 0,
-    clienteNome: row.cliente_nome || "—",
-    clienteEmail: row.cliente_email || "",
-    valor: Number(row.valor) || 0,
-    status: row.status || "—",
-    txid: row.txid || "",
-    comprovante: row.comprovante || "",
-    numero: row.recibo_numero || recibo.numero || "—",
-    criadoEm: row.criado_em || "",
-    confirmadoEm: row.confirmado_em || "",
-    rotas: rotas.map((r: any) => ({
-      id: Number(r.id) || 0,
-      cliente: r.cliente || "—",
-      valor: Number(r.valor) || 0,
+    id: numero(row.id),
+    clienteNome: texto(row.cliente_nome, "—"),
+    clienteEmail: texto(row.cliente_email),
+    valor: numero(row.valor),
+    status: texto(row.status, "—"),
+    txid: texto(row.txid),
+    comprovante: texto(row.comprovante),
+    numero: texto(row.recibo_numero || recibo.numero, "—"),
+    criadoEm: texto(row.criado_em),
+    confirmadoEm: texto(row.confirmado_em),
+    rotas: rotas.map((r) => ({
+      id: numero(r.id),
+      cliente: texto(r.cliente, "—"),
+      valor: numero(r.valor),
     })),
   };
 }
@@ -239,24 +248,21 @@ export interface PixCobranca {
 }
 
 /** Mapeia uma linha da tabela `pix_cobrancas` para o formato do app. */
-export function normalizePix(row: any): PixCobranca {
+export function normalizePix(row: Row): PixCobranca {
   return {
-    id: Number(row.id) || 0,
-    cliente: row.cliente || "—",
-    email: row.email || "",
-    valor: Number(row.valor) || 0,
-    status: row.status || "—",
-    mpStatus: row.mp_status || "",
-    qrCode: row.qr_code || "",
-    criadoEm: row.criado_em || "",
-    pagoEm: row.pago_em || "",
-    rotaIds: Array.isArray(row.rota_ids) ? row.rota_ids.map(Number) : [],
+    id: numero(row.id),
+    cliente: texto(row.cliente, "—"),
+    email: texto(row.email),
+    valor: numero(row.valor),
+    status: texto(row.status, "—"),
+    mpStatus: texto(row.mp_status),
+    qrCode: texto(row.qr_code),
+    criadoEm: texto(row.criado_em),
+    pagoEm: texto(row.pago_em),
+    rotaIds: Array.isArray(row.rota_ids) ? row.rota_ids.map(numero) : [],
   };
 }
 
-// ============================================================
-// Rastreamento
-// ============================================================
 export interface Rastreamento {
   motoristaId: number;
   motoristaNome: string;
@@ -268,21 +274,18 @@ export interface Rastreamento {
 }
 
 /** Mapeia uma linha da tabela `rastreamento` para o formato do app. */
-export function normalizeRastreamento(row: any): Rastreamento {
+export function normalizeRastreamento(row: Row): Rastreamento {
   return {
-    motoristaId: Number(row.motorista_id) || 0,
-    motoristaNome: row.motorista_nome || "—",
-    lat: Number(row.lat) || 0,
-    lng: Number(row.lng) || 0,
-    precisao: Number(row.precisao) || 0,
-    velocidade: Number(row.velocidade) || 0,
-    atualizadoEm: row.updated_at || "",
+    motoristaId: numero(row.motorista_id),
+    motoristaNome: texto(row.motorista_nome, "—"),
+    lat: numero(row.lat),
+    lng: numero(row.lng),
+    precisao: numero(row.precisao),
+    velocidade: numero(row.velocidade),
+    atualizadoEm: texto(row.updated_at),
   };
 }
 
-// ============================================================
-// Dados da empresa (configurações)
-// ============================================================
 export interface DadosEmpresa {
   razaoSocial: string;
   nomeFantasia: string;
@@ -305,32 +308,29 @@ export interface DadosEmpresa {
 }
 
 /** Mapeia a linha da tabela `dados_empresa` para o formato do app. */
-export function normalizeDadosEmpresa(row: any): DadosEmpresa {
+export function normalizeDadosEmpresa(row: Row): DadosEmpresa {
   return {
-    razaoSocial: row.emp_razaosocial || "",
-    nomeFantasia: row.emp_nomefantasia || "",
-    cnpj: row.emp_cnpj || "",
-    inscricaoEstadual: row.emp_inscricaoest || "",
-    inscricaoMunicipal: row.emp_inscricaomun || "",
-    endereco: row.emp_endereco || "",
-    numero: row.emp_numero || "",
-    complemento: row.emp_complemento || "",
-    bairro: row.emp_bairro || "",
-    cep: row.emp_cep || "",
-    cidade: row.emp_cidade || "",
-    uf: row.emp_uf || "",
-    telefone: row.emp_telefone || "",
-    whatsapp: row.emp_whatsapp || "",
-    email: row.emp_email || "",
-    responsavel: row.emp_responsavel || "",
-    capitalSocial: row.emp_capitalsocial || "",
-    logoUrl: row.emp_logourl || "",
+    razaoSocial: texto(row.emp_razaosocial),
+    nomeFantasia: texto(row.emp_nomefantasia),
+    cnpj: texto(row.emp_cnpj),
+    inscricaoEstadual: texto(row.emp_inscricaoest),
+    inscricaoMunicipal: texto(row.emp_inscricaomun),
+    endereco: texto(row.emp_endereco),
+    numero: texto(row.emp_numero),
+    complemento: texto(row.emp_complemento),
+    bairro: texto(row.emp_bairro),
+    cep: texto(row.emp_cep),
+    cidade: texto(row.emp_cidade),
+    uf: texto(row.emp_uf),
+    telefone: texto(row.emp_telefone),
+    whatsapp: texto(row.emp_whatsapp),
+    email: texto(row.emp_email),
+    responsavel: texto(row.emp_responsavel),
+    capitalSocial: texto(row.emp_capitalsocial),
+    logoUrl: texto(row.emp_logourl),
   };
 }
 
-// ============================================================
-// Destinos (pontos de entrega)
-// ============================================================
 export interface Destino {
   id: number;
   nome: string;
@@ -343,22 +343,19 @@ export interface Destino {
 }
 
 /** Mapeia uma linha da tabela `destinos` para o formato do app. */
-export function normalizeDestino(row: any): Destino {
+export function normalizeDestino(row: Row): Destino {
   return {
-    id: Number(row.id) || 0,
-    nome: row.nome || "—",
-    destino: row.destino || "",
-    endereco: row.endereco || "",
-    bairro: row.bairro || "",
-    telefone: row.telefone || "",
-    local: row.local || "",
-    ultimaUso: row.ultima_uso || "",
+    id: numero(row.id),
+    nome: texto(row.nome, "—"),
+    destino: texto(row.destino),
+    endereco: texto(row.endereco),
+    bairro: texto(row.bairro),
+    telefone: texto(row.telefone),
+    local: texto(row.local),
+    ultimaUso: texto(row.ultima_uso),
   };
 }
 
-// ============================================================
-// Relatórios
-// ============================================================
 export interface ResumoRelatorios {
   total: number;
   concluidas: number;
@@ -389,10 +386,6 @@ export function resumoRelatorios(rotas: Rota[], despesas: Despesa[]): ResumoRela
     lucro: valorRecebido - despesasTotal,
   };
 }
-
-// ============================================================
-// Util
-// ============================================================
 
 /** Formata valor numérico para a moeda brasileira. */
 export function formatarBRL(v: number): string {

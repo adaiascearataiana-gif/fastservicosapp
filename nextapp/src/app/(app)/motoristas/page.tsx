@@ -15,7 +15,6 @@ import {
   Info,
   X,
   Save,
-  MapPin,
   Car,
   Navigation,
 } from "lucide-react";
@@ -43,7 +42,8 @@ export default function MotoristasPage() {
   }
 
   useEffect(() => {
-    carregar();
+    const id = window.setTimeout(() => { void carregar(); }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   const filtrados = useMemo(() => {
@@ -188,7 +188,7 @@ function ModalMotorista({
 }: {
   motorista: Motorista | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Record<string, unknown>) => void;
 }) {
   const [form, setForm] = useState({
     id: motorista?.id ?? 0,

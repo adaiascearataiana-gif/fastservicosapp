@@ -4,19 +4,33 @@ import { useEffect, useRef, useState } from "react";
 import { MapPin, Navigation, Globe, X, Check, Compass } from "lucide-react";
 
 type Ponto = { lat: number; lng: number; nome?: string };
-
-type Opcoes = {
-  mapaFast: boolean;
-  google: boolean;
-  waze: boolean;
+type Opcoes = { mapaFast: boolean; google: boolean; waze: boolean };
+type Coordenada = [number, number];
+type LeafletMap = {
+  setView: (center: Coordenada, zoom: number) => LeafletMap;
+  invalidateSize: () => void;
+  fitBounds: (bounds: Coordenada[], options: { padding: Coordenada }) => void;
 };
+type LeafletLayer = { addTo: (map: LeafletMap) => LeafletLayer; bindPopup: (text: string) => LeafletLayer };
+type LeafletNamespace = {
+  map: (element: HTMLElement, options: { zoomControl: boolean }) => LeafletMap;
+  tileLayer: (url: string, options: { maxZoom: number; attribution: string }) => LeafletLayer;
+  marker: (point: Coordenada, options: { title: string }) => LeafletLayer;
+  polyline: (points: Coordenada[], options: Record<string, string | number>) => LeafletLayer;
+  Routing?: {
+    control?: unknown;
+    default?: {
+      route: (
+        points: Array<{ latLng: Coordenada }>,
+        callback: (result: { routes?: Array<{ coordinates: Coordenada[] }> }) => void,
+      ) => void;
+    };
+  };
+};
+type WindowWithLeaflet = Window & { L?: LeafletNamespace };
 
 const STORAGE_KEY = "fast_nav_padrao_v1";
 
-/**
- * Navegador — escolhe entre Mapa FAST (Leaflet + OSRM), Google Maps e Waze.
- * Reproduz a lógica de navegacao-fast.js (com "usar sempre" via localStorage).
- */
 export function Navegador({
   destino,
   origem,
@@ -28,111 +42,137 @@ export function Navegador({
 }) {
   const [aberto, setAberto] = useState(false);
   const [padrao, setPadrao] = useState<Opcoes>({ mapaFast: true, google: false, waze: false });
+  const [mapaVisivel, setMapaVisivel] = useState(false);
   const mapaRef = useRef<HTMLDivElement>(null);
-  const mapaLeaflet = useRef<any>(null);
+  const mapaLeaflet = useRef<LeafletMap | null>(null);
 
   useEffect(() => {
+    const id = window.setTimeout(() => {
     try {
       const salvo = localStorage.getItem(STORAGE_KEY);
-      if (salvo) setPadrao(JSON.parse(salvo));
-    } catch {}
+      if (salvo) {
+        const parsed: unknown = JSON.parse(salvo);
+        if (
+          typeof parsed === "object" &&
+          parsed !== null &&
+          "mapaFast" in parsed &&
+          "google" in parsed &&
+          "waze" in parsed
+        ) {
+          setPadrao(parsed as Opcoes);
+        }
+      }
+    } catch {
+      // Preferências inválidas não impedem a navegação.
+    }
+    }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   function salvarPadrao(p: Opcoes) {
     setPadrao(p);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-    } catch {}
+    } catch {
+      // A navegação continua disponível sem persistência local.
+    }
   }
 
-  function openMapaFast() {
-    setAberto(false);
-    if (mapaLeaflet.current || !mapaRef.current) return;
-    iniciarLeaflet();
-  }
-
-  function iniciarLeaflet() {
-    const L = (window as any).L;
-    if (!L || !mapaRef.current) return;
+  function iniciarLeaflet(pontoDestino: Ponto) {
+    const leaflet = (window as WindowWithLeaflet).L;
+    if (!leaflet || !mapaRef.current || mapaLeaflet.current) return;
     const start = origem ?? { lat: -3.73, lng: -38.54 };
-    const mapa = L.map(mapaRef.current, { zoomControl: true }).setView([destino.lat, destino.lng], 15);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    const mapa = leaflet.map(mapaRef.current, { zoomControl: true }).setView(
+      [pontoDestino.lat, pontoDestino.lng],
+      15,
+    );
+    leaflet.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: "© OpenStreetMap",
     }).addTo(mapa);
 
-    L.marker([start.lat, start.lng], { title: "Origem" }).addTo(mapa).bindPopup("Origem");
-    L.marker([destino.lat, destino.lng], { title: "Destino" })
+    leaflet.marker([start.lat, start.lng], { title: "Origem" }).addTo(mapa).bindPopup("Origem");
+    leaflet
+      .marker([pontoDestino.lat, pontoDestino.lng], { title: "Destino" })
       .addTo(mapa)
-      .bindPopup(destino.nome ?? "Destino");
+      .bindPopup(pontoDestino.nome ?? "Destino");
 
-    if ((window as any).L.Routing) {
-      (window as any).L.Routing.default.route(
+    const routing = leaflet.Routing?.default;
+    if (routing) {
+      routing.route(
         [
           { latLng: [start.lat, start.lng] },
-          { latLng: [destino.lat, destino.lng] },
+          { latLng: [pontoDestino.lat, pontoDestino.lng] },
         ],
-        (res: any) => {
-          if (res && res.routes && res.routes[0]) {
-            const coords = res.routes[0].coordinates.map((c: any) => [c[1], c[0]]);
-            L.polyline(coords, { color: "#2563eb", weight: 5, opacity: 0.7 }).addTo(mapa);
+        (result) => {
+          const coordinates = result.routes?.[0]?.coordinates;
+          if (coordinates) {
+            const coords = coordinates.map(([lat, lng]) => [lng, lat] as Coordenada);
+            leaflet.polyline(coords, { color: "#2563eb", weight: 5, opacity: 0.7 }).addTo(mapa);
             mapa.fitBounds(coords, { padding: [40, 40] });
           }
         },
       );
     } else {
-      // Fallback: linha reta entre origem e destino.
-      L.polyline([
-        [start.lat, start.lng],
-        [destino.lat, destino.lng],
-      ], { color: "#2563eb", weight: 4, dashArray: "8 8" }).addTo(mapa);
+      leaflet.polyline(
+        [
+          [start.lat, start.lng],
+          [pontoDestino.lat, pontoDestino.lng],
+        ],
+        { color: "#2563eb", weight: 4, dashArray: "8 8" },
+      ).addTo(mapa);
     }
 
     mapaLeaflet.current = mapa;
-    setTimeout(() => mapa.invalidateSize(), 100);
+    setMapaVisivel(true);
+    window.setTimeout(() => mapa.invalidateSize(), 100);
   }
 
-  // Garante o Leaflet carregado antes de abrir.
   async function ensureLeaflet(): Promise<void> {
-    if ((window as any).L) return;
-    await new Promise<void>((resolve, rejeita) => {
-      const s = document.createElement("script");
-      s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-      s.onload = () => resolve();
-      s.onerror = () => rejeita(new Error("Leaflet"));
-      document.head.appendChild(s);
+    if ((window as WindowWithLeaflet).L) return;
+    await new Promise<void>((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error("Leaflet"));
+      document.head.appendChild(script);
     });
-    if (!(window as any).L.Routing) {
-      await new Promise<void>((resolve, rejeita) => {
-        const s = document.createElement("script");
-        s.src = "https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js";
-        s.onload = () => resolve();
-        s.onerror = () => resolve(); // não fatal
-        document.head.appendChild(s);
+    if (!(window as WindowWithLeaflet).L?.Routing) {
+      await new Promise<void>((resolve) => {
+        const script = document.createElement("script");
+        script.src = "https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js";
+        script.onload = () => resolve();
+        script.onerror = () => resolve();
+        document.head.appendChild(script);
       });
     }
   }
 
   async function openMapaFastAsync() {
     setAberto(false);
+    let pontoDestino = destino;
     try {
-      if (endereco && (!destino.lat || !destino.lng)) {
-        // Geocodificação Nominatim (no navegador do usuário).
-        const r = await fetch(
+      if (endereco && (!pontoDestino.lat || !pontoDestino.lng)) {
+        const response = await fetch(
           `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(endereco)}`,
         );
-        const dados = await r.json();
-        if (dados && dados[0]) {
-          destino.lat = Number(dados[0].lat);
-          destino.lng = Number(dados[0].lon);
+        const dados: unknown = await response.json();
+        if (Array.isArray(dados) && dados[0] && typeof dados[0] === "object") {
+          const primeiro = dados[0] as { lat?: string; lon?: string };
+          const lat = Number(primeiro.lat);
+          const lng = Number(primeiro.lon);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            pontoDestino = { ...destino, lat, lng };
+          }
         }
       }
       await ensureLeaflet();
-      iniciarLeaflet();
+      iniciarLeaflet(pontoDestino);
     } catch {
       window.open(
-        `https://www.openstreetmap.org/?mlat=${destino.lat}&mlon=${destino.lng}#map=17/${destino.lat}/${destino.lng}`,
+        `https://www.openstreetmap.org/?mlat=${pontoDestino.lat}&mlon=${pontoDestino.lng}#map=17/${pontoDestino.lat}/${pontoDestino.lng}`,
         "_blank",
+        "noopener,noreferrer",
       );
     }
   }
@@ -215,7 +255,7 @@ export function Navegador({
       <div
         ref={mapaRef}
         className={`overflow-hidden rounded-xl border border-neutral-200 transition-all ${
-          mapaLeaflet.current ? "mt-3 h-72 w-full" : "mt-0 h-0 w-0 border-0"
+          mapaVisivel ? "mt-3 h-72 w-full" : "mt-0 h-0 w-0 border-0"
         }`}
       />
     </div>

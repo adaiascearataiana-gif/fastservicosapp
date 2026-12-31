@@ -16,8 +16,26 @@ import {
   Save,
   Mic,
   MicOff,
-  FileText,
 } from "lucide-react";
+
+type SpeechRecognitionResultEvent = {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+};
+type SpeechRecognitionLike = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: SpeechRecognitionResultEvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+type WindowWithSpeechRecognition = Window & {
+  SpeechRecognition?: SpeechRecognitionConstructor;
+  webkitSpeechRecognition?: SpeechRecognitionConstructor;
+};
 
 const CATEGORIA_TOM: Record<string, "neutral" | "info" | "brand" | "accent"> = {
   Operacional: "neutral",
@@ -48,7 +66,8 @@ export default function DespesasPage() {
   }
 
   useEffect(() => {
-    carregar();
+    const id = window.setTimeout(() => { void carregar(); }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   const total = useMemo(() => despesas.reduce((s, d) => s + d.valor, 0), [despesas]);
@@ -204,7 +223,7 @@ function ModalDespesa({
 }: {
   despesa: Despesa | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Record<string, unknown>) => void;
 }) {
   const [form, setForm] = useState({
     id: despesa?.id ?? 0,
@@ -218,16 +237,15 @@ function ModalDespesa({
   });
   const [vocal, setVocal] = useState(false);
   const [rec, setRec] = useState(false);
-  const reconhecimentoRef = useRef<any>(null);
+  const reconhecimentoRef = useRef<SpeechRecognitionLike | null>(null);
 
   function alterar(campo: string, valor: string | number) {
     setForm((f) => ({ ...f, [campo]: valor }));
   }
 
   function toggleVocal() {
-    const SR =
-      typeof window !== "undefined" &&
-      ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+    const speechWindow = window as WindowWithSpeechRecognition;
+    const SR = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
     if (!SR) {
       alert("Seu navegador não suporta entrada por voz.");
       return;
@@ -241,7 +259,7 @@ function ModalDespesa({
     re.lang = "pt-BR";
     re.continuous = false;
     re.interimResults = false;
-    re.onresult = (e: any) => {
+    re.onresult = (e: SpeechRecognitionResultEvent) => {
       const texto = e.results[0][0].transcript;
       setForm((f) => ({ ...f, descricao: f.descricao ? `${f.descricao} ${texto}` : texto }));
     };

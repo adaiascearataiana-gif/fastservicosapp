@@ -6,7 +6,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { type Cliente, type Motorista, type Despesa } from "@/lib/data";
-import { Download, FileText, ImageIcon, FolderDown, Search } from "lucide-react";
+import { Download, FileText, ImageIcon, FolderDown } from "lucide-react";
 
 type Item = {
   id: string;

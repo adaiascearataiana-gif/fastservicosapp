@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Botao } from "@/components/ui/Botao";
 import { Input } from "@/components/ui/Input";
-import { formatarBRL, type Cliente } from "@/lib/data";
+import { type Cliente } from "@/lib/data";
 import {
   Plus,
   Users,
@@ -46,7 +46,8 @@ export default function ClientesPage() {
   }
 
   useEffect(() => {
-    carregar();
+    const id = window.setTimeout(() => { void carregar(); }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   const filtrados = useMemo(() => {
@@ -231,7 +232,7 @@ function ModalCliente({
 }: {
   cliente: Cliente | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Record<string, unknown>) => void;
 }) {
   const [form, setForm] = useState({
     nome: cliente?.nome ?? "",

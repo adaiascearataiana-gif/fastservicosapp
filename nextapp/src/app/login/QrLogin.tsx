@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type Estado = "carregando" | "aguardando" | "expirado" | "indisponivel" | "erro";
 
@@ -8,6 +9,7 @@ export default function QrLogin() {
   const [svg, setSvg] = useState("");
   const [estado, setEstado] = useState<Estado>("carregando");
   const tempo = useRef<ReturnType<typeof setInterval> | null>(null);
+  const router = useRouter();
 
   const parar = () => {
     if (tempo.current) clearInterval(tempo.current);
@@ -30,7 +32,7 @@ export default function QrLogin() {
           const { estado: s } = (await e.json()) as { estado: string };
           if (s === "ok") {
             parar();
-            window.location.href = "/relatorio";
+            router.push("/relatorio");
           } else if (s !== "aguardando") {
             parar();
             setEstado("expirado");
@@ -42,11 +44,16 @@ export default function QrLogin() {
     } catch {
       setEstado("erro");
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
-    gerar();
-    return parar;
+    const agendamento = window.setTimeout(() => {
+      void gerar();
+    }, 0);
+    return () => {
+      window.clearTimeout(agendamento);
+      parar();
+    };
   }, [gerar]);
 
   if (estado === "indisponivel") return null;
