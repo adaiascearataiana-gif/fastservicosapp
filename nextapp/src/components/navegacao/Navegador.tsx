@@ -47,6 +47,7 @@ export function Navegador({
   const mapaLeaflet = useRef<LeafletMap | null>(null);
 
   useEffect(() => {
+    const id = window.setTimeout(() => {
     try {
       const salvo = localStorage.getItem(STORAGE_KEY);
       if (salvo) {
@@ -64,6 +65,8 @@ export function Navegador({
     } catch {
       // Preferências inválidas não impedem a navegação.
     }
+    }, 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   function salvarPadrao(p: Opcoes) {
