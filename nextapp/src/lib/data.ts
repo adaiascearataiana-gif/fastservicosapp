@@ -26,9 +26,12 @@ export type StatusRota = "em rota" | "pendente" | "concluída";
 
 /** Normaliza o status/statusexecucao bruto do Supabase para uma das 3 categorias. */
 export function normalizeStatus(status: string, statusExecucao: string): StatusRota {
-  const s = `${status || ""} ${statusExecucao || ""}`.toLowerCase();
-  if (/conclui|final|done/i.test(s)) return "concluída";
-  if (/em rota|em_rota|executando|running|ativo/i.test(s)) return "em rota";
+  const s = `${status || ""} ${statusExecucao || ""}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (/conclui|final|done/.test(s)) return "concluída";
+  if (/em rota|em_rota|executando|running|ativo/.test(s)) return "em rota";
   return "pendente";
 }
 
