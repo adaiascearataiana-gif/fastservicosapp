@@ -226,7 +226,7 @@ export async function supabaseUpdate(
     const corpoErro = await resp.text().catch(() => "");
     throw new Error(`Supabase PATCH ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
-  const linhas = (await resp.json()) as any[];
+  const linhas = (await resp.json()) as Record<string, unknown>[];
   return linhas[0] ?? linha;
 }
 
