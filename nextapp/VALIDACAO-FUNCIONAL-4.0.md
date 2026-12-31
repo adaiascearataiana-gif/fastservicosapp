@@ -36,3 +36,16 @@ Os testes atuais usam somente objetos sintéticos em memória. Nenhuma migration
 ## Próxima etapa
 
 Executar e registrar o resultado do novo workflow; corrigir somente falhas reproduzíveis. Em seguida, ampliar testes dos handlers com Supabase mockado e revisar os contratos de upload/autenticação sem acessar produção. A homologação das integrações dependerá de ambiente descartável e credenciais próprias de teste.
+
+
+## Resultado da primeira execução dos testes — 31/12/2026
+
+A execução CI #52887760070 (commit `c0add83f4185f37399bbc3fe6ad49a993c3f9f11`) concluiu:
+- TypeScript: aprovado.
+- Testes: 4 aprovados e 3 reprovados.
+- Causa comum dos 3 testes: `normalizeStatus` não removia diacríticos e não reconhecia `CONCLUÍDA`; a classificação retornava `pendente`.
+- ESLint e build: ignorados pelo workflow porque a etapa de testes falhou.
+
+Correção aplicada em `src/lib/data.ts`, commit `b225a7087a8619243af738d95a0077d00fb5bbc4`: normalização Unicode NFD e remoção de marcas diacríticas antes da comparação. O objetivo é reconhecer as formas acentuadas sem alterar os valores brutos preservados no objeto da rota.
+
+A nova execução CI para o commit de correção foi solicitada automaticamente pelo push e ainda está pendente de resultado nesta atualização. Não considerar os testes, ESLint ou build aprovados até a conclusão dessa execução.
