@@ -46,7 +46,7 @@ test("normalizeDespesa supports snake_case payment fields and document links", (
   assert.equal(despesa.documentos[0].url, "/nota.jpg");
 });
 
-test("resumoRelatorios calculates totals and received amount", () => {
+test("resumoRelatorios calculates totals, received amount and pending balance", () => {
   const rotas = [
     data.normalizeRota({ id: 1, valor: 100, status: "Recebido", statusexecucao: "CONCLUÍDA" }),
     data.normalizeRota({ id: 2, valor: 50, status: "Pendente", statusexecucao: "EM ROTA" })
@@ -55,10 +55,60 @@ test("resumoRelatorios calculates totals and received amount", () => {
   const resumo = data.resumoRelatorios(rotas, despesas);
   assert.equal(resumo.total, 2);
   assert.equal(resumo.concluidas, 1);
+  assert.equal(resumo.pendentes, 1);
   assert.equal(resumo.valorTotal, 150);
   assert.equal(resumo.valorRecebido, 100);
+  assert.equal(resumo.valorPendente, 50);
   assert.equal(resumo.despesasTotal, 25);
   assert.equal(resumo.lucro, 75);
+});
+
+test("normalizeRecibo maps receipt metadata and nested route lines", () => {
+  const recibo = data.normalizeRecibo({
+    id: "12", cliente_nome: "Cliente B", cliente_email: "b@example.test",
+    valor: "180.50", status: "confirmado", recibo_numero: "REC-12",
+    rotas: [{ id: "4", cliente: "Cliente B", valor: "180.50" }]
+  });
+  assert.equal(recibo.id, 12);
+  assert.equal(recibo.valor, 180.5);
+  assert.equal(recibo.numero, "REC-12");
+  assert.equal(recibo.rotas[0].id, 4);
+  assert.equal(recibo.rotas[0].valor, 180.5);
+});
+
+test("normalizePix converts route identifiers and preserves payment status", () => {
+  const pix = data.normalizePix({
+    id: 8, cliente: "Cliente C", valor: "90", status: "pendente",
+    mp_status: "pending", qr_code: "payload", rota_ids: ["3", 4, "invalid"]
+  });
+  assert.equal(pix.id, 8);
+  assert.equal(pix.mpStatus, "pending");
+  assert.deepEqual(pix.rotaIds, [3, 4, 0]);
+});
+
+test("normalizeRastreamento and normalizeDestino map tracking and destination fields", () => {
+  const rastreio = data.normalizeRastreamento({
+    motorista_id: "5", motorista_nome: "Adaías", lat: "-3.73", lng: "-38.52",
+    precisao: "12", velocidade: "30", updated_at: "2026-12-31T08:00:00Z"
+  });
+  assert.equal(rastreio.motoristaId, 5);
+  assert.equal(rastreio.lat, -3.73);
+  assert.equal(rastreio.lng, -38.52);
+
+  const destino = data.normalizeDestino({
+    id: "6", nome: "Cliente D", destino: "Aldeota", endereco: "Rua A",
+    bairro: "Aldeota", ultima_uso: "2026-12-30"
+  });
+  assert.equal(destino.id, 6);
+  assert.equal(destino.destino, "Aldeota");
+  assert.equal(destino.ultimaUso, "2026-12-30");
+});
+
+test("normalizers tolerate malformed nested collections without throwing", () => {
+  assert.deepEqual(data.normalizeCliente({ id: 1, dados: { documentos: {}, fotos: "bad" } }).documentos, []);
+  assert.deepEqual(data.normalizeMotorista({ id: 2, dados: { documentos: null, fotos: [] } }).fotos, []);
+  assert.deepEqual(data.normalizeRecibo({ id: 3, rotas: "bad" }).rotas, []);
+  assert.deepEqual(data.normalizePix({ id: 4, rota_ids: "bad" }).rotaIds, []);
 });
 
 test("formatarBRL uses Brazilian currency formatting", () => {
