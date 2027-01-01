@@ -1,0 +1,45 @@
+name: FAST Log quality gates
+
+on:
+  push:
+    branches:
+      - fast-log-4-eslint-remediation-20270101
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "nextapp/**"
+      - ".github/workflows/fastlog-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fastlog-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: TypeScript, lint e build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextapp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nextapp/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
