@@ -16,7 +16,6 @@ import {
   Save,
   Mic,
   MicOff,
-  FileText,
 } from "lucide-react";
 
 type EventoResultadoVoz = {
