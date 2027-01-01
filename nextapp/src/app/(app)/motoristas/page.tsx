@@ -15,7 +15,6 @@ import {
   Info,
   X,
   Save,
-  MapPin,
   Car,
   Navigation,
 } from "lucide-react";
