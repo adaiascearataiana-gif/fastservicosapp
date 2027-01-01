@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Botao } from "@/components/ui/Botao";
 import { fetchRecibos, fetchPix } from "@/lib/fetchData";
 import { formatarBRL } from "@/lib/data";
+import { PixCheckout } from "@/components/recibos/PixCheckout";
 import {
   FileText,
   QrCode,
@@ -61,7 +62,7 @@ async function Recibos() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <PixCheckout />\n\n      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="p-5">
           <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600">
             <FileText size={22} strokeWidth={2.2} />
