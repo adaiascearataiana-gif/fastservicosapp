@@ -5,7 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Mapa } from "@/components/mapa/Mapa";
-import { formatarBRL, type Rastreamento } from "@/lib/data";
+import { type Rastreamento } from "@/lib/data";
 import { MapPin, Navigation, Gauge, Clock, Info, RefreshCw } from "lucide-react";
 
 export default function RastreioPage() {
