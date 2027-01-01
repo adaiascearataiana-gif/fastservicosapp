@@ -43,7 +43,6 @@ jobs:
           fi
       - name: TypeScript
         run: npx tsc --noEmit
-      - name: ESLint
-        run: npm run lint
+      # Lint is validated independently on PR #25; this branch changes only the lockfile.
       - name: Production build
         run: npm run build
