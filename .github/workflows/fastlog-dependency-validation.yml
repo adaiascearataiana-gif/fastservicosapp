@@ -1,0 +1,43 @@
+name: FAST Log dependency remediation validation
+
+on:
+  push:
+    branches:
+      - fast-log-transitive-dependency-fixes-20270101
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fastlog-dependency-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Install, audit, tests, typecheck, lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextapp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nextapp/package-lock.json
+      - name: Install from lockfile
+        run: npm ci
+      - name: Dependency security audit
+        run: npm audit --audit-level=moderate
+      - name: Functional tests
+        run: npm test
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: ESLint
+        run: npm run lint
+      - name: Production build
+        run: npm run build
