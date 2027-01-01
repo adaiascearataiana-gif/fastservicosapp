@@ -36,10 +36,10 @@ export async function POST(req: Request) {
       }
     }
 
-    let payload: Record<string, unknown> = { acao };
+    let requestPayload: Record<string, unknown> = { acao };
     if (acao === "criar") {
       const rotaIds = Array.isArray(body.rota_ids) ? body.rota_ids.map(String) : [];
-      payload = {
+      requestPayload = {
         acao,
         rota_ids: rotaIds,
         valor: Number(body.valor) || 0,
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
       if (!id || id.length > 128) {
         return NextResponse.json({ erro: "Identificador da cobrança obrigatório." }, { status: 400 });
       }
-      payload = { acao, id };
+      requestPayload = { acao, id };
     }
 
     const response = await fetch(RAIZ + "/functions/v1/mp-pix", {
@@ -61,11 +61,11 @@ export async function POST(req: Request) {
         Authorization: "Bearer " + session.token,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(requestPayload),
       cache: "no-store",
     });
-    const payload = await response.json().catch(() => ({ erro: "Resposta inválida do provedor PIX." }));
-    return NextResponse.json(payload, { status: response.status });
+    const responsePayload = await response.json().catch(() => ({ erro: "Resposta inválida do provedor PIX." }));
+    return NextResponse.json(responsePayload, { status: response.status });
   } catch {
     return NextResponse.json({ erro: "Não foi possível comunicar com o serviço PIX." }, { status: 502 });
   }
