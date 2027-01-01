@@ -39,6 +39,8 @@ jobs:
         run: npm ci
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: Functional tests
+        run: npm test
       - name: Lint
         run: npm run lint
       - name: Build
