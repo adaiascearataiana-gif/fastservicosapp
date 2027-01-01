@@ -33,7 +33,7 @@ export default function RotasPage() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
   const [form, setForm] = useState({
-    cliente: "", origem: "", destino: "", data: new Date().toISOString().slice(0, 10),
+    cliente: "", origem: "", destino: "", data: "",
     pagamento: "Pendente", statusexecucao: "PENDENTE", valor: "0",
   });
 
