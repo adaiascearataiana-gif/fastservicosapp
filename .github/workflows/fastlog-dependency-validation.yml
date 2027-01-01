@@ -1,4 +1,5 @@
 name: FAST Log dependency remediation validation
+# Branch-local validation while the main branch workflow is not yet available.
 
 on:
   push:
