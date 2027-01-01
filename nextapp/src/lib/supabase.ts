@@ -143,7 +143,9 @@ export async function listarPendentes(token: string) {
 // ============================================================
 // Leitura via PostgREST — função usada pelos API Routes e Server Components.
 // ============================================================
-export async function supabaseGet(table: string, params = "select=*"): Promise<any[]> {
+type SupabaseRow = Record<string, unknown>;
+
+export async function supabaseGet(table: string, params = "select=*"): Promise<SupabaseRow[]> {
   const url = `${BASE}/${table}?${params}`;
 
   async function tentar(chave: string) {
@@ -171,7 +173,7 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<a
       `Supabase GET ${table}: HTTP ${resp.status} — ${corpo.slice(0, 300)}`,
     );
   }
-  return (await resp.json()) as any[];
+  return (await resp.json()) as SupabaseRow[];
 }
 
 // ============================================================
@@ -181,8 +183,8 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<a
 // ============================================================
 export async function supabaseInsert(
   table: string,
-  linha: Record<string, any>,
-): Promise<any> {
+  linha: Record<string, unknown>,
+): Promise<SupabaseRow> {
   const url = `${BASE}/${table}`;
   const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
@@ -200,7 +202,7 @@ export async function supabaseInsert(
     const corpoErro = await resp.text().catch(() => "");
     throw new Error(`Supabase POST ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
-  const linhas = (await resp.json()) as any[];
+  const linhas = (await resp.json()) as SupabaseRow[];
   return linhas[0] ?? linha;
 }
 
