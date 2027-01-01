@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
@@ -15,7 +16,7 @@ const itensProtegidos = [
   { icone: ShieldCheck, titulo: "Configurações de Segurança", subtitulo: "Senhas, permissões e acessos" },
 ];
 
-export default async function ProtegidoPage() {
+async function ConteudoProtegido() {
   const token = (await cookies()).get("fast_token")?.value;
   if (!token) redirect("/login?volta=%2Fprotegido");
 
@@ -114,5 +115,13 @@ export default async function ProtegidoPage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+export default function ProtegidoPage() {
+  return (
+    <Suspense fallback={<AppShell titulo="Área Protegida" subtitulo="Validando acesso"><div className="mx-auto max-w-xl"><Card className="p-6">Validando sessão e autorização administrativa...</Card></div></AppShell>}>
+      <ConteudoProtegido />
+    </Suspense>
   );
 }
