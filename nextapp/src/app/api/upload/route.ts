@@ -54,6 +54,7 @@ export async function POST(req: Request) {
       );
     }
 
+    // O link assinado expira em uma hora; o bucket deve permanecer privado.
     const signedResponse = await fetch(`${RAIZ}/storage/v1/object/sign/documentos/${nome}`, {
       method: "POST",
       headers: {
