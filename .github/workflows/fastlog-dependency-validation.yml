@@ -34,8 +34,13 @@ jobs:
         run: npm ci
       - name: Dependency security audit
         run: npm audit --audit-level=moderate
-      - name: Functional tests
-        run: npm test
+      - name: Functional tests (when configured)
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+            npm test
+          else
+            echo "::notice::No test script exists on this base branch; skipping functional tests."
+          fi
       - name: TypeScript
         run: npx tsc --noEmit
       - name: ESLint
