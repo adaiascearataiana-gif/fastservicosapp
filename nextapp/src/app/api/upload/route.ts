@@ -54,11 +54,31 @@ export async function POST(req: Request) {
       );
     }
 
-    return NextResponse.json({
-      url: `${RAIZ}/storage/v1/object/public/documentos/${nome}`,
-      nome,
-      ok: true,
-    }, { status: 201 });
+    const signedResponse = await fetch(`${RAIZ}/storage/v1/object/sign/documentos/${nome}`, {
+      method: "POST",
+      headers: {
+        apikey: KEY,
+        Authorization: `Bearer ${session.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expiresIn: 3600 }),
+      cache: "no-store",
+    });
+    if (!signedResponse.ok) {
+      return NextResponse.json(
+        { erro: "Arquivo enviado, mas não foi possível gerar o link privado. Verifique as políticas do bucket." },
+        { status: 502 },
+      );
+    }
+    const signed = await signedResponse.json() as { signedURL?: string };
+    if (!signed.signedURL) {
+      return NextResponse.json({ erro: "Storage não retornou um link assinado." }, { status: 502 });
+    }
+    const signedUrl = signed.signedURL.startsWith("http")
+      ? signed.signedURL
+      : `${RAIZ}/storage/v1${signed.signedURL.startsWith("/") ? "" : "/"}${signed.signedURL}`;
+
+    return NextResponse.json({ url: signedUrl, nome, ok: true }, { status: 201 });
   } catch (error: unknown) {
     return NextResponse.json(
       { erro: error instanceof Error ? error.message : String(error) },
