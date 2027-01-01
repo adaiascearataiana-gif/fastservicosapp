@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Botao } from "@/components/ui/Botao";
 import { FileUp, X, ExternalLink } from "lucide-react";
 
 export type Anexo = { nome: string; url: string; data: string };
