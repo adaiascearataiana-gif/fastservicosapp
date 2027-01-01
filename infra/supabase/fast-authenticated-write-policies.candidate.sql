@@ -15,7 +15,10 @@ BEGIN
     'despesas',
     'rotas',
     'pagamentos_clientes',
-    'pix_cobrancas'
+    'pix_cobrancas',
+    'destinos',
+    'dados_empresa',
+    'rastreamento'
   ]
   LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', tabela);
@@ -40,7 +43,7 @@ COMMIT;
 -- SELECT schemaname, tablename, policyname, roles, cmd, qual, with_check
 -- FROM pg_policies
 -- WHERE schemaname = 'public'
---   AND tablename IN ('clientes','motoristas','despesas','rotas','pagamentos_clientes','pix_cobrancas')
+--   AND tablename IN ('clientes','motoristas','despesas','rotas','pagamentos_clientes','pix_cobrancas','destinos','dados_empresa','rastreamento')
 -- ORDER BY tablename, policyname;
 --
 -- Confirmar também grants efetivos e testar:
