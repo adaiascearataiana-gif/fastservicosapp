@@ -46,6 +46,8 @@ A PR #17 (`fast-log-4/migration-foundation`) está 368 commits à frente e 14 at
 
 Não executar merge, rebase ou substituição de branches em lote. A reconciliação deve portar as alterações de segurança de forma seletiva sobre o `main` atual, preservando as páginas e APIs novas, com testes por módulo.
 
+A inspeção complementar da branch `fast-log-4/migration-foundation` mostra que `nextapp/src/proxy.ts` usa matcher apenas para `/relatorio`, `/pendentes`, `/despesas` e `/clientes`; ele não cobre `/api/**`. O handler `tenant-context-handler.ts` protege somente a consulta de contexto de tenant que o invoca. Portanto, portar o proxy ou o handler isoladamente não corrige as rotas API listadas acima: cada Route Handler precisa de autenticação e autorização explícitas, ou de uma fronteira comum que cubra e teste todas as rotas internas. Endpoints públicos precisam de autorização por capacidade específica.
+
 ## Limites desta revisão
 
 - Revisão estática do código versionado; não prova que o script SQL anterior tenha sido aplicado ao Supabase.
