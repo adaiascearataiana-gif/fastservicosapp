@@ -42,7 +42,7 @@ function attachmentItems(value: unknown) {
 /** Normaliza o status/statusexecucao bruto do Supabase para uma das 3 categorias. */
 export function normalizeStatus(status: string, statusExecucao: string): StatusRota {
   const s = `${status || ""} ${statusExecucao || ""}`.toLowerCase();
-  if (/conclui|final|done/i.test(s)) return "concluída";
+  if (/conclu|final|done/i.test(s)) return "concluída";
   if (/em rota|em_rota|executando|running|ativo/i.test(s)) return "em rota";
   return "pendente";
 }
@@ -387,7 +387,7 @@ export interface ResumoRelatorios {
 export function resumoRelatorios(rotas: Rota[], despesas: Despesa[]): ResumoRelatorios {
   const valorTotal = rotas.reduce((s, r) => s + r.valor, 0);
   const valorRecebido = rotas
-    .filter((r) => /receb|pago|conclui/i.test(r.statusBruto + r.statusExecucaoBruto))
+    .filter((r) => /receb|pago|conclu/i.test(r.statusBruto + r.statusExecucaoBruto))
     .reduce((s, r) => s + r.valor, 0);
   const valorPendente = valorTotal - valorRecebido;
   const despesasTotal = despesas.reduce((s, d) => s + d.valor, 0);
