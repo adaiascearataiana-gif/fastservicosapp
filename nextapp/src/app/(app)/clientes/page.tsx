@@ -231,7 +231,7 @@ export default function ClientesPage() {
               const resposta = await fetch("/api/clientes", {
                 method: metodo,
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(dados),
+                body: JSON.stringify({ ...dados, id: editando?.id }),
               });
               const resultado = await resposta.json().catch(() => ({}));
               if (!resposta.ok) {
