@@ -99,7 +99,10 @@ export default function DownloadsPage() {
 
       <Card>
         <CardHeader titulo="Arquivos" subtitulo={`${filtrados.length} item(s)`} />
-        {erro ? <p role="alert" className="px-5 py-3 text-sm text-danger">{erro}</p> : null}\n        {carregando ? (\n          <p className="px-5 py-10 text-center text-sm text-neutral-400">Carregando arquivos…</p>\n        ) : filtrados.length === 0 ? (
+        {erro ? <p role="alert" className="px-5 py-3 text-sm text-danger">{erro}</p> : null}
+        {carregando ? (
+          <p className="px-5 py-10 text-center text-sm text-neutral-400">Carregando arquivos…</p>
+        ) : filtrados.length === 0 ? (
           <div className="px-5 py-10 text-center">
             <FolderDown size={32} className="mx-auto text-neutral-300" />
             <p className="mt-2 text-sm text-neutral-400">
