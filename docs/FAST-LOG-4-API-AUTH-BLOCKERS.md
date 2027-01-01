@@ -23,7 +23,7 @@ Revisão estática dos arquivos:
 - `nextapp/src/app/api/upload/route.ts`: upload usa chave pública e retorna URL pública do bucket `documentos`; não valida sessão, vínculo do registro, MIME real nem limite de tamanho no handler.
 - `nextapp/sql/rls-writes.sql` (versão anterior): concedia INSERT/UPDATE/DELETE em massa a `anon` e criava policies `FOR ALL USING (true) WITH CHECK (true)` para tabelas operacionais.
 
-A página de login grava `fast_token` em cookie HttpOnly. A existência desse cookie não protege automaticamente as rotas que não o leem nem o validam.
+A página de login grava `fast_token` em cookie HttpOnly. A existência desse cookie não protege automaticamente as rotas que não o leem nem o validam. O módulo `nextapp/src/lib/qr.ts` já contém `emailDoToken(token)`, que consulta `/auth/v1/user` com o token e retorna o e-mail apenas quando o Supabase aceita a sessão; hoje esse helper é usado pelo fluxo de aprovação de QR, mas não pelas rotas de dados. Ele é um ponto de partida reutilizável para uma fronteira server-side, após separar o helper de autenticação do módulo específico de QR. A validação de identidade, sozinha, ainda não substitui a autorização por tenant e por registro.
 
 ## Bloqueio preventivo
 
