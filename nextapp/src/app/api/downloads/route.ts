@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     }
 
     const path = decodeURIComponent(objectPath);
-    if (!path || path.includes("..") || path.includes("\\\\") || path.startsWith("/")) {
+    if (!path || path.includes("..") || path.includes(String.fromCharCode(92)) || path.startsWith("/")) {
       return NextResponse.json({ erro: "Caminho de arquivo inválido." }, { status: 400 });
     }
 
