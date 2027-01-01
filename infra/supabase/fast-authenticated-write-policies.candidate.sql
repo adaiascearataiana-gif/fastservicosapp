@@ -2,6 +2,10 @@
 -- Revoga acesso público de leitura/escrita nas tabelas operacionais do FAST.
 -- Antes de aplicar em homologação, confirmar que este projeto Supabase é dedicado
 -- ao FAST e inventariar políticas/grants existentes e consumidores legados.
+-- ATENÇÃO: há clientes/PWAs legados no repositório que ainda chamam o Supabase
+-- diretamente. Não aplicar até migrá-los para APIs autenticadas ou definir
+-- políticas/credenciais segregadas. A revogação global de sequências anon
+-- também exige confirmar que o projeto Supabase não é compartilhado.
 
 BEGIN;
 
