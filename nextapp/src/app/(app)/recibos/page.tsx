@@ -62,7 +62,9 @@ async function Recibos() {
         </div>
       </div>
 
-      <PixCheckout />\n\n      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <PixCheckout />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="p-5">
           <div className="grid h-11 w-11 place-items-center rounded-xl bg-brand-50 text-brand-600">
             <FileText size={22} strokeWidth={2.2} />
