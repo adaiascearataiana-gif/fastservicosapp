@@ -25,13 +25,13 @@ export async function POST(req: Request) {
     if (acao === "criar") {
       const rotaIds = Array.isArray(body.rota_ids) ? body.rota_ids : [];
       const valor = Number(body.valor);
-      if (rotaIds.length > 100 || rotaIds.some((id) => !/^[0-9]+$/.test(String(id)))) {
+      if (rotaIds.length > 100 || new Set(rotaIds.map(String)).size !== rotaIds.length || rotaIds.some((id) => !/^[0-9]+$/.test(String(id)))) {
         return NextResponse.json({ erro: "Lista de rotas inválida." }, { status: 400 });
       }
       if (rotaIds.length === 0 && (!Number.isFinite(valor) || valor < 1)) {
         return NextResponse.json({ erro: "Informe serviços ou valor avulso de pelo menos R$ 1,00." }, { status: 400 });
       }
-      if (typeof body.cliente !== "string" || body.cliente.trim().length > 160) {
+      if (typeof body.cliente !== "string" || !body.cliente.trim() || body.cliente.trim().length > 160) {
         return NextResponse.json({ erro: "Nome do cliente inválido." }, { status: 400 });
       }
     }
