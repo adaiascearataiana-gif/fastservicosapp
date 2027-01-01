@@ -44,7 +44,23 @@ export default function MotoristasPage() {
   }
 
   useEffect(() => {
-    carregar();
+    let ativo = true;
+    async function carregarInicial() {
+      try {
+        const resp = await fetch("/api/motoristas", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Falha ao carregar motoristas.");
+        const json = (await resp.json()) as { motoristas?: Motorista[]; demo?: boolean };
+        if (!ativo) return;
+        setMotoristas(Array.isArray(json.motoristas) ? json.motoristas : []);
+        setDemo(Boolean(json.demo));
+      } catch {
+        if (ativo) setDemo(true);
+      } finally {
+        if (ativo) setCarregando(false);
+      }
+    }
+    void carregarInicial();
+    return () => { ativo = false; };
   }, []);
 
   const filtrados = useMemo(() => {
