@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       documentos: body.documentos ?? [],
       fotos: body.fotos ?? [],
     };
-    const linha = await supabaseInsert("motoristas", { dados });
+    const linha = await supabaseInsert("motoristas", { dados }, session.token);
     return NextResponse.json({ motorista: linha, ok: true }, { status: 201 });
   } catch (e: unknown) {
     return NextResponse.json(
@@ -71,7 +71,7 @@ export async function PATCH(req: Request) {
       documentos: body.documentos ?? [],
       fotos: body.fotos ?? [],
     };
-    const linha = await supabaseUpdate("motoristas", id, { dados });
+    const linha = await supabaseUpdate("motoristas", id, { dados }, session.token);
     return NextResponse.json({ motorista: linha, ok: true });
   } catch (e: unknown) {
     return NextResponse.json(
