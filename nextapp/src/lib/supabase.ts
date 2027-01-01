@@ -203,7 +203,8 @@ export async function supabaseInsert(
     throw new Error(`Supabase POST ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
   const linhas = (await resp.json()) as SupabaseRow[];
-  return linhas[0] ?? linha;
+  if (!linhas[0]) throw new Error(`Supabase POST ${table}: nenhuma linha foi retornada; verifique RLS e permissões.`);
+  return linhas[0];
 }
 
 export async function supabaseUpdate(
@@ -229,7 +230,8 @@ export async function supabaseUpdate(
     throw new Error(`Supabase PATCH ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
   const linhas = (await resp.json()) as SupabaseRow[];
-  return linhas[0] ?? linha;
+  if (!linhas[0]) throw new Error(`Supabase PATCH ${table}: nenhuma linha foi atualizada; registro inexistente ou bloqueado por RLS.`);
+  return linhas[0];
 }
 
 // ---------- Despesas e clientes (somente leitura) ----------
