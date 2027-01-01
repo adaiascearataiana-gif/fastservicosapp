@@ -45,8 +45,14 @@ export default function QrLogin() {
   }, []);
 
   useEffect(() => {
-    gerar();
-    return parar;
+    let ativo = true;
+    queueMicrotask(() => {
+      if (ativo) void gerar();
+    });
+    return () => {
+      ativo = false;
+      parar();
+    };
   }, [gerar]);
 
   if (estado === "indisponivel") return null;
