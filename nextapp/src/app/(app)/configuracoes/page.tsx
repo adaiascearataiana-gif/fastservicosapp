@@ -73,6 +73,9 @@ export default function ConfiguracoesPage() {
         setDemo(!!json.demo);
       } catch {
         setDemo(true);
+        setErro("Não foi possível carregar os dados da empresa. Salvar está bloqueado para evitar sobrescrever informações.");
+      } finally {
+        setCarregou(true);
       }
     })();
   }, []);
@@ -81,9 +84,25 @@ export default function ConfiguracoesPage() {
     setDados((d) => (d ? { ...d, [campo]: valor } : d));
   }
 
-  function salvar() {
-    setSalvo(true);
-    setTimeout(() => setSalvo(false), 2500);
+  async function salvar() {
+    if (!dados || salvando || erro) return;
+    setSalvando(true);
+    setErro("");
+    try {
+      const response = await fetch("/api/empresa", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dados),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.erro || "Não foi possível salvar os dados da empresa.");
+      setSalvo(true);
+      window.setTimeout(() => setSalvo(false), 2500);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Falha ao salvar.");
+    } finally {
+      setSalvando(false);
+    }
   }
 
   const empresa = dados ?? {
