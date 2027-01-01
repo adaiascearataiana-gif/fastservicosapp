@@ -256,7 +256,7 @@ function ModalCliente({
 }: {
   cliente: Cliente | null;
   onClose: () => void;
-  onSave: (dados: Omit<Cliente, "id" | "responsavel" | "dadosCadastro" | "documentos" | "fotos">) => void;
+  onSave: (dados: Omit<Cliente, "id" | "responsavel" | "dadosCadastro">) => void;
 }) {
   const [form, setForm] = useState({
     nome: cliente?.nome ?? "",
@@ -271,6 +271,9 @@ function ModalCliente({
     obs: cliente?.obs ?? "",
     codigoCliente: cliente?.codigoCliente ?? "",
   });
+
+  const [documentos, setDocumentos] = useState<Anexo[]>(cliente?.documentos ?? []);
+  const [fotos, setFotos] = useState<Anexo[]>(cliente?.fotos ?? []);
 
   function alterar(campo: string, valor: string) {
     setForm((f) => ({ ...f, [campo]: valor }));
@@ -313,6 +316,8 @@ function ModalCliente({
             <Input label="Endereço" value={form.endereco} onChange={(e) => alterar("endereco", e.target.value)} />
           </div>
           <Input label="Forma de pagamento" value={form.pagamento} onChange={(e) => alterar("pagamento", e.target.value)} />
+          <UploadAnexos items={documentos} onChange={setDocumentos} tipo="cliente-doc" titulo="Documentos do cliente" />
+          <UploadAnexos items={fotos} onChange={setFotos} tipo="cliente-foto" titulo="Fotos do cliente" />
           <div className="sm:col-span-2">
             <Input label="Observações" value={form.obs} onChange={(e) => alterar("obs", e.target.value)} />
           </div>
@@ -322,7 +327,7 @@ function ModalCliente({
             Cancelar
           </Botao>
           <Botao
-            onClick={() => onSave(form)}
+            onClick={() => onSave({ ...form, documentos, fotos })}
             disabled={!form.nome.trim()}
           >
             <Save size={16} />
