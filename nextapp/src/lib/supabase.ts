@@ -145,15 +145,15 @@ export async function listarPendentes(token: string) {
 // ============================================================
 type SupabaseRow = Record<string, unknown>;
 
-export async function supabaseGet(table: string, params = "select=*"): Promise<SupabaseRow[]> {
+export async function supabaseGet(table: string, params = "select=*", token?: string): Promise<SupabaseRow[]> {
   const url = `${BASE}/${table}?${params}`;
 
   async function tentar(chave: string) {
     return fetch(url, {
       method: "GET",
       headers: {
-        apikey: chave,
-        Authorization: `Bearer ${chave}`,
+        apikey: KEY,
+        Authorization: `Bearer ${token ?? chave}`,
         "Content-Type": "application/json",
         "Prefer": "count=exact",
       },
@@ -184,14 +184,15 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<S
 export async function supabaseInsert(
   table: string,
   linha: Record<string, unknown>,
+  token: string,
 ): Promise<SupabaseRow> {
   const url = `${BASE}/${table}`;
   const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
     method: "POST",
     headers: {
-      apikey: LEGACY_ANON,
-      Authorization: `Bearer ${LEGACY_ANON}`,
+      apikey: KEY,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
     },
@@ -210,6 +211,7 @@ export async function supabaseUpdate(
   table: string,
   id: number,
   linha: Record<string, unknown>,
+  token: string,
 ): Promise<SupabaseRow> {
   const url = `${BASE}/${table}?id=eq.${id}`;
   const corpo = JSON.stringify(linha);
@@ -232,7 +234,7 @@ export async function supabaseUpdate(
   return linhas[0] ?? linha;
 }
 
-export async function supabaseDelete(table: string, id: number): Promise<void> {
+export async function supabaseDelete(table: string, id: number, token: string): Promise<void> {
   const url = `${BASE}/${table}?id=eq.${id}`;
   const resp = await fetch(url, {
     method: "DELETE",
