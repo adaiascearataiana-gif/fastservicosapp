@@ -12,7 +12,6 @@ import {
   CheckCircle2,
   Clock,
   Info,
-  Download,
   Plus,
   Calendar,
   Mail,
