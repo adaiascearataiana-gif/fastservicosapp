@@ -29,9 +29,27 @@ export default function RastreioPage() {
   }
 
   useEffect(() => {
-    carregar();
-    const id = setInterval(carregar, 30000);
-    return () => clearInterval(id);
+    let ativo = true;
+    async function carregarInicial() {
+      try {
+        const resp = await fetch("/api/rastreamento", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Falha ao carregar rastreamento.");
+        const json = (await resp.json()) as { pontos?: Rastreamento[]; demo?: boolean };
+        if (!ativo) return;
+        setPontos(Array.isArray(json.pontos) ? json.pontos : []);
+        setDemo(Boolean(json.demo));
+      } catch {
+        if (ativo) setDemo(true);
+      } finally {
+        if (ativo) setCarregando(false);
+      }
+    }
+    void carregarInicial();
+    const id = setInterval(() => { void carregar(); }, 30000);
+    return () => {
+      ativo = false;
+      clearInterval(id);
+    };
   }, []);
 
   return (
