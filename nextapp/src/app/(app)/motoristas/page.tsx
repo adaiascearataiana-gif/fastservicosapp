@@ -36,7 +36,8 @@ export default function MotoristasPage() {
       setMotoristas(json.motoristas || []);
       setDemo(!!json.demo);
     } catch {
-      setDemo(true);
+      setDemo(false);
+      window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão.");
     } finally {
       setCarregando(false);
     }
@@ -53,7 +54,7 @@ export default function MotoristasPage() {
         setMotoristas(Array.isArray(json.motoristas) ? json.motoristas : []);
         setDemo(Boolean(json.demo));
       } catch {
-        if (ativo) setDemo(true);
+        if (ativo) { setDemo(false); window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão."); }
       } finally {
         if (ativo) setCarregando(false);
       }
@@ -179,16 +180,19 @@ export default function MotoristasPage() {
           onSave={async (dados) => {
             const metodo = editando?.id ? "PATCH" : "POST";
             try {
-              await fetch("/api/motoristas", {
+              const resposta = await fetch("/api/motoristas", {
                 method: metodo,
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(dados),
               });
+              const resultado = await resposta.json().catch(() => ({}));
+              if (!resposta.ok) {
+                throw new Error(resultado.erro || "O servidor não confirmou a gravação.");
+              }
               setAberto(false);
               await carregar();
-            } catch {
-              setAberto(false);
-              await carregar();
+            } catch (erro) {
+              window.alert(erro instanceof Error ? erro.message : "Falha ao salvar. Tente novamente.");
             }
           }}
         />
