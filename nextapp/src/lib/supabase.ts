@@ -209,8 +209,8 @@ export async function supabaseInsert(
 export async function supabaseUpdate(
   table: string,
   id: number,
-  linha: Record<string, any>,
-): Promise<any> {
+  linha: Record<string, unknown>,
+): Promise<SupabaseRow> {
   const url = `${BASE}/${table}?id=eq.${id}`;
   const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
@@ -228,7 +228,7 @@ export async function supabaseUpdate(
     const corpoErro = await resp.text().catch(() => "");
     throw new Error(`Supabase PATCH ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
-  const linhas = (await resp.json()) as any[];
+  const linhas = (await resp.json()) as SupabaseRow[];
   return linhas[0] ?? linha;
 }
 
