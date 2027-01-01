@@ -18,7 +18,8 @@ type PixResult = {
 
 type PixStatus = { status?: string; mpStatus?: string; erro?: string };
 
-export function PixCheckout() {\n  const router = useRouter();
+export function PixCheckout() {
+  const router = useRouter();
   const [rotas, setRotas] = useState<Rota[]>([]);
   const [selecionadas, setSelecionadas] = useState<number[]>([]);
   const [cliente, setCliente] = useState("");
@@ -101,13 +102,17 @@ export function PixCheckout() {\n  const router = useRouter();
     } finally {
       setConsultando(false);
     }
-  }
+  }, [pix?.id, consultando]);
 
   useEffect(() => {
     if (!pix?.id || encerrado) return;
     const timer = window.setInterval(() => { void consultarStatus(); }, 5000);
     return () => window.clearInterval(timer);
-  }, [pix?.id, encerrado]);
+  }, [pix?.id, encerrado, consultarStatus]);
+
+  useEffect(() => {
+    if (/approved|pago|aprovado/i.test(status)) router.refresh();
+  }, [status, router]);
 
   async function copiarCodigo() {
     if (!pix?.qr_code) return;
