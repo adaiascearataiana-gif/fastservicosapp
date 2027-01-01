@@ -62,7 +62,8 @@ export default function DespesasPage() {
       setDespesas(json.despesas || []);
       setDemo(!!json.demo);
     } catch {
-      setDemo(true);
+      setDemo(false);
+      window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão.");
     } finally {
       setCarregando(false);
     }
@@ -79,7 +80,7 @@ export default function DespesasPage() {
         setDespesas(Array.isArray(json.despesas) ? json.despesas : []);
         setDemo(Boolean(json.demo));
       } catch {
-        if (ativo) setDemo(true);
+        if (ativo) { setDemo(false); window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão."); }
       } finally {
         if (ativo) setCarregando(false);
       }
@@ -216,16 +217,19 @@ export default function DespesasPage() {
           onSave={async (dados) => {
             const metodo = editando?.id ? "PATCH" : "POST";
             try {
-              await fetch("/api/despesas", {
+              const resposta = await fetch("/api/despesas", {
                 method: metodo,
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(dados),
               });
+              const resultado = await resposta.json().catch(() => ({}));
+              if (!resposta.ok) {
+                throw new Error(resultado.erro || "O servidor não confirmou a gravação.");
+              }
               setAberto(false);
               await carregar();
-            } catch {
-              setAberto(false);
-              await carregar();
+            } catch (erro) {
+              window.alert(erro instanceof Error ? erro.message : "Falha ao salvar. Tente novamente.");
             }
           }}
         />
