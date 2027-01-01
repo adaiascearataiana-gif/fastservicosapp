@@ -37,6 +37,10 @@ jobs:
           cache-dependency-path: nextapp/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Dependency audit (informational)
+        run: |
+          npm audit --json > npm-audit-report.json || true
+          node -e "const fs=require('node:fs');try{const a=JSON.parse(fs.readFileSync('npm-audit-report.json','utf8'));console.log('Dependency audit:',JSON.stringify(a.metadata?.vulnerabilities||{}));for(const [name,v] of Object.entries(a.vulnerabilities||{}))console.log(name, v.severity, 'direct='+v.isDirect, 'fixAvailable='+JSON.stringify(v.fixAvailable));}catch{console.log('Dependency audit report unavailable; no package changes made.');}"
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Functional tests
