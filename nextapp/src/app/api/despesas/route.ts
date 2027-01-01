@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
+import { getFastSession, unauthorized } from "@/lib/fast-session";
 import { fetchDespesas } from "@/lib/fetchData";
 import { supabaseInsert, supabaseUpdate } from "@/lib/supabase";
 
 export async function GET() {
-  const { despesas, demo } = await fetchDespesas();
+  const session = await getFastSession();
+  if (!session) return unauthorized();
+  const { despesas, demo } = await fetchDespesas(session.token);
   return NextResponse.json({ despesas, demo });
 }
 
 export async function POST(req: Request) {
+  const session = await getFastSession();
+  if (!session) return unauthorized();
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const descricao = String(body.descricao ?? "").trim();
@@ -23,7 +28,7 @@ export async function POST(req: Request) {
       forma_pgto: body.formaPgto ?? body.forma_pgto ?? "",
       nome_cartao: body.nomeCartao ?? body.nome_cartao ?? "",
       documentos: body.documentos ?? [],
-    });
+    }, session.token);
     return NextResponse.json({ despesa: linha, ok: true }, { status: 201 });
   } catch (e: unknown) {
     return NextResponse.json(
@@ -34,6 +39,8 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const session = await getFastSession();
+  if (!session) return unauthorized();
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const id = Number(body.id);
@@ -49,7 +56,7 @@ export async function PATCH(req: Request) {
       forma_pgto: body.formaPgto ?? body.forma_pgto ?? "",
       nome_cartao: body.nomeCartao ?? body.nome_cartao ?? "",
       documentos: body.documentos ?? [],
-    });
+    }, session.token);
     return NextResponse.json({ despesa: linha, ok: true });
   } catch (e: unknown) {
     return NextResponse.json(
