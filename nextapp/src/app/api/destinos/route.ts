@@ -59,7 +59,8 @@ export async function DELETE(req: Request) {
     const encontrados = await supabaseGet("destinos", `select=id,destino&id=eq.${id}`, session.token);
     if (!encontrados[0]) return NextResponse.json({ erro: "Destino não encontrado." }, { status: 404 });
     const nome = String(encontrados[0].destino ?? "");
-    const vinculadas = await supabaseGet("rotas", `select=id&destino=eq.${encodeURIComponent(nome)}&limit=1`, session.token);
+    const termo = nome.replace(/[*,()]/g, " ").trim();
+    const vinculadas = await supabaseGet("rotas", `select=id&destino=ilike.*${encodeURIComponent(termo)}*&limit=1`, session.token);
     if (vinculadas.length) {
       return NextResponse.json({ erro: "Este destino está vinculado a uma ou mais rotas. Preserve o histórico; edite o cadastro em vez de excluir." }, { status: 409 });
     }
