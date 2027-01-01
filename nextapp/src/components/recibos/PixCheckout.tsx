@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Copy, QrCode, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
 import { formatarBRL, type Rota } from "@/lib/data";
 import { Botao } from "@/components/ui/Botao";
@@ -85,30 +86,33 @@ export function PixCheckout() {
     }
   }
 
-  const consultarStatus = useCallback(async () => {
-    if (!pix?.id || consultando) return;
-    setConsultando(true);
-    try {
-      const response = await fetch("/api/pix", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ acao: "status", id: String(pix.id) }),
-      });
-      const data = await response.json() as PixStatus;
-      if (!response.ok) throw new Error(data.erro || "Falha ao consultar pagamento.");
-      setStatus(data.mpStatus || data.status || "pending");
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : "Falha ao consultar pagamento.");
-    } finally {
-      setConsultando(false);
-    }
-  }, [pix?.id, consultando]);
-
   useEffect(() => {
     if (!pix?.id || encerrado) return;
-    const timer = window.setInterval(() => { void consultarStatus(); }, 5000);
+    let emConsulta = false;
+    const consultar = async () => {
+      if (emConsulta) return;
+      emConsulta = true;
+      setConsultando(true);
+      try {
+        const response = await fetch("/api/pix", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ acao: "status", id: String(pix.id) }),
+        });
+        const data = await response.json() as PixStatus;
+        if (!response.ok) throw new Error(data.erro || "Falha ao consultar pagamento.");
+        setStatus(data.mpStatus || data.status || "pending");
+      } catch (e) {
+        setErro(e instanceof Error ? e.message : "Falha ao consultar pagamento.");
+      } finally {
+        emConsulta = false;
+        setConsultando(false);
+      }
+    };
+    void consultar();
+    const timer = window.setInterval(() => { void consultar(); }, 5000);
     return () => window.clearInterval(timer);
-  }, [pix?.id, encerrado, consultarStatus]);
+  }, [pix?.id, encerrado]);
 
   useEffect(() => {
     if (/approved|pago|aprovado/i.test(status)) router.refresh();
@@ -168,7 +172,7 @@ export function PixCheckout() {
       ) : (
         <div className="grid gap-4 md:grid-cols-[180px_1fr]">
           <div className="flex items-center justify-center rounded-lg bg-neutral-50 p-3">
-            {pix.qr_code_base64 ? <img alt="QR Code PIX" className="h-auto w-full max-w-[180px]" src={pix.qr_code_base64.startsWith("data:") ? pix.qr_code_base64 : `data:image/png;base64,${pix.qr_code_base64}`} /> : <QrCode size={100} className="text-neutral-400" />}
+            {pix.qr_code_base64 ? <Image alt="QR Code PIX" width={180} height={180} unoptimized className="h-auto w-full max-w-[180px]" src={pix.qr_code_base64.startsWith("data:") ? pix.qr_code_base64 : `data:image/png;base64,${pix.qr_code_base64}`} /> : <QrCode size={100} className="text-neutral-400" />}
           </div>
           <div className="min-w-0">
             <p className="font-semibold text-neutral-900">{cliente} · {formatarBRL(Number(pix.valor ?? valor))}</p>
