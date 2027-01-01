@@ -7,7 +7,6 @@ export async function GET() {
   const session = await getFastSession();
   if (!session) return unauthorized();
   try {
-    // Teste direto para expor o erro de conexão com o Supabase.
     const rows = await supabaseGet("rotas", "select=*", session.token);
     const { rotas, demo } = await fetchRotas(session.token);
     return NextResponse.json({
@@ -16,12 +15,10 @@ export async function GET() {
       testeSupabase: { ok: true, total: rows.length },
     });
   } catch (e: unknown) {
-    const { rotas, demo } = await fetchRotas(session.token);
-    return NextResponse.json({
-      rotas,
-      demo,
-      erro: (e instanceof Error ? e.message : String(e)),
-    });
+    return NextResponse.json(
+      { erro: e instanceof Error ? e.message : String(e) },
+      { status: 502 },
+    );
   }
 }
 
