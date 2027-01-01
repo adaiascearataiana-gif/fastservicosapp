@@ -38,7 +38,30 @@ export default function RelatorioPage() {
   }
 
   useEffect(() => {
-    carregar();
+    let ativo = true;
+    async function carregarInicial() {
+      try {
+        const resp = await fetch("/api/relatorios", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Falha ao carregar relatórios.");
+        const json = (await resp.json()) as {
+          resumo?: ResumoRelatorios;
+          rotas?: Rota[];
+          despesas?: Despesa[];
+          demo?: boolean;
+        };
+        if (!ativo) return;
+        setResumo(json.resumo ?? null);
+        setRotas(Array.isArray(json.rotas) ? json.rotas : []);
+        setDespesas(Array.isArray(json.despesas) ? json.despesas : []);
+        setDemo(Boolean(json.demo));
+      } catch {
+        if (ativo) setDemo(true);
+      } finally {
+        if (ativo) setCarregando(false);
+      }
+    }
+    void carregarInicial();
+    return () => { ativo = false; };
   }, []);
 
   const lista = useMemo(() => {
