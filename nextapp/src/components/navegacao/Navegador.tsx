@@ -40,10 +40,8 @@ type LeafletApi = {
   };
 };
 
-declare global {
-  interface Window {
-    L?: LeafletApi;
-  }
+function getLeaflet(): LeafletApi | undefined {
+  return (window as Window & { L?: LeafletApi }).L;
 }
 
 const STORAGE_KEY = "fast_nav_padrao_v1";
@@ -109,7 +107,7 @@ export function Navegador({
   }
 
   async function ensureLeaflet(): Promise<LeafletApi> {
-    if (!window.L) {
+    if (!getLeaflet()) {
       await new Promise<void>((resolve, rejeita) => {
         const script = document.createElement("script");
         script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
@@ -118,9 +116,10 @@ export function Navegador({
         document.head.appendChild(script);
       });
     }
-    if (!window.L) throw new Error("Leaflet não disponibilizou a API global");
+    const leaflet = getLeaflet();
+    if (!leaflet) throw new Error("Leaflet não disponibilizou a API global");
 
-    if (!window.L.Routing?.default) {
+    if (!leaflet.Routing?.default) {
       await new Promise<void>((resolve) => {
         const script = document.createElement("script");
         script.src = "https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js";
@@ -129,7 +128,7 @@ export function Navegador({
         document.head.appendChild(script);
       });
     }
-    return window.L;
+    return leaflet;
   }
 
   function iniciarLeaflet(leaflet: LeafletApi, destinoAtual: Ponto) {
