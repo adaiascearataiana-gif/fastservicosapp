@@ -163,7 +163,7 @@ export async function supabaseGet(table: string, params = "select=*", token?: st
 
   // Tenta a chave publishable; se 401, tenta a legacy anon (JWT).
   let resp = await tentar(KEY);
-  if (resp.status === 401) {
+  if (resp.status === 401 && !token) {
     resp = await tentar(LEGACY_ANON);
   }
 
@@ -187,7 +187,6 @@ export async function supabaseInsert(
   token: string,
 ): Promise<SupabaseRow> {
   const url = `${BASE}/${table}`;
-  const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
     method: "POST",
     headers: {
@@ -196,7 +195,7 @@ export async function supabaseInsert(
       "Content-Type": "application/json",
       Prefer: "return=representation",
     },
-    body: corpo,
+    body: JSON.stringify(linha),
     cache: "no-store",
   });
   if (!resp.ok) {
@@ -214,16 +213,15 @@ export async function supabaseUpdate(
   token: string,
 ): Promise<SupabaseRow> {
   const url = `${BASE}/${table}?id=eq.${id}`;
-  const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
     method: "PATCH",
     headers: {
-      apikey: LEGACY_ANON,
-      Authorization: `Bearer ${LEGACY_ANON}`,
+      apikey: KEY,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
     },
-    body: corpo,
+    body: JSON.stringify(linha),
     cache: "no-store",
   });
   if (!resp.ok) {
@@ -232,23 +230,6 @@ export async function supabaseUpdate(
   }
   const linhas = (await resp.json()) as SupabaseRow[];
   return linhas[0] ?? linha;
-}
-
-export async function supabaseDelete(table: string, id: number, token: string): Promise<void> {
-  const url = `${BASE}/${table}?id=eq.${id}`;
-  const resp = await fetch(url, {
-    method: "DELETE",
-    headers: {
-      apikey: LEGACY_ANON,
-      Authorization: `Bearer ${LEGACY_ANON}`,
-      "Content-Type": "application/json",
-    },
-    cache: "no-store",
-  });
-  if (!resp.ok) {
-    const corpoErro = await resp.text().catch(() => "");
-    throw new Error(`Supabase DELETE ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
-  }
 }
 
 // ---------- Despesas e clientes (somente leitura) ----------
