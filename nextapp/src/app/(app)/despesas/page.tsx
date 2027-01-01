@@ -49,7 +49,23 @@ export default function DespesasPage() {
   }
 
   useEffect(() => {
-    carregar();
+    let ativo = true;
+    async function carregarInicial() {
+      try {
+        const resp = await fetch("/api/despesas", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Falha ao carregar despesas.");
+        const json = (await resp.json()) as { despesas?: Despesa[]; demo?: boolean };
+        if (!ativo) return;
+        setDespesas(Array.isArray(json.despesas) ? json.despesas : []);
+        setDemo(Boolean(json.demo));
+      } catch {
+        if (ativo) setDemo(true);
+      } finally {
+        if (ativo) setCarregando(false);
+      }
+    }
+    void carregarInicial();
+    return () => { ativo = false; };
   }, []);
 
   const total = useMemo(() => despesas.reduce((s, d) => s + d.valor, 0), [despesas]);
