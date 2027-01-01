@@ -290,7 +290,9 @@ export async function listarClientes(token: string, busca: string, pagina: numbe
   const r = await get(token, `clientes?${q.join("&")}`, { Prefer: "count=exact" });
   const total = Number((r.headers.get("content-range") ?? "").split("/")[1]) || 0;
   return { linhas: (await r.json()) as Cliente[], total };
-}\n\nexport async function supabaseDelete(table: string, id: number, token: string): Promise<void> {
+}
+
+export async function supabaseDelete(table: string, id: number, token: string): Promise<void> {
   const url = `${BASE}/${table}?id=eq.${id}`;
   const resp = await fetch(url, {
     method: "DELETE",
