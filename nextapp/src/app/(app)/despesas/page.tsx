@@ -17,6 +17,7 @@ import {
   Mic,
   MicOff,
 } from "lucide-react";
+import { UploadAnexos, type Anexo } from "@/components/ui/UploadAnexos";
 
 type EventoResultadoVoz = {
   results: ArrayLike<ArrayLike<{ transcript: string }>>;
