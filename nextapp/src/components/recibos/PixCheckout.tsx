@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { Copy, QrCode, RefreshCw, CheckCircle2, AlertCircle } from "lucide-react";
 import { formatarBRL, type Rota } from "@/lib/data";
 import { Botao } from "@/components/ui/Botao";
@@ -17,7 +18,7 @@ type PixResult = {
 
 type PixStatus = { status?: string; mpStatus?: string; erro?: string };
 
-export function PixCheckout() {
+export function PixCheckout() {\n  const router = useRouter();
   const [rotas, setRotas] = useState<Rota[]>([]);
   const [selecionadas, setSelecionadas] = useState<number[]>([]);
   const [cliente, setCliente] = useState("");
@@ -83,7 +84,7 @@ export function PixCheckout() {
     }
   }
 
-  async function consultarStatus() {
+  const consultarStatus = useCallback(async () => {
     if (!pix?.id || consultando) return;
     setConsultando(true);
     try {
