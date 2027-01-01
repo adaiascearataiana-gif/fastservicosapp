@@ -6,6 +6,9 @@ test("permits only an email explicitly listed in the server allowlist", () => {
   assert.equal(isFastAdminEmail("admin@example.com", "admin@example.com"), true);
   assert.equal(isFastAdminEmail("ADMIN@example.com", "admin@example.com"), true);
   assert.equal(isFastAdminEmail("user@example.com", "admin@example.com"), false);
+  assert.equal(isFastAdminEmail("admin@example.com.attacker.test", "admin@example.com"), false);
+  assert.equal(isFastAdminEmail("prefix-admin@example.com", "admin@example.com"), false);
+  assert.equal(isFastAdminEmail("admin@example.com", "*.example.com"), false);
 });
 
 test("fails closed when the allowlist is absent, empty or malformed", () => {
