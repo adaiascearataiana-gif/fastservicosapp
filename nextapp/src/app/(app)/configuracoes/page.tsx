@@ -138,7 +138,8 @@ export default function ConfiguracoesPage() {
             }
           />
           <div className="grid grid-cols-1 gap-4 px-5 pb-5 sm:grid-cols-2">
-            {erro ? <p role="alert" className="sm:col-span-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p> : null}\n            {campos.map((c) => {
+            {erro ? <p role="alert" className="sm:col-span-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">{erro}</p> : null}
+            {campos.map((c) => {
               return (
                 <div key={c.campo} className={c.col === 2 ? "sm:col-span-2" : ""}>
                   <Input
@@ -180,7 +181,15 @@ export default function ConfiguracoesPage() {
             );
           })}
 
-          <Card className="p-5">\n            <div className="flex items-center gap-3">\n              <MapPin size={20} className="text-brand-600" />\n              <div className="flex-1"><p className="font-semibold text-neutral-900">Destinos cadastrados</p><p className="text-xs text-neutral-500">Criar, editar e excluir com proteção do histórico</p></div>\n              <Link href="/configuracoes/destinos" className="text-sm font-semibold text-brand-700 underline">Gerenciar</Link>\n            </div>\n          </Card>\n\n          <Card className="bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white">
+          <Card className="p-5">
+            <div className="flex items-center gap-3">
+              <MapPin size={20} className="text-brand-600" />
+              <div className="flex-1"><p className="font-semibold text-neutral-900">Destinos cadastrados</p><p className="text-xs text-neutral-500">Criar, editar e excluir com proteção do histórico</p></div>
+              <Link href="/configuracoes/destinos" className="text-sm font-semibold text-brand-700 underline">Gerenciar</Link>
+            </div>
+          </Card>
+
+          <Card className="bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white">
             <div className="flex items-center gap-2 text-brand-100">
               <Truck size={16} />
               <span className="text-sm font-semibold">Versão</span>
