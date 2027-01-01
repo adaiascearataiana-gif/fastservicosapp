@@ -268,9 +268,9 @@ export async function fetchRelatorios(token?: string): Promise<ResultadoRelatori
   let demo = false;
   try {
     const [r, d] = await Promise.all([supabaseGet("rotas", "select=*", token), supabaseGet("despesas", "select=*", token)]);
-    rotas = (r && r.length ? r : sampleRotas).map(normalizeRota);
-    despesas = (d && d.length ? d : sampleDespesas).map(normalizeDespesa);
-    demo = !(r && r.length) && !(d && d.length);
+    rotas = (r && r.length ? r : token ? [] : sampleRotas).map(normalizeRota);
+    despesas = (d && d.length ? d : token ? [] : sampleDespesas).map(normalizeDespesa);
+    demo = !token && !(r && r.length) && !(d && d.length);
   } catch (error) {
     if (token) throw error;
     rotas = sampleRotas.map(normalizeRota);
