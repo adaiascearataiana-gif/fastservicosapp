@@ -208,7 +208,7 @@ function ModalMotorista({
 }: {
   motorista: Motorista | null;
   onClose: () => void;
-  onSave: (dados: Omit<Motorista, "dadosCadastro" | "documentos" | "fotos">) => void;
+  onSave: (dados: Omit<Motorista, "dadosCadastro">) => void;
 }) {
   const [form, setForm] = useState({
     id: motorista?.id ?? 0,
@@ -224,6 +224,9 @@ function ModalMotorista({
     ativo: motorista?.ativo ?? true,
     obs: motorista?.obs ?? "",
   });
+
+  const [documentos, setDocumentos] = useState<Anexo[]>(motorista?.documentos ?? []);
+  const [fotos, setFotos] = useState<Anexo[]>(motorista?.fotos ?? []);
 
   function alterar(campo: string, valor: string | boolean) {
     setForm((f) => ({ ...f, [campo]: valor }));
@@ -261,6 +264,8 @@ function ModalMotorista({
             />
             Ativo (em operação)
           </label>
+          <UploadAnexos items={documentos} onChange={setDocumentos} tipo="motorista-doc" titulo="Documentos do motorista" />
+          <UploadAnexos items={fotos} onChange={setFotos} tipo="motorista-foto" titulo="Fotos do motorista" />
           <div className="sm:col-span-2">
             <Input label="Observações" value={form.obs} onChange={(e) => alterar("obs", e.target.value)} />
           </div>
@@ -269,7 +274,7 @@ function ModalMotorista({
           <Botao variante="secondary" onClick={onClose}>
             Cancelar
           </Botao>
-          <Botao onClick={() => onSave(form)} disabled={!form.nome.trim()}>
+          <Botao onClick={() => onSave({ ...form, documentos, fotos })} disabled={!form.nome.trim()}>
             <Save size={16} />
             Salvar
           </Botao>
