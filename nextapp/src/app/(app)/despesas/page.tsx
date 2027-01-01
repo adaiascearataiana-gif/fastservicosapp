@@ -245,7 +245,7 @@ function ModalDespesa({
 }: {
   despesa: Despesa | null;
   onClose: () => void;
-  onSave: (dados: Omit<Despesa, "documentos">) => void;
+  onSave: (dados: Despesa) => void;
 }) {
   const [form, setForm] = useState({
     id: despesa?.id ?? 0,
@@ -257,6 +257,7 @@ function ModalDespesa({
     formaPgto: despesa?.formaPgto ?? "",
     nomeCartao: despesa?.nomeCartao ?? "",
   });
+  const [documentos, setDocumentos] = useState<Anexo[]>(despesa?.documentos ?? []);
   const [vocal, setVocal] = useState(false);
   const [rec, setRec] = useState(false);
   const reconhecimentoRef = useRef<ReconhecimentoVoz | null>(null);
@@ -372,12 +373,13 @@ function ModalDespesa({
             value={form.nomeCartao}
             onChange={(e) => alterar("nomeCartao", e.target.value)}
           />
+          <UploadAnexos items={documentos} onChange={setDocumentos} tipo="despesa-doc" titulo="Comprovantes da despesa" />
         </div>
         <div className="flex justify-end gap-2 border-t border-neutral-100 px-5 py-4">
           <Botao variante="secondary" onClick={onClose}>
             Cancelar
           </Botao>
-          <Botao onClick={() => onSave(form)} disabled={!form.descricao.trim()}>
+          <Botao onClick={() => onSave({ ...form, documentos })} disabled={!form.descricao.trim()}>
             <Save size={16} />
             Salvar
           </Botao>
