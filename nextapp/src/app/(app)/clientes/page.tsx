@@ -20,6 +20,7 @@ import {
   FileText,
   ImageIcon,
 } from "lucide-react";
+import { UploadAnexos, type Anexo } from "@/components/ui/UploadAnexos";
 
 const listaCategorias = ["PF", "PJ"];
 
