@@ -9,7 +9,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as Record<string, any>;
+    const body = (await req.json()) as Record<string, unknown>;
     const descricao = String(body.descricao ?? "").trim();
     if (!descricao) {
       return NextResponse.json({ erro: "Descrição é obrigatória" }, { status: 400 });
@@ -25,9 +25,9 @@ export async function POST(req: Request) {
       documentos: body.documentos ?? [],
     });
     return NextResponse.json({ despesa: linha, ok: true }, { status: 201 });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { erro: String(e?.message ?? e) },
+      { erro: (e instanceof Error ? e.message : String(e)) },
       { status: 500 },
     );
   }
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const body = (await req.json()) as Record<string, any>;
+    const body = (await req.json()) as Record<string, unknown>;
     const id = Number(body.id);
     if (!id) {
       return NextResponse.json({ erro: "id obrigatório" }, { status: 400 });
@@ -51,9 +51,9 @@ export async function PATCH(req: Request) {
       documentos: body.documentos ?? [],
     });
     return NextResponse.json({ despesa: linha, ok: true });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { erro: String(e?.message ?? e) },
+      { erro: (e instanceof Error ? e.message : String(e)) },
       { status: 500 },
     );
   }
