@@ -9,7 +9,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const body = (await req.json()) as Record<string, any>;
+    const body = (await req.json()) as Record<string, unknown>;
     const nome = String(body.nome ?? "").trim();
     if (!nome) {
       return NextResponse.json({ erro: "Nome é obrigatório" }, { status: 400 });
@@ -33,9 +33,9 @@ export async function POST(req: Request) {
     };
     const linha = await supabaseInsert("motoristas", { dados });
     return NextResponse.json({ motorista: linha, ok: true }, { status: 201 });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { erro: String(e?.message ?? e) },
+      { erro: (e instanceof Error ? e.message : String(e)) },
       { status: 500 },
     );
   }
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const body = (await req.json()) as Record<string, any>;
+    const body = (await req.json()) as Record<string, unknown>;
     const id = Number(body.id);
     if (!id) {
       return NextResponse.json({ erro: "id obrigatório" }, { status: 400 });
@@ -66,9 +66,9 @@ export async function PATCH(req: Request) {
     };
     const linha = await supabaseUpdate("motoristas", id, { dados });
     return NextResponse.json({ motorista: linha, ok: true });
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { erro: String(e?.message ?? e) },
+      { erro: (e instanceof Error ? e.message : String(e)) },
       { status: 500 },
     );
   }

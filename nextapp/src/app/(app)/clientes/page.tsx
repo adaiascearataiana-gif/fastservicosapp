@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Botao } from "@/components/ui/Botao";
 import { Input } from "@/components/ui/Input";
-import { formatarBRL, type Cliente } from "@/lib/data";
+import { type Cliente } from "@/lib/data";
 import {
   Plus,
   Users,
@@ -47,7 +47,27 @@ export default function ClientesPage() {
   }
 
   useEffect(() => {
-    carregar();
+    let ativo = true;
+
+    async function carregarInicial() {
+      try {
+        const resp = await fetch("/api/clientes", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Falha ao carregar clientes.");
+        const json = (await resp.json()) as { clientes?: Cliente[]; demo?: boolean };
+        if (!ativo) return;
+        setClientes(Array.isArray(json.clientes) ? json.clientes : []);
+        setDemo(Boolean(json.demo));
+      } catch {
+        if (ativo) setDemo(true);
+      } finally {
+        if (ativo) setCarregando(false);
+      }
+    }
+
+    void carregarInicial();
+    return () => {
+      ativo = false;
+    };
   }, []);
 
   const filtrados = useMemo(() => {
@@ -232,7 +252,7 @@ function ModalCliente({
 }: {
   cliente: Cliente | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Omit<Cliente, "id" | "responsavel" | "dadosCadastro" | "documentos" | "fotos">) => void;
 }) {
   const [form, setForm] = useState({
     nome: cliente?.nome ?? "",

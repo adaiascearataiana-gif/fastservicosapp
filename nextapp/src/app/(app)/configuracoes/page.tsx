@@ -135,7 +135,6 @@ export default function ConfiguracoesPage() {
           />
           <div className="grid grid-cols-1 gap-4 px-5 pb-5 sm:grid-cols-2">
             {campos.map((c) => {
-              const Icone = c.icone;
               return (
                 <div key={c.campo} className={c.col === 2 ? "sm:col-span-2" : ""}>
                   <Input

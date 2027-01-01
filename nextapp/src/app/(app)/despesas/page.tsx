@@ -16,8 +16,28 @@ import {
   Save,
   Mic,
   MicOff,
-  FileText,
 } from "lucide-react";
+
+type EventoResultadoVoz = {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+};
+
+type ReconhecimentoVoz = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: EventoResultadoVoz) => void) | null;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+
+type ConstrutorReconhecimentoVoz = new () => ReconhecimentoVoz;
+type JanelaComReconhecimento = Window & {
+  SpeechRecognition?: ConstrutorReconhecimentoVoz;
+  webkitSpeechRecognition?: ConstrutorReconhecimentoVoz;
+};
 
 const CATEGORIA_TOM: Record<string, "neutral" | "info" | "brand" | "accent"> = {
   Operacional: "neutral",
@@ -49,7 +69,23 @@ export default function DespesasPage() {
   }
 
   useEffect(() => {
-    carregar();
+    let ativo = true;
+    async function carregarInicial() {
+      try {
+        const resp = await fetch("/api/despesas", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Falha ao carregar despesas.");
+        const json = (await resp.json()) as { despesas?: Despesa[]; demo?: boolean };
+        if (!ativo) return;
+        setDespesas(Array.isArray(json.despesas) ? json.despesas : []);
+        setDemo(Boolean(json.demo));
+      } catch {
+        if (ativo) setDemo(true);
+      } finally {
+        if (ativo) setCarregando(false);
+      }
+    }
+    void carregarInicial();
+    return () => { ativo = false; };
   }, []);
 
   const total = useMemo(() => despesas.reduce((s, d) => s + d.valor, 0), [despesas]);
@@ -205,7 +241,7 @@ function ModalDespesa({
 }: {
   despesa: Despesa | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Omit<Despesa, "documentos">) => void;
 }) {
   const [form, setForm] = useState({
     id: despesa?.id ?? 0,
@@ -219,16 +255,15 @@ function ModalDespesa({
   });
   const [vocal, setVocal] = useState(false);
   const [rec, setRec] = useState(false);
-  const reconhecimentoRef = useRef<any>(null);
+  const reconhecimentoRef = useRef<ReconhecimentoVoz | null>(null);
 
   function alterar(campo: string, valor: string | number) {
     setForm((f) => ({ ...f, [campo]: valor }));
   }
 
   function toggleVocal() {
-    const SR =
-      typeof window !== "undefined" &&
-      ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+    const janela = window as JanelaComReconhecimento;
+    const SR = janela.SpeechRecognition ?? janela.webkitSpeechRecognition;
     if (!SR) {
       alert("Seu navegador não suporta entrada por voz.");
       return;
@@ -242,8 +277,8 @@ function ModalDespesa({
     re.lang = "pt-BR";
     re.continuous = false;
     re.interimResults = false;
-    re.onresult = (e: any) => {
-      const texto = e.results[0][0].transcript;
+    re.onresult = (e) => {
+      const texto = e.results[0]?.[0]?.transcript ?? "";
       setForm((f) => ({ ...f, descricao: f.descricao ? `${f.descricao} ${texto}` : texto }));
     };
     re.onend = () => setRec(false);

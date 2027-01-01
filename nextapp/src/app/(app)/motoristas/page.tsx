@@ -15,7 +15,6 @@ import {
   Info,
   X,
   Save,
-  MapPin,
   Car,
   Navigation,
 } from "lucide-react";
@@ -44,7 +43,23 @@ export default function MotoristasPage() {
   }
 
   useEffect(() => {
-    carregar();
+    let ativo = true;
+    async function carregarInicial() {
+      try {
+        const resp = await fetch("/api/motoristas", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Falha ao carregar motoristas.");
+        const json = (await resp.json()) as { motoristas?: Motorista[]; demo?: boolean };
+        if (!ativo) return;
+        setMotoristas(Array.isArray(json.motoristas) ? json.motoristas : []);
+        setDemo(Boolean(json.demo));
+      } catch {
+        if (ativo) setDemo(true);
+      } finally {
+        if (ativo) setCarregando(false);
+      }
+    }
+    void carregarInicial();
+    return () => { ativo = false; };
   }, []);
 
   const filtrados = useMemo(() => {
@@ -189,7 +204,7 @@ function ModalMotorista({
 }: {
   motorista: Motorista | null;
   onClose: () => void;
-  onSave: (dados: Record<string, any>) => void;
+  onSave: (dados: Omit<Motorista, "dadosCadastro" | "documentos" | "fotos">) => void;
 }) {
   const [form, setForm] = useState({
     id: motorista?.id ?? 0,

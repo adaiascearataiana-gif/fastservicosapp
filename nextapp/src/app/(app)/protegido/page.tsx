@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Botao } from "@/components/ui/Botao";
 import { Badge } from "@/components/ui/Badge";
 import { Lock, Download, FileText, ShieldCheck, KeyRound, FolderDown } from "lucide-react";

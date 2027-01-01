@@ -143,7 +143,9 @@ export async function listarPendentes(token: string) {
 // ============================================================
 // Leitura via PostgREST — função usada pelos API Routes e Server Components.
 // ============================================================
-export async function supabaseGet(table: string, params = "select=*"): Promise<any[]> {
+type SupabaseRow = Record<string, unknown>;
+
+export async function supabaseGet(table: string, params = "select=*"): Promise<SupabaseRow[]> {
   const url = `${BASE}/${table}?${params}`;
 
   async function tentar(chave: string) {
@@ -171,7 +173,7 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<a
       `Supabase GET ${table}: HTTP ${resp.status} — ${corpo.slice(0, 300)}`,
     );
   }
-  return (await resp.json()) as any[];
+  return (await resp.json()) as SupabaseRow[];
 }
 
 // ============================================================
@@ -181,8 +183,8 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<a
 // ============================================================
 export async function supabaseInsert(
   table: string,
-  linha: Record<string, any>,
-): Promise<any> {
+  linha: Record<string, unknown>,
+): Promise<SupabaseRow> {
   const url = `${BASE}/${table}`;
   const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
@@ -200,15 +202,15 @@ export async function supabaseInsert(
     const corpoErro = await resp.text().catch(() => "");
     throw new Error(`Supabase POST ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
-  const linhas = (await resp.json()) as any[];
+  const linhas = (await resp.json()) as SupabaseRow[];
   return linhas[0] ?? linha;
 }
 
 export async function supabaseUpdate(
   table: string,
   id: number,
-  linha: Record<string, any>,
-): Promise<any> {
+  linha: Record<string, unknown>,
+): Promise<SupabaseRow> {
   const url = `${BASE}/${table}?id=eq.${id}`;
   const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
@@ -226,7 +228,7 @@ export async function supabaseUpdate(
     const corpoErro = await resp.text().catch(() => "");
     throw new Error(`Supabase PATCH ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
-  const linhas = (await resp.json()) as any[];
+  const linhas = (await resp.json()) as SupabaseRow[];
   return linhas[0] ?? linha;
 }
 
@@ -259,7 +261,7 @@ export type Despesa = {
 
 export type Cliente = { id: number | string; nome: string; telefone: string };
 
-async function get<T>(token: string, caminho: string, extra?: Record<string, string>) {
+async function get(token: string, caminho: string, extra?: Record<string, string>) {
   const r = await fetch(`${BASE}/${caminho}`, {
     headers: headers(token, extra),
     cache: "no-store",

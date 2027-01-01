@@ -52,9 +52,9 @@ export async function POST(req: Request) {
       { url: `${SUPABASE_URL}/storage/v1/object/public/documentos/${nome}`, nome, ok: true },
       { status: 201 },
     );
-  } catch (e: any) {
+  } catch (e: unknown) {
     return NextResponse.json(
-      { erro: String(e?.message ?? e) },
+      { erro: (e instanceof Error ? e.message : String(e)) },
       { status: 500 },
     );
   }
