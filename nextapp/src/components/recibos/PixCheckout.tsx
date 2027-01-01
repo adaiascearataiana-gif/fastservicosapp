@@ -118,6 +118,26 @@ export function PixCheckout() {
     if (/approved|pago|aprovado/i.test(status)) router.refresh();
   }, [status, router]);
 
+  async function consultarStatus() {
+    if (!pix?.id || consultando) return;
+    setConsultando(true);
+    setErro("");
+    try {
+      const response = await fetch("/api/pix", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ acao: "status", id: String(pix.id) }),
+      });
+      const data = await response.json() as PixStatus;
+      if (!response.ok) throw new Error(data.erro || "Falha ao consultar pagamento.");
+      setStatus(data.mpStatus || data.status || "pending");
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Falha ao consultar pagamento.");
+    } finally {
+      setConsultando(false);
+    }
+  }
+
   async function copiarCodigo() {
     if (!pix?.qr_code) return;
     try {
