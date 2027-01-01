@@ -234,28 +234,6 @@ export async function supabaseUpdate(
   return linhas[0];
 }
 
-export async function supabaseDelete(
-  table: string,
-  id: number,
-  token: string,
-): Promise<void> {
-  const resp = await fetch(`${BASE}/${table}?id=eq.${id}`, {
-    method: "DELETE",
-    headers: {
-      apikey: KEY,
-      Authorization: `Bearer ${token}`,
-      Prefer: "return=representation",
-    },
-    cache: "no-store",
-  });
-  if (!resp.ok) {
-    const detail = await resp.text().catch(() => "");
-    throw new Error(`Supabase DELETE ${table}: HTTP ${resp.status} — ${detail.slice(0, 300)}`);
-  }
-  const rows = (await resp.json()) as SupabaseRow[];
-  if (!rows.length) throw new Error(`Supabase DELETE ${table}: nenhum registro removido; registro inexistente ou bloqueado por RLS.`);
-}
-
 // ---------- Despesas e clientes (somente leitura) ----------
 export type Despesa = {
   id: number;
@@ -312,7 +290,7 @@ export async function listarClientes(token: string, busca: string, pagina: numbe
   const r = await get(token, `clientes?${q.join("&")}`, { Prefer: "count=exact" });
   const total = Number((r.headers.get("content-range") ?? "").split("/")[1]) || 0;
   return { linhas: (await r.json()) as Cliente[], total };
-}export async function supabaseDelete(table: string, id: number, token: string): Promise<void> {
+}\n\nexport async function supabaseDelete(table: string, id: number, token: string): Promise<void> {
   const url = `${BASE}/${table}?id=eq.${id}`;
   const resp = await fetch(url, {
     method: "DELETE",
@@ -320,6 +298,7 @@ export async function listarClientes(token: string, busca: string, pagina: numbe
       apikey: KEY,
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
+      Prefer: "return=representation",
     },
     cache: "no-store",
   });
@@ -327,4 +306,6 @@ export async function listarClientes(token: string, busca: string, pagina: numbe
     const corpoErro = await resp.text().catch(() => "");
     throw new Error(`Supabase DELETE ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
+  const rows = (await resp.json()) as SupabaseRow[];
+  if (!rows.length) throw new Error(`Supabase DELETE ${table}: nenhum registro removido; registro inexistente ou bloqueado por RLS.`);
 }
