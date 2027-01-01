@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
+import { getFastSession, unauthorized } from "@/lib/fast-session";
 import { fetchMotoristas } from "@/lib/fetchData";
 import { supabaseInsert, supabaseUpdate } from "@/lib/supabase";
 
 export async function GET() {
-  const { motoristas, demo } = await fetchMotoristas();
+  const session = await getFastSession();
+  if (!session) return unauthorized();
+  const { motoristas, demo } = await fetchMotoristas(session.token);
   return NextResponse.json({ motoristas, demo });
 }
 
 export async function POST(req: Request) {
+  const session = await getFastSession();
+  if (!session) return unauthorized();
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const nome = String(body.nome ?? "").trim();
@@ -42,6 +47,8 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const session = await getFastSession();
+  if (!session) return unauthorized();
   try {
     const body = (await req.json()) as Record<string, unknown>;
     const id = Number(body.id);
