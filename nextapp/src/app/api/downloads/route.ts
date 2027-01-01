@@ -18,12 +18,18 @@ export async function GET(req: Request) {
       return NextResponse.json({ erro: "Origem do arquivo não permitida." }, { status: 400 });
     }
 
-    const match = original.pathname.match(/^\\/storage\\/v1\\/object\\/(?:sign|public)\\/documentos\\/(.+)$/);
-    if (!match) {
+    const prefix = "/storage/v1/object/sign/documentos/";
+    const publicPrefix = "/storage/v1/object/public/documentos/";
+    const objectPath = original.pathname.startsWith(prefix)
+      ? original.pathname.slice(prefix.length)
+      : original.pathname.startsWith(publicPrefix)
+        ? original.pathname.slice(publicPrefix.length)
+        : "";
+    if (!objectPath) {
       return NextResponse.json({ erro: "Caminho de arquivo não permitido." }, { status: 400 });
     }
 
-    const path = decodeURIComponent(match[1]);
+    const path = decodeURIComponent(objectPath);
     if (!path || path.includes("..") || path.includes("\\\\") || path.startsWith("/")) {
       return NextResponse.json({ erro: "Caminho de arquivo inválido." }, { status: 400 });
     }
