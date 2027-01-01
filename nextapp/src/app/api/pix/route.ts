@@ -36,8 +36,22 @@ export async function POST(req: Request) {
       }
     }
 
-    if (acao === "status" && (typeof body.id !== "string" && typeof body.id !== "number")) {
-      return NextResponse.json({ erro: "Identificador da cobrança obrigatório." }, { status: 400 });
+    let payload: Record<string, unknown> = { acao };
+    if (acao === "criar") {
+      const rotaIds = Array.isArray(body.rota_ids) ? body.rota_ids.map(String) : [];
+      payload = {
+        acao,
+        rota_ids: rotaIds,
+        valor: Number(body.valor) || 0,
+        cliente: (body.cliente as string).trim(),
+      };
+    }
+    if (acao === "status") {
+      const id = String(body.id ?? "").trim();
+      if (!id || id.length > 128) {
+        return NextResponse.json({ erro: "Identificador da cobrança obrigatório." }, { status: 400 });
+      }
+      payload = { acao, id };
     }
 
     const response = await fetch(RAIZ + "/functions/v1/mp-pix", {
@@ -47,7 +61,7 @@ export async function POST(req: Request) {
         Authorization: "Bearer " + session.token,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
       cache: "no-store",
     });
     const payload = await response.json().catch(() => ({ erro: "Resposta inválida do provedor PIX." }));
