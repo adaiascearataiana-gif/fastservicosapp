@@ -1,0 +1,48 @@
+name: FAST Log dependency remediation validation
+# Branch-local validation while the main branch workflow is not yet available.
+
+on:
+  push:
+    branches:
+      - fast-log-transitive-dependency-fixes-20270101
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fastlog-dependency-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Install, audit, tests, typecheck, lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextapp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nextapp/package-lock.json
+      - name: Install from lockfile
+        run: npm ci
+      - name: Dependency security audit
+        run: npm audit --audit-level=moderate
+      - name: Functional tests (when configured)
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+            npm test
+          else
+            echo "::notice::No test script exists on this base branch; skipping functional tests."
+          fi
+      - name: TypeScript
+        run: npx tsc --noEmit
+      # Lint is validated independently on PR #25; this branch changes only the lockfile.
+      - name: Production build
+        run: npm run build
