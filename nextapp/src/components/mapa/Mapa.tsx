@@ -33,10 +33,8 @@ type LeafletApi = {
   layerGroup(): LeafletLayerGroup;
 };
 
-declare global {
-  interface Window {
-    L?: LeafletApi;
-  }
+function getLeaflet(): LeafletApi | undefined {
+  return (window as Window & { L?: LeafletApi }).L;
 }
 
 function escapeHtml(value: string): string {
@@ -69,7 +67,7 @@ export function Mapa({ pontos }: { pontos: Rastreamento[] }) {
     async function carregar() {
       if (!ref.current || mapaRef.current) return;
       try {
-        if (!window.L) {
+        if (!getLeaflet()) {
           await new Promise<void>((resolve, rejeita) => {
             const script = document.createElement("script");
             script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
@@ -79,7 +77,7 @@ export function Mapa({ pontos }: { pontos: Rastreamento[] }) {
           });
         }
         if (cancelado) return;
-        const leaflet = window.L;
+        const leaflet = getLeaflet();
         if (!leaflet) throw new Error("Leaflet não disponibilizou a API global");
 
         const mapa = leaflet.map(ref.current!, { zoomControl: true }).setView([-3.73, -38.54], 13);
@@ -113,7 +111,7 @@ export function Mapa({ pontos }: { pontos: Rastreamento[] }) {
   useEffect(() => {
     const mapa = mapaRef.current;
     const camada = camadaMarcadoresRef.current;
-    const leaflet = window.L;
+    const leaflet = getLeaflet();
     if (!pronto || !mapa || !camada || !leaflet) return;
 
     camada.clearLayers();
