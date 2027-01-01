@@ -69,7 +69,12 @@ export default function ConfiguracoesPage() {
         const resp = await fetch("/api/empresa", { cache: "no-store" });
         if (!resp.ok) throw new Error();
         const json = await resp.json();
-        setDados(json.dados ?? null);
+        setDados(json.dados ?? {
+          razaoSocial: "", nomeFantasia: "", cnpj: "", inscricaoEstadual: "",
+          inscricaoMunicipal: "", endereco: "", numero: "", complemento: "",
+          bairro: "", cep: "", cidade: "", uf: "", telefone: "", whatsapp: "",
+          email: "", responsavel: "", capitalSocial: "", logoUrl: "",
+        });
         setDemo(!!json.demo);
       } catch {
         setDemo(true);
@@ -106,8 +111,8 @@ export default function ConfiguracoesPage() {
   }
 
   const empresa = dados ?? {
-    razaoSocial: "FAST Serviços",
-    nomeFantasia: "FAST",
+    razaoSocial: "",
+    nomeFantasia: "",
     cnpj: "",
     inscricaoEstadual: "",
     inscricaoMunicipal: "",
@@ -116,8 +121,8 @@ export default function ConfiguracoesPage() {
     complemento: "",
     bairro: "",
     cep: "",
-    cidade: "Fortaleza",
-    uf: "CE",
+    cidade: "",
+    uf: "",
     telefone: "",
     whatsapp: "",
     email: "",
