@@ -1,0 +1,46 @@
+name: FAST Log 4 - Next.js validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "fastlog-*"
+    paths:
+      - "nextapp/**"
+      - ".github/workflows/fastlog-next-ci.yml"
+  pull_request:
+    paths:
+      - "nextapp/**"
+      - ".github/workflows/fastlog-next-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fastlog-next-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: TypeScript, lint e build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nextapp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nextapp/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
