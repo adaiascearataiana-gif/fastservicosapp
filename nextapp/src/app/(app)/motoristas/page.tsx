@@ -19,6 +19,7 @@ import {
   Navigation,
 } from "lucide-react";
 import { UploadAnexos, type Anexo } from "@/components/ui/UploadAnexos";
+import { removerAnexosRemovidos } from "@/lib/attachment-cleanup";
 
 export default function MotoristasPage() {
   const [motoristas, setMotoristas] = useState<Motorista[]>([]);
@@ -190,6 +191,8 @@ export default function MotoristasPage() {
               if (!resposta.ok) {
                 throw new Error(resultado.erro || "O servidor não confirmou a gravação.");
               }
+              const falhas = await removerAnexosRemovidos([...(editando?.documentos ?? []), ...(editando?.fotos ?? [])], [...(dados.documentos ?? []), ...(dados.fotos ?? [])]);
+              if (falhas.length) window.alert(`Registro salvo. Não foi possível excluir ${falhas.length} anexo(s) do Storage; revise-os posteriormente.`);
               setAberto(false);
               await carregar();
             } catch (erro) {
