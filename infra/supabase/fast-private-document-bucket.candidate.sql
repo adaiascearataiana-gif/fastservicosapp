@@ -18,7 +18,7 @@ FOR INSERT
 TO authenticated
 WITH CHECK (
   bucket_id = 'documentos'
-  AND auth.uid() IS NOT NULL
+  AND owner_id = (select auth.uid()::text)
 );
 
 DROP POLICY IF EXISTS fast_authenticated_documentos_select ON storage.objects;
