@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { isFastAdminEmail } from "@/lib/admin-access";
 import {
   atualizarSe,
   ehUuid,
@@ -19,6 +20,9 @@ export async function POST(req: Request) {
   const token = (await cookies()).get("fast_token")?.value;
   const email = token ? await emailDoToken(token) : null;
   if (!email) return volta(req, `/login?volta=${encodeURIComponent(`/aprovar?c=${id}`)}`);
+  if (!isFastAdminEmail(email, process.env.FAST_ADMIN_EMAILS)) {
+    return volta(req, `/aprovar?c=${id}&r=nao-autorizado`);
+  }
 
   const linha = await lerLinha(id);
   if (!linha || linha.status !== "pendente" || Date.now() > Date.parse(linha.expira_em))

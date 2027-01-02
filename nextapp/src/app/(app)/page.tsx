@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { getFastSession } from "@/lib/fast-session";
 import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -35,7 +37,9 @@ function ConteudoDashboard() {
 }
 
 async function Dashboard() {
-  const dados = await fetchDashboard();
+  const session = await getFastSession();
+  if (!session) redirect("/login");
+  const dados = await fetchDashboard(session.token);
 
   const estatisticas = [
     { icone: Route, label: "Rotas", valor: String(dados.rotas.length), variacao: "+12%", tom: "brand" as const },

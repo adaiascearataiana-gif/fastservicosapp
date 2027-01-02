@@ -18,6 +18,8 @@ import {
   Car,
   Navigation,
 } from "lucide-react";
+import { UploadAnexos, type Anexo } from "@/components/ui/UploadAnexos";
+import { removerAnexosRemovidos } from "@/lib/attachment-cleanup";
 
 export default function MotoristasPage() {
   const [motoristas, setMotoristas] = useState<Motorista[]>([]);
@@ -36,7 +38,8 @@ export default function MotoristasPage() {
       setMotoristas(json.motoristas || []);
       setDemo(!!json.demo);
     } catch {
-      setDemo(true);
+      setDemo(false);
+      window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão.");
     } finally {
       setCarregando(false);
     }
@@ -53,7 +56,7 @@ export default function MotoristasPage() {
         setMotoristas(Array.isArray(json.motoristas) ? json.motoristas : []);
         setDemo(Boolean(json.demo));
       } catch {
-        if (ativo) setDemo(true);
+        if (ativo) { setDemo(false); window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão."); }
       } finally {
         if (ativo) setCarregando(false);
       }
@@ -179,16 +182,21 @@ export default function MotoristasPage() {
           onSave={async (dados) => {
             const metodo = editando?.id ? "PATCH" : "POST";
             try {
-              await fetch("/api/motoristas", {
+              const resposta = await fetch("/api/motoristas", {
                 method: metodo,
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(dados),
               });
+              const resultado = await resposta.json().catch(() => ({}));
+              if (!resposta.ok) {
+                throw new Error(resultado.erro || "O servidor não confirmou a gravação.");
+              }
+              const falhas = await removerAnexosRemovidos([...(editando?.documentos ?? []), ...(editando?.fotos ?? [])], [...(dados.documentos ?? []), ...(dados.fotos ?? [])]);
+              if (falhas.length) window.alert(`Registro salvo. Não foi possível excluir ${falhas.length} anexo(s) do Storage; revise-os posteriormente.`);
               setAberto(false);
               await carregar();
-            } catch {
-              setAberto(false);
-              await carregar();
+            } catch (erro) {
+              window.alert(erro instanceof Error ? erro.message : "Falha ao salvar. Tente novamente.");
             }
           }}
         />
@@ -204,7 +212,7 @@ function ModalMotorista({
 }: {
   motorista: Motorista | null;
   onClose: () => void;
-  onSave: (dados: Omit<Motorista, "dadosCadastro" | "documentos" | "fotos">) => void;
+  onSave: (dados: Omit<Motorista, "dadosCadastro">) => void;
 }) {
   const [form, setForm] = useState({
     id: motorista?.id ?? 0,
@@ -220,6 +228,9 @@ function ModalMotorista({
     ativo: motorista?.ativo ?? true,
     obs: motorista?.obs ?? "",
   });
+
+  const [documentos, setDocumentos] = useState<Anexo[]>(motorista?.documentos ?? []);
+  const [fotos, setFotos] = useState<Anexo[]>(motorista?.fotos ?? []);
 
   function alterar(campo: string, valor: string | boolean) {
     setForm((f) => ({ ...f, [campo]: valor }));
@@ -257,6 +268,8 @@ function ModalMotorista({
             />
             Ativo (em operação)
           </label>
+          <UploadAnexos items={documentos} onChange={setDocumentos} tipo="motorista-doc" titulo="Documentos do motorista" />
+          <UploadAnexos items={fotos} onChange={setFotos} tipo="motorista-foto" titulo="Fotos do motorista" />
           <div className="sm:col-span-2">
             <Input label="Observações" value={form.obs} onChange={(e) => alterar("obs", e.target.value)} />
           </div>
@@ -265,7 +278,7 @@ function ModalMotorista({
           <Botao variante="secondary" onClick={onClose}>
             Cancelar
           </Botao>
-          <Botao onClick={() => onSave(form)} disabled={!form.nome.trim()}>
+          <Botao onClick={() => onSave({ ...form, documentos, fotos })} disabled={!form.nome.trim()}>
             <Save size={16} />
             Salvar
           </Botao>

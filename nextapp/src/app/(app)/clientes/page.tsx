@@ -20,6 +20,8 @@ import {
   FileText,
   ImageIcon,
 } from "lucide-react";
+import { UploadAnexos, type Anexo } from "@/components/ui/UploadAnexos";
+import { removerAnexosRemovidos } from "@/lib/attachment-cleanup";
 
 const listaCategorias = ["PF", "PJ"];
 
@@ -40,7 +42,8 @@ export default function ClientesPage() {
       setClientes(json.clientes || []);
       setDemo(!!json.demo);
     } catch {
-      setDemo(true);
+      setDemo(false);
+      window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão.");
     } finally {
       setCarregando(false);
     }
@@ -58,7 +61,7 @@ export default function ClientesPage() {
         setClientes(Array.isArray(json.clientes) ? json.clientes : []);
         setDemo(Boolean(json.demo));
       } catch {
-        if (ativo) setDemo(true);
+        if (ativo) { setDemo(false); window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão."); }
       } finally {
         if (ativo) setCarregando(false);
       }
@@ -227,16 +230,21 @@ export default function ClientesPage() {
           onSave={async (dados) => {
             const metodo = editando?.id ? "PATCH" : "POST";
             try {
-              await fetch("/api/clientes", {
+              const resposta = await fetch("/api/clientes", {
                 method: metodo,
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(dados),
+                body: JSON.stringify({ ...dados, id: editando?.id }),
               });
+              const resultado = await resposta.json().catch(() => ({}));
+              if (!resposta.ok) {
+                throw new Error(resultado.erro || "O servidor não confirmou a gravação.");
+              }
+              const falhas = await removerAnexosRemovidos([...(editando?.documentos ?? []), ...(editando?.fotos ?? [])], [...(dados.documentos ?? []), ...(dados.fotos ?? [])]);
+              if (falhas.length) window.alert(`Registro salvo. Não foi possível excluir ${falhas.length} anexo(s) do Storage; revise-os posteriormente.`);
               setAberto(false);
               await carregar();
-            } catch {
-              setAberto(false);
-              await carregar();
+            } catch (erro) {
+              window.alert(erro instanceof Error ? erro.message : "Falha ao salvar. Tente novamente.");
             }
           }}
         />
@@ -252,7 +260,7 @@ function ModalCliente({
 }: {
   cliente: Cliente | null;
   onClose: () => void;
-  onSave: (dados: Omit<Cliente, "id" | "responsavel" | "dadosCadastro" | "documentos" | "fotos">) => void;
+  onSave: (dados: Omit<Cliente, "id" | "responsavel" | "dadosCadastro">) => void;
 }) {
   const [form, setForm] = useState({
     nome: cliente?.nome ?? "",
@@ -267,6 +275,9 @@ function ModalCliente({
     obs: cliente?.obs ?? "",
     codigoCliente: cliente?.codigoCliente ?? "",
   });
+
+  const [documentos, setDocumentos] = useState<Anexo[]>(cliente?.documentos ?? []);
+  const [fotos, setFotos] = useState<Anexo[]>(cliente?.fotos ?? []);
 
   function alterar(campo: string, valor: string) {
     setForm((f) => ({ ...f, [campo]: valor }));
@@ -309,6 +320,8 @@ function ModalCliente({
             <Input label="Endereço" value={form.endereco} onChange={(e) => alterar("endereco", e.target.value)} />
           </div>
           <Input label="Forma de pagamento" value={form.pagamento} onChange={(e) => alterar("pagamento", e.target.value)} />
+          <UploadAnexos items={documentos} onChange={setDocumentos} tipo="cliente-doc" titulo="Documentos do cliente" />
+          <UploadAnexos items={fotos} onChange={setFotos} tipo="cliente-foto" titulo="Fotos do cliente" />
           <div className="sm:col-span-2">
             <Input label="Observações" value={form.obs} onChange={(e) => alterar("obs", e.target.value)} />
           </div>
@@ -318,7 +331,7 @@ function ModalCliente({
             Cancelar
           </Botao>
           <Botao
-            onClick={() => onSave(form)}
+            onClick={() => onSave({ ...form, documentos, fotos })}
             disabled={!form.nome.trim()}
           >
             <Save size={16} />

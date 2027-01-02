@@ -17,6 +17,8 @@ import {
   Mic,
   MicOff,
 } from "lucide-react";
+import { UploadAnexos, type Anexo } from "@/components/ui/UploadAnexos";
+import { removerAnexosRemovidos } from "@/lib/attachment-cleanup";
 
 type EventoResultadoVoz = {
   results: ArrayLike<ArrayLike<{ transcript: string }>>;
@@ -62,7 +64,8 @@ export default function DespesasPage() {
       setDespesas(json.despesas || []);
       setDemo(!!json.demo);
     } catch {
-      setDemo(true);
+      setDemo(false);
+      window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão.");
     } finally {
       setCarregando(false);
     }
@@ -79,7 +82,7 @@ export default function DespesasPage() {
         setDespesas(Array.isArray(json.despesas) ? json.despesas : []);
         setDemo(Boolean(json.demo));
       } catch {
-        if (ativo) setDemo(true);
+        if (ativo) { setDemo(false); window.alert("Não foi possível carregar os dados. Verifique sua sessão e conexão."); }
       } finally {
         if (ativo) setCarregando(false);
       }
@@ -216,16 +219,21 @@ export default function DespesasPage() {
           onSave={async (dados) => {
             const metodo = editando?.id ? "PATCH" : "POST";
             try {
-              await fetch("/api/despesas", {
+              const resposta = await fetch("/api/despesas", {
                 method: metodo,
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(dados),
               });
+              const resultado = await resposta.json().catch(() => ({}));
+              if (!resposta.ok) {
+                throw new Error(resultado.erro || "O servidor não confirmou a gravação.");
+              }
+              const falhas = await removerAnexosRemovidos(editando?.documentos ?? [], dados.documentos ?? []);
+              if (falhas.length) window.alert(`Despesa salva. Não foi possível excluir ${falhas.length} anexo(s) do Storage; revise-os posteriormente.`);
               setAberto(false);
               await carregar();
-            } catch {
-              setAberto(false);
-              await carregar();
+            } catch (erro) {
+              window.alert(erro instanceof Error ? erro.message : "Falha ao salvar. Tente novamente.");
             }
           }}
         />
@@ -241,7 +249,7 @@ function ModalDespesa({
 }: {
   despesa: Despesa | null;
   onClose: () => void;
-  onSave: (dados: Omit<Despesa, "documentos">) => void;
+  onSave: (dados: Despesa) => void;
 }) {
   const [form, setForm] = useState({
     id: despesa?.id ?? 0,
@@ -253,6 +261,7 @@ function ModalDespesa({
     formaPgto: despesa?.formaPgto ?? "",
     nomeCartao: despesa?.nomeCartao ?? "",
   });
+  const [documentos, setDocumentos] = useState<Anexo[]>(despesa?.documentos ?? []);
   const [vocal, setVocal] = useState(false);
   const [rec, setRec] = useState(false);
   const reconhecimentoRef = useRef<ReconhecimentoVoz | null>(null);
@@ -368,12 +377,13 @@ function ModalDespesa({
             value={form.nomeCartao}
             onChange={(e) => alterar("nomeCartao", e.target.value)}
           />
+          <UploadAnexos items={documentos} onChange={setDocumentos} tipo="despesa-doc" titulo="Comprovantes da despesa" />
         </div>
         <div className="flex justify-end gap-2 border-t border-neutral-100 px-5 py-4">
           <Botao variante="secondary" onClick={onClose}>
             Cancelar
           </Botao>
-          <Botao onClick={() => onSave(form)} disabled={!form.descricao.trim()}>
+          <Botao onClick={() => onSave({ ...form, documentos })} disabled={!form.descricao.trim()}>
             <Save size={16} />
             Salvar
           </Botao>

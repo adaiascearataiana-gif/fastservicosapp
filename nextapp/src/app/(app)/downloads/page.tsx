@@ -21,17 +21,29 @@ export default function DownloadsPage() {
   const [motoristas, setMotoristas] = useState<Motorista[]>([]);
   const [despesas, setDespesas] = useState<Despesa[]>([]);
   const [busca, setBusca] = useState("");
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
 
   useEffect(() => {
     (async () => {
-      const [c, m, d] = await Promise.all([
-        fetch("/api/clientes", { cache: "no-store" }).then((r) => r.json()),
-        fetch("/api/motoristas", { cache: "no-store" }).then((r) => r.json()),
-        fetch("/api/despesas", { cache: "no-store" }).then((r) => r.json()),
-      ]);
-      setClientes(c.clientes || []);
-      setMotoristas(m.motoristas || []);
-      setDespesas(d.despesas || []);
+      try {
+        const respostas = await Promise.all([
+          fetch("/api/clientes", { cache: "no-store" }),
+          fetch("/api/motoristas", { cache: "no-store" }),
+          fetch("/api/despesas", { cache: "no-store" }),
+        ]);
+        if (respostas.some((resposta) => !resposta.ok)) {
+          throw new Error("Uma ou mais consultas de arquivos falharam.");
+        }
+        const [c, m, d] = await Promise.all(respostas.map((resposta) => resposta.json()));
+        setClientes(c.clientes || []);
+        setMotoristas(m.motoristas || []);
+        setDespesas(d.despesas || []);
+      } catch {
+        setErro("Não foi possível carregar os arquivos. Verifique sua sessão e conexão.");
+      } finally {
+        setCarregando(false);
+      }
     })();
   }, []);
 
@@ -87,7 +99,10 @@ export default function DownloadsPage() {
 
       <Card>
         <CardHeader titulo="Arquivos" subtitulo={`${filtrados.length} item(s)`} />
-        {filtrados.length === 0 ? (
+        {erro ? <p role="alert" className="px-5 py-3 text-sm text-danger">{erro}</p> : null}
+        {carregando ? (
+          <p className="px-5 py-10 text-center text-sm text-neutral-400">Carregando arquivos…</p>
+        ) : filtrados.length === 0 ? (
           <div className="px-5 py-10 text-center">
             <FolderDown size={32} className="mx-auto text-neutral-300" />
             <p className="mt-2 text-sm text-neutral-400">
@@ -121,7 +136,7 @@ export default function DownloadsPage() {
                   {i.tipo === "foto" ? "Foto" : "Documento"}
                 </Badge>
                 <a
-                  href={i.url}
+                  href={i.url.includes("/storage/v1/object/") ? `/api/downloads?url=${encodeURIComponent(i.url)}` : i.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700"

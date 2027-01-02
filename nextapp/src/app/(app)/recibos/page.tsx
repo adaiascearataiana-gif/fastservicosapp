@@ -1,17 +1,18 @@
 import { Suspense } from "react";
+import { getFastSession } from "@/lib/fast-session";
 import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Botao } from "@/components/ui/Botao";
 import { fetchRecibos, fetchPix } from "@/lib/fetchData";
 import { formatarBRL } from "@/lib/data";
+import { PixCheckout } from "@/components/recibos/PixCheckout";
 import {
   FileText,
   QrCode,
   CheckCircle2,
   Clock,
   Info,
-  Download,
   Plus,
   Calendar,
   Mail,
@@ -26,8 +27,12 @@ function tomStatus(s: string): "success" | "warning" | "danger" | "neutral" {
 }
 
 async function Recibos() {
-  const { recibos, demo } = await fetchRecibos();
-  const { pix, demo: demoPix } = await fetchPix();
+  const session = await getFastSession();
+  if (!session) {
+    return <AppShell titulo="Recibos e PIX" subtitulo="Cobranças e comprovantes"><p className="p-6 text-sm text-neutral-500">Entre novamente para consultar os pagamentos.</p></AppShell>;
+  }
+  const { recibos, demo } = await fetchRecibos(session.token);
+  const { pix, demo: demoPix } = await fetchPix(session.token);
 
   const total = recibos.reduce((s, r) => s + r.valor, 0);
   const recebido = recibos
@@ -50,12 +55,14 @@ async function Recibos() {
               Dados de demonstração
             </Badge>
           )}
-          <Botao>
+          <Botao disabled title="A criação de recibos ainda depende da integração de cobrança.">
             <Plus size={18} />
             Novo recibo
           </Botao>
         </div>
       </div>
+
+      <PixCheckout />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card className="p-5">
@@ -138,14 +145,10 @@ async function Recibos() {
                     <td className="px-5 py-3.5">
                       <div className="flex gap-1.5">
                         {r.txid ? (
-                          <Botao variante="ghost" tamanho="sm" title={`TXID: ${r.txid}`}>
-                            <Download size={14} />
-                          </Botao>
+                          <span className="rounded px-2 py-1 text-xs text-neutral-500" title={`TXID: ${r.txid}`}>TXID disponível</span>
                         ) : null}
                         {r.comprovante ? (
-                          <Botao variante="ghost" tamanho="sm" title="Ver comprovante">
-                            <FileText size={14} />
-                          </Botao>
+                          <a href={r.comprovante} target="_blank" rel="noopener noreferrer" className="rounded px-2 py-1 text-xs text-brand-700 underline">Ver comprovante</a>
                         ) : null}
                       </div>
                     </td>
@@ -183,9 +186,7 @@ async function Recibos() {
                   <div className="mt-3 flex items-center gap-2 rounded-md bg-neutral-50 p-2">
                     <QrCode size={16} className="text-neutral-400" />
                     <span className="truncate text-xs text-neutral-400">QR Code disponível</span>
-                    <Botao variante="ghost" tamanho="sm" className="ml-auto">
-                      <Download size={13} />
-                    </Botao>
+                    <span className="ml-auto text-xs text-neutral-500">Disponível para consulta</span>
                   </div>
                 ) : null}
               </li>

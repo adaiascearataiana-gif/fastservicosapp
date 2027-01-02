@@ -32,14 +32,16 @@ export interface ResultadoRotas {
   demo: boolean;
 }
 
-export async function fetchRotas(): Promise<ResultadoRotas> {
+export async function fetchRotas(token?: string): Promise<ResultadoRotas> {
   try {
-    const rows = await supabaseGet("rotas");
+    const rows = await supabaseGet("rotas", "select=*", token);
     if (rows && rows.length > 0) {
       return { rotas: rows.map(normalizeRota), demo: false };
     }
+    if (token) return { rotas: [], demo: false };
     return { rotas: sampleRotas.map(normalizeRota), demo: true };
-  } catch {
+  } catch (error) {
+    if (token) throw error;
     return { rotas: sampleRotas.map(normalizeRota), demo: true };
   }
 }
@@ -49,14 +51,16 @@ export interface ResultadoDespesas {
   demo: boolean;
 }
 
-export async function fetchDespesas(): Promise<ResultadoDespesas> {
+export async function fetchDespesas(token?: string): Promise<ResultadoDespesas> {
   try {
-    const rows = await supabaseGet("despesas");
+    const rows = await supabaseGet("despesas", "select=*", token);
     if (rows && rows.length > 0) {
       return { despesas: rows.map(normalizeDespesa), demo: false };
     }
+    if (token) return { despesas: [], demo: false };
     return { despesas: sampleDespesas.map(normalizeDespesa), demo: true };
-  } catch {
+  } catch (error) {
+    if (token) throw error;
     return { despesas: sampleDespesas.map(normalizeDespesa), demo: true };
   }
 }
@@ -72,7 +76,7 @@ export interface DashboardData {
   clientes: number;
 }
 
-export async function fetchDashboard(): Promise<DashboardData> {
+export async function fetchDashboard(token?: string): Promise<DashboardData> {
   let rotas: Rota[] = [];
   let despesas: Despesa[] = [];
   let clientes = 0;
@@ -80,19 +84,20 @@ export async function fetchDashboard(): Promise<DashboardData> {
 
   try {
     const [r, d, c] = await Promise.all([
-      supabaseGet("rotas"),
-      supabaseGet("despesas"),
-      supabaseGet("clientes"),
+      supabaseGet("rotas", "select=*", token),
+      supabaseGet("despesas", "select=*", token),
+      supabaseGet("clientes", "select=*", token),
     ]);
-    rotas = (r && r.length ? r : sampleRotas).map(normalizeRota);
-    despesas = (d && d.length ? d : sampleDespesas).map(normalizeDespesa);
+    rotas = (r && r.length ? r : token ? [] : sampleRotas).map(normalizeRota);
+    despesas = (d && d.length ? d : token ? [] : sampleDespesas).map(normalizeDespesa);
     clientes = c && c.length ? c.length : 0;
-    demo = !(r && r.length) && !(d && d.length);
-  } catch {
-    rotas = sampleRotas.map(normalizeRota);
-    despesas = sampleDespesas.map(normalizeDespesa);
+    demo = !token && !(r && r.length) && !(d && d.length);
+  } catch (error) {
+    if (token) throw error;
+    rotas = token ? [] : sampleRotas.map(normalizeRota);
+    despesas = token ? [] : sampleDespesas.map(normalizeDespesa);
     clientes = 0;
-    demo = true;
+    demo = !token;
   }
 
   return {
@@ -112,14 +117,16 @@ export interface ResultadoClientes {
   demo: boolean;
 }
 
-export async function fetchClientes(): Promise<ResultadoClientes> {
+export async function fetchClientes(token?: string): Promise<ResultadoClientes> {
   try {
-    const rows = await supabaseGet("clientes");
+    const rows = await supabaseGet("clientes", "select=*", token);
     if (rows && rows.length > 0) {
       return { clientes: rows.map(normalizeCliente), demo: false };
     }
+    if (token) return { clientes: [], demo: false };
     return { clientes: sampleClientes.map(normalizeCliente), demo: true };
-  } catch {
+  } catch (error) {
+    if (token) throw error;
     return { clientes: sampleClientes.map(normalizeCliente), demo: true };
   }
 }
@@ -129,14 +136,16 @@ export interface ResultadoMotoristas {
   demo: boolean;
 }
 
-export async function fetchMotoristas(): Promise<ResultadoMotoristas> {
+export async function fetchMotoristas(token?: string): Promise<ResultadoMotoristas> {
   try {
-    const rows = await supabaseGet("motoristas");
+    const rows = await supabaseGet("motoristas", "select=*", token);
     if (rows && rows.length > 0) {
       return { motoristas: rows.map(normalizeMotorista), demo: false };
     }
+    if (token) return { motoristas: [], demo: false };
     return { motoristas: sampleMotoristas.map(normalizeMotorista), demo: true };
-  } catch {
+  } catch (error) {
+    if (token) throw error;
     return { motoristas: sampleMotoristas.map(normalizeMotorista), demo: true };
   }
 }
@@ -149,14 +158,15 @@ export interface ResultadoRecibos {
   demo: boolean;
 }
 
-export async function fetchRecibos(): Promise<ResultadoRecibos> {
+export async function fetchRecibos(token?: string): Promise<ResultadoRecibos> {
   try {
-    const rows = await supabaseGet("pagamentos_clientes");
+    const rows = await supabaseGet("pagamentos_clientes", "select=*", token);
     if (rows && rows.length > 0) {
       return { recibos: rows.map(normalizeRecibo), demo: false };
     }
-    return { recibos: [], demo: true };
-  } catch {
+    return { recibos: [], demo: !token };
+  } catch (error) {
+    if (token) throw error;
     return { recibos: [], demo: true };
   }
 }
@@ -166,14 +176,15 @@ export interface ResultadoPix {
   demo: boolean;
 }
 
-export async function fetchPix(): Promise<ResultadoPix> {
+export async function fetchPix(token?: string): Promise<ResultadoPix> {
   try {
-    const rows = await supabaseGet("pix_cobrancas");
+    const rows = await supabaseGet("pix_cobrancas", "select=*", token);
     if (rows && rows.length > 0) {
       return { pix: rows.map(normalizePix), demo: false };
     }
-    return { pix: [], demo: true };
-  } catch {
+    return { pix: [], demo: !token };
+  } catch (error) {
+    if (token) throw error;
     return { pix: [], demo: true };
   }
 }
@@ -186,14 +197,15 @@ export interface ResultadoRastreamento {
   demo: boolean;
 }
 
-export async function fetchRastreamento(): Promise<ResultadoRastreamento> {
+export async function fetchRastreamento(token?: string): Promise<ResultadoRastreamento> {
   try {
-    const rows = await supabaseGet("rastreamento");
+    const rows = await supabaseGet("rastreamento", "select=*", token);
     if (rows && rows.length > 0) {
       return { pontos: rows.map(normalizeRastreamento), demo: false };
     }
-    return { pontos: [], demo: true };
-  } catch {
+    return { pontos: [], demo: !token };
+  } catch (error) {
+    if (token) throw error;
     return { pontos: [], demo: true };
   }
 }
@@ -206,14 +218,15 @@ export interface ResultadoEmpresa {
   demo: boolean;
 }
 
-export async function fetchDadosEmpresa(): Promise<ResultadoEmpresa> {
+export async function fetchDadosEmpresa(token?: string): Promise<ResultadoEmpresa> {
   try {
-    const rows = await supabaseGet("dados_empresa");
+    const rows = await supabaseGet("dados_empresa", "select=*", token);
     if (rows && rows.length > 0) {
       return { dados: normalizeDadosEmpresa(rows[0]), demo: false };
     }
-    return { dados: null, demo: true };
-  } catch {
+    return { dados: null, demo: !token };
+  } catch (error) {
+    if (token) throw error;
     return { dados: null, demo: true };
   }
 }
@@ -226,14 +239,15 @@ export interface ResultadoDestinos {
   demo: boolean;
 }
 
-export async function fetchDestinos(): Promise<ResultadoDestinos> {
+export async function fetchDestinos(token?: string): Promise<ResultadoDestinos> {
   try {
-    const rows = await supabaseGet("destinos");
+    const rows = await supabaseGet("destinos", "select=*", token);
     if (rows && rows.length > 0) {
       return { destinos: rows.map(normalizeDestino), demo: false };
     }
-    return { destinos: [], demo: true };
-  } catch {
+    return { destinos: [], demo: !token };
+  } catch (error) {
+    if (token) throw error;
     return { destinos: [], demo: true };
   }
 }
@@ -248,19 +262,20 @@ export interface ResultadoRelatorios {
   demo: boolean;
 }
 
-export async function fetchRelatorios(): Promise<ResultadoRelatorios> {
+export async function fetchRelatorios(token?: string): Promise<ResultadoRelatorios> {
   let rotas: Rota[] = [];
   let despesas: Despesa[] = [];
   let demo = false;
   try {
-    const [r, d] = await Promise.all([supabaseGet("rotas"), supabaseGet("despesas")]);
-    rotas = (r && r.length ? r : sampleRotas).map(normalizeRota);
-    despesas = (d && d.length ? d : sampleDespesas).map(normalizeDespesa);
-    demo = !(r && r.length) && !(d && d.length);
-  } catch {
+    const [r, d] = await Promise.all([supabaseGet("rotas", "select=*", token), supabaseGet("despesas", "select=*", token)]);
+    rotas = (r && r.length ? r : token ? [] : sampleRotas).map(normalizeRota);
+    despesas = (d && d.length ? d : token ? [] : sampleDespesas).map(normalizeDespesa);
+    demo = !token && !(r && r.length) && !(d && d.length);
+  } catch (error) {
+    if (token) throw error;
     rotas = sampleRotas.map(normalizeRota);
     despesas = sampleDespesas.map(normalizeDespesa);
-    demo = true;
+    demo = !token;
   }
   return { resumo: resumoRelatorios(rotas, despesas), rotas, despesas, demo };
 }

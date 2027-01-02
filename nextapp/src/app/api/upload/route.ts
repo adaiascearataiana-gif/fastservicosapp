@@ -1,61 +1,115 @@
 import { NextResponse } from "next/server";
+import { getFastSession, unauthorized } from "@/lib/fast-session";
+import { KEY, RAIZ } from "@/lib/supabase";
+import { validateDocumentUpload } from "@/lib/upload-validation";
+import { createAttachmentDeleteHandler } from "@/lib/attachment-handlers";
 
-// Upload de documentos/fotos para o Storage do Supabase (bucket "documentos").
-// Recebe multipart/form-data com o campo "arquivo" e opcional "tipo".
-// Retorna a URL pública do arquivo.
-
-const SUPABASE_URL =
-  /^https?:\/\//.test(process.env.SUPABASE_URL ?? "")
-    ? process.env.SUPABASE_URL!.replace(/\/rest\/v1\/?$/, "").replace(/\/+$/, "")
-    : "https://yhxuplhohhetzloxvgku.supabase.co";
-
-const KEY = "sb_publishable_jlsorkXci3_0Hla7gt8z1g_pe6zOT19";
-const LEGACY_ANON =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InloeHVwbGhvaGhldHpsb3h2Z2t1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NzE5NjEsImV4cCI6MjEwMzM0Nzk2MX0.hDrwukZjj74gPR_tX1dl3nWMj5I1snXQl0_JvIukdRs";
+async function removerObjeto(nome: string, token: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${RAIZ}/storage/v1/object/documentos/${nome}`, {
+      method: "DELETE",
+      headers: { apikey: KEY, Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
 
 export async function POST(req: Request) {
+  const session = await getFastSession();
+  if (!session) return unauthorized();
+
   try {
     const form = await req.formData();
     const arquivo = form.get("arquivo");
-    if (!arquivo || !(arquivo instanceof File)) {
-      return NextResponse.json({ erro: "Nenhum arquivo enviado" }, { status: 400 });
-    }
-    const tipo = String(form.get("tipo") ?? "doc");
-    const ext = arquivo.name.split(".").pop() || "bin";
-    const nome = `${tipo}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-
-    const body = await arquivo.arrayBuffer();
-    const url = `${SUPABASE_URL}/storage/v1/object/public/documentos/${nome}`;
-
-    const headers: Record<string, string> = {
-      "Content-Type": arquivo.type || "application/octet-stream",
-      "x-upsert": "false",
-    };
-
-    async function enviar(chave: string) {
-      return fetch(url, {
-        method: "POST",
-        headers: { ...headers, apikey: chave, Authorization: `Bearer ${chave}` },
-        body,
-      });
+    if (!(arquivo instanceof File)) {
+      return NextResponse.json({ erro: "Nenhum arquivo enviado." }, { status: 400 });
     }
 
-    let resp = await enviar(KEY);
-    if (resp.status === 401) resp = await enviar(LEGACY_ANON);
-    if (!resp.ok) {
-      const corpo = await resp.text().catch(() => "");
-      throw new Error(`Storage POST: HTTP ${resp.status} — ${corpo.slice(0, 300)}`);
+    const bytes = new Uint8Array(await arquivo.arrayBuffer());
+    const erroValidacao = validateDocumentUpload(arquivo.type, arquivo.size, bytes);
+    if (erroValidacao) {
+      const status = arquivo.size > 10 * 1024 * 1024 ? 413 : 415;
+      return NextResponse.json({ erro: erroValidacao }, { status });
     }
 
-    // URL pública acessível (bucket público).
+    const tipo = String(form.get("tipo") ?? "doc").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) || "doc";
+    const extensao = arquivo.type === "application/pdf" ? "pdf"
+      : arquivo.type === "image/jpeg" ? "jpg"
+      : arquivo.type === "image/png" ? "png" : "webp";
+    const nome = `${tipo}-${crypto.randomUUID()}.${extensao}`;
+    const url = `${RAIZ}/storage/v1/object/documentos/${nome}`;
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        apikey: KEY,
+        Authorization: `Bearer ${session.token}`,
+        "Content-Type": arquivo.type,
+        "x-upsert": "false",
+      },
+      body: bytes,
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      return NextResponse.json(
+        { erro: `Storage recusou o upload (HTTP ${response.status}): ${detail.slice(0, 200)}` },
+        { status: response.status === 401 || response.status === 403 ? 403 : 502 },
+      );
+    }
+
+    const signedResponse = await fetch(`${RAIZ}/storage/v1/object/sign/documentos/${nome}`, {
+      method: "POST",
+      headers: {
+        apikey: KEY,
+        Authorization: `Bearer ${session.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ expiresIn: 3600 }),
+      cache: "no-store",
+    });
+
+    if (!signedResponse.ok) {
+      const removido = await removerObjeto(nome, session.token);
+      return NextResponse.json(
+        { erro: removido
+          ? "Arquivo enviado, mas o link privado não foi criado; o arquivo temporário foi removido."
+          : "Arquivo enviado, mas o link privado falhou e a limpeza automática não foi confirmada. O objeto precisa de revisão." },
+        { status: 502 },
+      );
+    }
+
+    const signed = await signedResponse.json() as { signedURL?: string };
+    if (!signed.signedURL) {
+      const removido = await removerObjeto(nome, session.token);
+      return NextResponse.json(
+        { erro: removido
+          ? "Storage não retornou link assinado; o arquivo temporário foi removido."
+          : "Storage não retornou link assinado e a limpeza automática não foi confirmada." },
+        { status: 502 },
+      );
+    }
+
+    const signedUrl = signed.signedURL.startsWith("http")
+      ? signed.signedURL
+      : `${RAIZ}/storage/v1${signed.signedURL.startsWith("/") ? "" : "/"}${signed.signedURL}`;
+
+    return NextResponse.json({ url: signedUrl, nome, ok: true }, { status: 201 });
+  } catch (error: unknown) {
     return NextResponse.json(
-      { url: `${SUPABASE_URL}/storage/v1/object/public/documentos/${nome}`, nome, ok: true },
-      { status: 201 },
-    );
-  } catch (e: unknown) {
-    return NextResponse.json(
-      { erro: (e instanceof Error ? e.message : String(e)) },
+      { erro: error instanceof Error ? error.message : String(error) },
       { status: 500 },
     );
   }
 }
+
+export const DELETE = createAttachmentDeleteHandler({
+  getSession: getFastSession,
+  fetcher: fetch,
+  root: RAIZ,
+  key: KEY,
+});

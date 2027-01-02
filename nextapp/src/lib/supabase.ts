@@ -145,15 +145,15 @@ export async function listarPendentes(token: string) {
 // ============================================================
 type SupabaseRow = Record<string, unknown>;
 
-export async function supabaseGet(table: string, params = "select=*"): Promise<SupabaseRow[]> {
+export async function supabaseGet(table: string, params = "select=*", token?: string): Promise<SupabaseRow[]> {
   const url = `${BASE}/${table}?${params}`;
 
   async function tentar(chave: string) {
     return fetch(url, {
       method: "GET",
       headers: {
-        apikey: chave,
-        Authorization: `Bearer ${chave}`,
+        apikey: KEY,
+        Authorization: `Bearer ${token ?? chave}`,
         "Content-Type": "application/json",
         "Prefer": "count=exact",
       },
@@ -163,7 +163,7 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<S
 
   // Tenta a chave publishable; se 401, tenta a legacy anon (JWT).
   let resp = await tentar(KEY);
-  if (resp.status === 401) {
+  if (resp.status === 401 && !token) {
     resp = await tentar(LEGACY_ANON);
   }
 
@@ -184,18 +184,18 @@ export async function supabaseGet(table: string, params = "select=*"): Promise<S
 export async function supabaseInsert(
   table: string,
   linha: Record<string, unknown>,
+  token: string,
 ): Promise<SupabaseRow> {
   const url = `${BASE}/${table}`;
-  const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
     method: "POST",
     headers: {
-      apikey: LEGACY_ANON,
-      Authorization: `Bearer ${LEGACY_ANON}`,
+      apikey: KEY,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
     },
-    body: corpo,
+    body: JSON.stringify(linha),
     cache: "no-store",
   });
   if (!resp.ok) {
@@ -203,25 +203,26 @@ export async function supabaseInsert(
     throw new Error(`Supabase POST ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
   const linhas = (await resp.json()) as SupabaseRow[];
-  return linhas[0] ?? linha;
+  if (!linhas[0]) throw new Error(`Supabase POST ${table}: nenhuma linha foi retornada; verifique RLS e permissões.`);
+  return linhas[0];
 }
 
 export async function supabaseUpdate(
   table: string,
   id: number,
   linha: Record<string, unknown>,
+  token: string,
 ): Promise<SupabaseRow> {
   const url = `${BASE}/${table}?id=eq.${id}`;
-  const corpo = JSON.stringify(linha);
   const resp = await fetch(url, {
     method: "PATCH",
     headers: {
-      apikey: LEGACY_ANON,
-      Authorization: `Bearer ${LEGACY_ANON}`,
+      apikey: KEY,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
     },
-    body: corpo,
+    body: JSON.stringify(linha),
     cache: "no-store",
   });
   if (!resp.ok) {
@@ -229,24 +230,8 @@ export async function supabaseUpdate(
     throw new Error(`Supabase PATCH ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
   }
   const linhas = (await resp.json()) as SupabaseRow[];
-  return linhas[0] ?? linha;
-}
-
-export async function supabaseDelete(table: string, id: number): Promise<void> {
-  const url = `${BASE}/${table}?id=eq.${id}`;
-  const resp = await fetch(url, {
-    method: "DELETE",
-    headers: {
-      apikey: LEGACY_ANON,
-      Authorization: `Bearer ${LEGACY_ANON}`,
-      "Content-Type": "application/json",
-    },
-    cache: "no-store",
-  });
-  if (!resp.ok) {
-    const corpoErro = await resp.text().catch(() => "");
-    throw new Error(`Supabase DELETE ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
-  }
+  if (!linhas[0]) throw new Error(`Supabase PATCH ${table}: nenhuma linha foi atualizada; registro inexistente ou bloqueado por RLS.`);
+  return linhas[0];
 }
 
 // ---------- Despesas e clientes (somente leitura) ----------
@@ -305,4 +290,24 @@ export async function listarClientes(token: string, busca: string, pagina: numbe
   const r = await get(token, `clientes?${q.join("&")}`, { Prefer: "count=exact" });
   const total = Number((r.headers.get("content-range") ?? "").split("/")[1]) || 0;
   return { linhas: (await r.json()) as Cliente[], total };
+}
+
+export async function supabaseDelete(table: string, id: number, token: string): Promise<void> {
+  const url = `${BASE}/${table}?id=eq.${id}`;
+  const resp = await fetch(url, {
+    method: "DELETE",
+    headers: {
+      apikey: KEY,
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    cache: "no-store",
+  });
+  if (!resp.ok) {
+    const corpoErro = await resp.text().catch(() => "");
+    throw new Error(`Supabase DELETE ${table}: HTTP ${resp.status} — ${corpoErro.slice(0, 300)}`);
+  }
+  const rows = (await resp.json()) as SupabaseRow[];
+  if (!rows.length) throw new Error(`Supabase DELETE ${table}: nenhum registro removido; registro inexistente ou bloqueado por RLS.`);
 }
