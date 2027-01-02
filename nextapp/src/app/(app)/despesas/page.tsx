@@ -18,6 +18,7 @@ import {
   MicOff,
 } from "lucide-react";
 import { UploadAnexos, type Anexo } from "@/components/ui/UploadAnexos";
+import { removerAnexosRemovidos } from "@/lib/attachment-cleanup";
 
 type EventoResultadoVoz = {
   results: ArrayLike<ArrayLike<{ transcript: string }>>;
@@ -227,6 +228,8 @@ export default function DespesasPage() {
               if (!resposta.ok) {
                 throw new Error(resultado.erro || "O servidor não confirmou a gravação.");
               }
+              const falhas = await removerAnexosRemovidos(editando?.documentos ?? [], dados.documentos ?? []);
+              if (falhas.length) window.alert(`Despesa salva. Não foi possível excluir ${falhas.length} anexo(s) do Storage; revise-os posteriormente.`);
               setAberto(false);
               await carregar();
             } catch (erro) {
