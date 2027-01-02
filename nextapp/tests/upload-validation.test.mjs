@@ -16,5 +16,5 @@ test("rejects spoofed content types, unsupported types and invalid sizes", () =>
   assert.match(validateDocumentUpload("text/html", 3, bytes(1,2,3)), /não permitido/);
   assert.match(validateDocumentUpload("application/pdf", 0, bytes()), /Arquivo vazio/);
   assert.match(validateDocumentUpload("application/pdf", 10 * 1024 * 1024 + 1, bytes(1)), /limite/);
-  assert.match(validateDocumentUpload("application/pdf", 5, bytes(0x25,0x50,0x44)), /não corresponde/);
+  assert.match(validateDocumentUpload("image/png", 3, bytes(0xff,0xd8,0xff)), /não corresponde/);
 });
