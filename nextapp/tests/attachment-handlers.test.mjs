@@ -69,3 +69,34 @@ test("object-name parser rejects arbitrary names and accepts UUID-prefixed docum
   assert.equal(storageObjectName(fileUrl, ROOT), "doc-123e4567-e89b-12d3-a456-426614174000.pdf");
   assert.equal(storageObjectName(`${ROOT}/storage/v1/object/sign/documentos/secret.pdf`, ROOT), null);
 });
+
+test("DELETE returns 502 on Storage transport failure and 400 on malformed JSON", async () => {
+  const network = createAttachmentDeleteHandler({ getSession: session, fetcher: async () => { throw new Error("synthetic network failure"); }, root: ROOT, key: KEY });
+  const transport = await network(new Request("https://app.example/api/upload", { method: "DELETE", body: JSON.stringify({ url: fileUrl }) }));
+  assert.equal(transport.status, 502);
+  const malformed = createAttachmentDeleteHandler({ getSession: session, fetcher: async () => { throw new Error("must not run"); }, root: ROOT, key: KEY });
+  const badJson = await malformed(new Request("https://app.example/api/upload", { method: "DELETE", body: "{" }));
+  assert.equal(badJson.status, 400);
+});
+
+test("session provider failures fail closed for DELETE and download renewal", async () => {
+  const getSession = async () => { throw new Error("synthetic auth provider outage"); };
+  const del = createAttachmentDeleteHandler({ getSession, fetcher: async () => { throw new Error("must not run"); }, root: ROOT, key: KEY });
+  const download = createDownloadRenewHandler({ getSession, fetcher: async () => { throw new Error("must not run"); }, root: ROOT, key: KEY });
+  assert.equal((await del(new Request("https://app.example/api/upload", { method: "DELETE", body: JSON.stringify({ url: fileUrl }) }))).status, 503);
+  assert.equal((await download(new Request(`https://app.example/api/downloads?url=${encodeURIComponent(fileUrl)}`))).status, 503);
+});
+
+test("download renewal rejects Storage redirects to foreign origins", async () => {
+  const handler = createDownloadRenewHandler({ getSession: session, fetcher: async () => Response.json({ signedURL: "https://evil.example/collect" }), root: ROOT, key: KEY });
+  const response = await handler(new Request(`https://app.example/api/downloads?url=${encodeURIComponent(fileUrl)}`));
+  assert.equal(response.status, 502);
+  assert.equal(response.headers.get("location"), null);
+});
+
+test("download renewal maps upstream authorization and service errors", async () => {
+  const forbidden = createDownloadRenewHandler({ getSession: session, fetcher: async () => new Response(null, { status: 403 }), root: ROOT, key: KEY });
+  const unavailable = createDownloadRenewHandler({ getSession: session, fetcher: async () => new Response(null, { status: 503 }), root: ROOT, key: KEY });
+  assert.equal((await forbidden(new Request(`https://app.example/api/downloads?url=${encodeURIComponent(fileUrl)}`))).status, 403);
+  assert.equal((await unavailable(new Request(`https://app.example/api/downloads?url=${encodeURIComponent(fileUrl)}`))).status, 502);
+});
