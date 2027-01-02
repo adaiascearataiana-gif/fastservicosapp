@@ -33,4 +33,4 @@ begin
   raise exception
     'BLOQUEADO: anon CRUD amplo não é autorizado. Consulte docs/FAST-LOG-4-API-AUTH-BLOCKERS.md e homologue o modelo de tenant/RLS antes de criar políticas.';
 end;
-$;
+$$;
