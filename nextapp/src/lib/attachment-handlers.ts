@@ -48,7 +48,9 @@ export function createAttachmentDeleteHandler(deps: Dependencies) {
 
 export function createDownloadRenewHandler(deps: Dependencies) {
   return async (req: Request): Promise<Response> => {
-    const session = await deps.getSession();
+    let session: Session;
+    try { session = await deps.getSession(); }
+    catch { return json({ erro: "Não foi possível validar a sessão administrativa." }, 503); }
     if (!session) return denied();
     try {
       const requested = new URL(req.url).searchParams.get("url");
@@ -67,7 +69,10 @@ export function createDownloadRenewHandler(deps: Dependencies) {
       if (!signed.ok) return json({ erro: "Não foi possível renovar o acesso ao arquivo." }, signed.status === 401 || signed.status === 403 ? 403 : 502);
       const payload = await signed.json() as { signedURL?: string };
       if (!payload.signedURL) return json({ erro: "Storage não retornou um link assinado." }, 502);
-      const destination = new URL(payload.signedURL, deps.root + "/storage/v1/");
+      const rawDestination = payload.signedURL.startsWith("http")
+        ? payload.signedURL
+        : deps.root + "/storage/v1" + (payload.signedURL.startsWith("/") ? "" : "/") + payload.signedURL;
+      const destination = new URL(rawDestination);
       if (destination.origin !== new URL(deps.root).origin || !destination.pathname.startsWith("/storage/v1/object/sign/documentos/")) {
         return json({ erro: "Storage retornou um link assinado fora do bucket permitido." }, 502);
       }
