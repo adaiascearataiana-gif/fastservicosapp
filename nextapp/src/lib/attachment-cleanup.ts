@@ -9,12 +9,16 @@ export async function removerAnexosRemovidos(anteriores: Anexo[], atuais: Anexo[
   const removidos = anteriores.filter((item) => !mantidos.has(item.url));
   const falhas: string[] = [];
   for (const item of removidos) {
-    const response = await fetch("/api/upload", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: item.url }),
-    });
-    if (!response.ok) falhas.push(item.nome);
+    try {
+      const response = await fetch("/api/upload", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: item.url }),
+      });
+      if (!response.ok) falhas.push(item.nome);
+    } catch {
+      falhas.push(item.nome);
+    }
   }
   return falhas;
 }
