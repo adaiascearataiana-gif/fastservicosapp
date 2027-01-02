@@ -34,7 +34,7 @@ jobs:
       - name: Ensure the script grants no database privileges
         shell: bash
         run: |
-          if grep -Eiq '(^|[[:space:]])(grant|create[[:space:]]+policy|alter[[:space:]]+policy|revoke)[[:space:]]' nextapp/sql/rls-writes.sql; then
+          if sed '/^[[:space:]]*--/d' nextapp/sql/rls-writes.sql | grep -Eiq '(^|[[:space:]])(grant|create[[:space:]]+policy|alter[[:space:]]+policy|revoke)[[:space:]]'; then
             echo "Unsafe privilege or policy statement found."
             exit 1
           fi
