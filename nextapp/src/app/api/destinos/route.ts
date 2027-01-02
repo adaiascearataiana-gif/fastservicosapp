@@ -60,9 +60,16 @@ export async function DELETE(req: Request) {
     if (!encontrados[0]) return NextResponse.json({ erro: "Destino não encontrado." }, { status: 404 });
     const nome = String(encontrados[0].destino ?? "");
     const termo = nome.replace(/[*,()]/g, " ").trim();
-    const vinculadas = await supabaseGet("rotas", `select=id&destino=ilike.*${encodeURIComponent(termo)}*&limit=1`, session.token);
-    if (vinculadas.length) {
-      return NextResponse.json({ erro: "Este destino está vinculado a uma ou mais rotas. Preserve o histórico; edite o cadastro em vez de excluir." }, { status: 409 });
+    // Preserva referências tanto na tabela atual de rotas quanto no histórico
+    // legado de pedidos do Cliente FAST. Falha de leitura em qualquer fonte
+    // bloqueia a exclusão (fail closed).
+    const filtroDestino = `select=id&destino=ilike.*${encodeURIComponent(termo)}*&limit=1`;
+    const [rotasVinculadas, pedidosVinculados] = await Promise.all([
+      supabaseGet("rotas", filtroDestino, session.token),
+      supabaseGet("sequencias_itens", filtroDestino, session.token),
+    ]);
+    if (rotasVinculadas.length || pedidosVinculados.length) {
+      return NextResponse.json({ erro: "Este destino aparece em rotas ou pedidos históricos. O cadastro foi preservado; edite o destino em vez de excluí-lo." }, { status: 409 });
     }
     await supabaseDelete("destinos", id, session.token);
     return NextResponse.json({ ok: true });
