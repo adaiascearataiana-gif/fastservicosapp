@@ -1,39 +1,36 @@
--- ============================================================================
--- Políticas RLS de ESCRITA para o role `anon` — app "fast-next" (feature parity)
--- Rodar no SQL Editor do Supabase (projeto: fastservicos).
--- Permite INSERT/UPDATE/DELETE nas tabelas usadas pelo CRUD do novo app:
---   clientes, motoristas, despesas, rotas, pagamentos_clientes, pix_cobrancas
--- O app usa a chave anon (LEGACY_ANON). Sem essas políticas, writes retornam 401/403.
--- ============================================================================
+-- BLOQUEIO DE SEGURANÇA — FAST Log 4.0
+--
+-- Este arquivo substitui o rascunho anterior que concedia CRUD amplo ao papel
+-- anon em tabelas operacionais. NÃO execute políticas permissivas como:
+--   USING (true) WITH CHECK (true)
+-- nem GRANT de INSERT/UPDATE/DELETE em massa para anon.
+--
+-- Evidência revisada em 2027-01-01:
+-- - As rotas /api/clientes, /api/despesas, /api/motoristas e /api/rotas
+--   executavam gravações usando o JWT público anon.
+-- - Rotas de leitura para dashboard, destinos, empresa, PIX, rastreamento,
+--   recibos e relatórios não verificavam sessão neste handler.
+-- - A matriz de autorização por tenant ainda é proposta e depende de
+--   identidade/membership server-side e de políticas RLS por registro.
+--
+-- Este bloqueio é intencional: impede que uma cópia antiga do script seja
+-- aplicada acidentalmente antes de a autorização autenticada e o isolamento
+-- por empresa serem implementados e homologados.
+--
+-- Próximo passo obrigatório:
+-- 1. Validar sessão Auth no servidor em cada API interna.
+-- 2. Usar o access token do usuário nas chamadas PostgREST/Storage.
+-- 3. Definir e testar escopo por empresa/tenant e por vínculo do registro.
+-- 4. Preservar endpoints públicos apenas com token/capacidade específica.
+-- 5. Homologar SELECT/INSERT/UPDATE/DELETE, Storage e RPCs em ambiente
+--    descartável com contas de papéis distintos.
+-- 6. Só então criar migrations aditivas e específicas, nunca grants globais.
+--
+-- Nenhuma policy ou privilégio é alterado por este arquivo.
 
--- 1) Grants de privilégio de tabela (PostgREST verifica isto antes do RLS)
-GRANT INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon;
--- Sequências: os privilégios válidos são USAGE/SELECT/UPDATE (não INSERT/DELETE).
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO anon;
-
--- 2) RLS ativada (caso não esteja) + políticas de escrita
-ALTER TABLE clientes ENABLE ROW LEVEL SECURITY;
-ALTER TABLE motoristas ENABLE ROW LEVEL SECURITY;
-ALTER TABLE despesas ENABLE ROW LEVEL SECURITY;
-ALTER TABLE rotas ENABLE ROW LEVEL SECURITY;
-ALTER TABLE pagamentos_clientes ENABLE ROW LEVEL SECURITY;
-ALTER TABLE pix_cobrancas ENABLE ROW LEVEL SECURITY;
-
--- Políticas: anon pode inserir, atualizar e deletar qualquer linha
--- (o app é um painel interno com a chave anon pública — ajuste se quiser
---  restringir, ex.: usando auth.jwt() ou credenciais específicas).
-DO $$
-DECLARE t text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['clientes','motoristas','despesas','rotas','pagamentos_clientes','pix_cobrancas']
-  LOOP
-    EXECUTE format('DROP POLICY IF EXISTS "anon_write_%s" ON %I', t, t);
-    EXECUTE format(
-      'CREATE POLICY "anon_write_%s" ON %I FOR ALL USING (true) WITH CHECK (true)',
-      t, t
-    );
-  END LOOP;
-END $$;
-
--- (Repita para outras tabelas que eventualmente venha a escreve: destinos,
---  fotos_drive, dados_empresa, etc.)
+do $$
+begin
+  raise exception
+    'BLOQUEADO: anon CRUD amplo não é autorizado. Consulte docs/FAST-LOG-4-API-AUTH-BLOCKERS.md e homologue o modelo de tenant/RLS antes de criar políticas.';
+end;
+$$;
